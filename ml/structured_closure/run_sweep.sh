@@ -19,7 +19,10 @@ SEED=${SEED:-0}
 i=${SLURM_ARRAY_TASK_ID}
 LL=(0 10); LF=(0 0.1); SG=(0.5 0.25); LP=(10 100)
 EXTRA=""
-if [ "${SWEEP:-base}" = mlp ]; then           # SWEEP=mlp: flat-film-exact MLP, lr 1e-2; tasks 0-3 = (s0.25,L0) (s0.25,L1) (s0.25,L10) (s0.5,L10)
+if [ "${SWEEP:-base}" = fd ]; then            # SWEEP=fd: flat MLP with finite-difference gradients (sigma 0), lam_lin 10; task i = seed i
+  sigma=0; lam_lin=10; lam_F=0; lam_P=0; SEED=$i; EXTRA="--model mlp --lr 1e-2"
+  name="mlp_fd_L10_seed${SEED}"
+elif [ "${SWEEP:-base}" = mlp ]; then           # SWEEP=mlp: flat-film-exact MLP, lr 1e-2; tasks 0-3 = (s0.25,L0) (s0.25,L1) (s0.25,L10) (s0.5,L10)
   MS=(0.25 0.25 0.25 0.5); ML=(0 1 10 10)
   sigma=${MS[$i]}; lam_lin=${ML[$i]}; lam_F=0; lam_P=0; EXTRA="--model mlp --lr 1e-2"
   name="mlp_s${sigma}_L${lam_lin}_seed${SEED}"

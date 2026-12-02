@@ -236,6 +236,16 @@ void MLClosure::add_source(Field& rhs_q, const Field& h, const Field& q, const P
 // vanish exactly on a constant field (order 2: -1.8e-3 at sigma 0.5 on dx 0.2), which breaks the uniform-
 // film property of the structured closure.  Subtract c0 * (Gaussian-smoothed f), c0 = response to f = 1.
 Field gauss_deriv_hN(const Field& f, double sigma_hN, double dx, int m) {
+    if (sigma_hN <= 0.0) {   // sigma = 0: second-order central finite differences, no smoothing (19 Nov);
+        const int n = int(f.size());   // ends use the nearest value (as gauss_deriv); zero on a constant field
+        Field o(n);
+        for (int i = 0; i < n; ++i) {
+            const double fm = f[std::max(i - 1, 0)], fp = f[std::min(i + 1, n - 1)];
+            o[i] = (m == 0) ? f[i] : (m == 1) ? (fp - fm) / (2.0 * dx) : (fp - 2.0 * f[i] + fm) / (dx * dx);
+        }
+        if (m > 2) throw std::runtime_error("gauss_deriv_hN: finite differences only for m <= 2");
+        return o;
+    }
     Field o = gauss_deriv(f, sigma_hN, dx, m);
     if (m == 0) return o;
     const int r = int(4.0 * sigma_hN / dx + 0.5);

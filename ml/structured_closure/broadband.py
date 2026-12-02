@@ -98,7 +98,11 @@ def load_rom(d, t0):
     fn = os.path.join(d, "thinfilm_training_data.h5")
     if not os.path.exists(fn):
         return None
-    with h5py.File(fn) as f:
+    try:
+        f = h5py.File(fn)
+    except OSError:   # run killed while writing (e.g. cancelled): unreadable file
+        return None
+    with f:
         t, x = f["time"][:], f["x"][:]
         k = np.where(t >= t0 - 1e-9)[0]
         if len(k) == 0:
