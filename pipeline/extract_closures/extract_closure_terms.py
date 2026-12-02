@@ -57,6 +57,8 @@ def depth_integral(x,y,field,lower_boundary=0.0):
         out[i]=np.sum(fs*np.diff(faces))
     return x[0,:].copy(),out
 
+_trapz=getattr(np,"trapezoid",None) or np.trapz   # numpy < 2 (thinfilm-ml-py311 has 1.26)
+
 def integrate_to_height(y,field,h,lower_boundary=0.0):
     """Direct trapezoidal integration of a cell-centered field from wall to y=h(x)."""
     ny,nx=field.shape; out=np.full(nx,np.nan)
@@ -67,7 +69,7 @@ def integrate_to_height(y,field,h,lower_boundary=0.0):
         # endpoint values are linearly interpolated/extrapolated by nearest stored value at wall
         f0=np.interp(lower_boundary,ys,fs); ft=np.interp(top,ys,fs)
         yi=np.concatenate(([lower_boundary],yi,[top])); fi=np.concatenate(([f0],fi,[ft]))
-        out[i]=np.trapezoid(fi,yi)
+        out[i]=_trapz(fi,yi)
     return out
 
 def compute_wall_gradient(x,y,u):

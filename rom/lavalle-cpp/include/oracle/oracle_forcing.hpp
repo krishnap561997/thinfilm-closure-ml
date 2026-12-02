@@ -8,6 +8,8 @@
 // Run: ./thinfilm input.txt oracle.txt   with oracle.txt keys
 //   forcing_file = <rom_forcing.h5>     (pipeline/oracle/make_rom_forcing.py)
 //   terms        = Tw,Mx,Px,Dx           any subset, or none
+//   taper_x      = x0 x1                 optional: corrections x cos^2 taper, 1 for x <= x0, 0 for x >= x1
+//   px_sigma     = s                     optional: Gaussian-smooth dPx in x (sigma s, in h_N, truncated at 4s)
 // The q-equation gets  -dMx - dTw + dPx + dDx  (cell averages, linear in time).
 #include "core/state.hpp"
 #include "config/parameters.hpp"
@@ -48,6 +50,10 @@ private:
     std::size_t n_ = 0;
     Field h0_, q0_, hx0_;
     Field h_in_, q_in_, hx_in_;
+    Field taper_;                 // per-cell weight (empty: none)
+    std::vector<double> px_kernel_;  // Gaussian kernel for dPx, half-width m (empty: none)
+    mutable Field px_tmp_;
+    double taper_x0_ = 0, taper_x1_ = 0, px_sigma_ = 0;
 
     // Two-level cache of the correction rows bracketing the current time.
     mutable std::size_t cached_k_ = static_cast<std::size_t>(-1);

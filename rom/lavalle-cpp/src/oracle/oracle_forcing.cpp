@@ -67,6 +67,24 @@ OracleForcing::OracleForcing(const std::string& config_file, const Parameters& p
         throw std::runtime_error("oracle: forcing angle differs from input.txt");
     h0_ = read_1d(*file_, "/init/h"); q0_ = read_1d(*file_, "/init/q"); hx0_ = read_1d(*file_, "/init/h_x");
     h_in_ = read_1d(*file_, "/inlet/h"); q_in_ = read_1d(*file_, "/inlet/q"); hx_in_ = read_1d(*file_, "/inlet/h_x");
+    if (kv.count("taper_x")) {  // ORACLE outlet taper (2 Dec 2026)
+        std::istringstream in(kv["taper_x"]); double x0 = 0, x1 = 0;
+        if (!(in >> x0 >> x1) || x1 <= x0) throw std::runtime_error("oracle: taper_x needs x0 < x1");
+        taper_.resize(n_);
+        for (std::size_t i = 0; i < n_; ++i) {
+            const double s = std::clamp((x[i] - x0) / (x1 - x0), 0.0, 1.0);
+            taper_[i] = std::pow(std::cos(0.5 * M_PI * s), 2);
+        }
+        taper_x0_ = x0; taper_x1_ = x1;
+    }
+    if (kv.count("px_sigma")) {  // ORACLE dPx smoothing (2 Dec 2026)
+        const double sig = std::stod(kv["px_sigma"]), dx = x[1] - x[0];
+        if (sig > 0) {
+            const int m = static_cast<int>(std::ceil(4 * sig / dx));
+            for (int j = -m; j <= m; ++j) px_kernel_.push_back(std::exp(-0.5 * std::pow(j * dx / sig, 2)));
+            px_sigma_ = sig;
+        }
+    }
     for (auto& f : lo_) f.resize(n_);
     for (auto& f : hi_) f.resize(n_);
 }
@@ -77,6 +95,8 @@ std::string OracleForcing::summary() const {
       << "\ntimes       = " << t_.size() << " in [" << t_start() << ", " << t_end() << "]\nterms       =";
     for (int k = 0; k < kTerms; ++k) if (use_[k]) o << ' ' << kNames[k];
     if (std::none_of(use_.begin(), use_.end(), [](bool b) { return b; })) o << " none";
+    if (!taper_.empty()) o << "\ntaper_x     = " << taper_x0_ << " " << taper_x1_;
+    if (!px_kernel_.empty()) o << "\npx_sigma    = " << px_sigma_;
     o << "\n\n";
     return o.str();
 }
@@ -140,7 +160,23 @@ void OracleForcing::add_source(Field& rhs_q, double t, const Parameters& p) cons
     load(k);
     for (int m = 0; m < kTerms; ++m) {
         if (!use_[m]) continue;
-        for (std::size_t i = 0; i < n_; ++i)
-            rhs_q[p.ng + i] += kSign[m] * ((1 - w) * lo_[m][i] + w * hi_[m][i]);
+        if (m == 2 && !px_kernel_.empty()) {  // smoothed dPx; kernel renormalised at the ends
+            px_tmp_.resize(n_);
+            for (std::size_t i = 0; i < n_; ++i) px_tmp_[i] = (1 - w) * lo_[m][i] + w * hi_[m][i];
+            const int M = static_cast<int>(px_kernel_.size() / 2), N = static_cast<int>(n_);
+            for (int i = 0; i < N; ++i) {
+                double a = 0, ws = 0;
+                for (int j = std::max(-M, -i); j <= std::min(M, N - 1 - i); ++j) {
+                    a += px_kernel_[j + M] * px_tmp_[i + j]; ws += px_kernel_[j + M];
+                }
+                const double v = a / ws;
+                rhs_q[p.ng + i] += kSign[m] * (taper_.empty() ? v : taper_[i] * v);
+            }
+            continue;
+        }
+        for (std::size_t i = 0; i < n_; ++i) {
+            const double v = (1 - w) * lo_[m][i] + w * hi_[m][i];
+            rhs_q[p.ng + i] += kSign[m] * (taper_.empty() ? v : taper_[i] * v);
+        }
     }
 }
