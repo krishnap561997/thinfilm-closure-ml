@@ -321,7 +321,7 @@ h error / std h_DNS over 20 < x < 760 at t = 5 / 10 after the DNS state (max h a
 
 ### Broadband held-out a posteriori results, seed 0 (19 Nov)
 
-`broadband.py analyse` (CSV `rom/broadband/broadband_seed0.csv`); figures `scripts/structured-closure/broadband_fig.py` (`metrics`, `waves`) → `rom/figures/broadband_{metrics,waves}.png`. PDF distance (W1/std, lower is better) and main-crest ratio (ROM/DNS), t 1000–2000:
+`broadband.py analyse` (CSV `rom/broadband/broadband_seed0.csv`); figures `scripts/structured-closure/broadband_fig.py` (`metrics`, `waves`) → `docs/results/figures/structured-closure/broadband_{metrics,waves}.png`. PDF distance (W1/std, lower is better) and main-crest ratio (ROM/DNS), t 1000–2000:
 
 | Case | Lavalle | `ml_sum_hhx` | V1 σ 0.25 | MLP σ 0.25 | MLP σ 0.5 |
 |---|---|---|---|---|---|

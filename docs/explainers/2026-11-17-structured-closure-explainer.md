@@ -345,7 +345,7 @@ See Part 2.5. σ is a physical length in units of h_N, not grid cells. The grid 
 
 ### 6.4 How to read `oracle_snapshots_mlp.png`
 
-(`scripts/structured-closure/oracle_snapshots.py`; figure in `$THINFILM_STORE/codes/ml-models/structured_closure/rom/figures/`, not in git.)
+(`scripts/structured-closure/oracle_snapshots.py`; figure in `docs/results/figures/structured-closure/`.)
 
 - **Layout:** 3 rows × 6 columns. Rows are times since the ROM start: t = 10, 50, 100. Columns are closures: Lavalle, exact (DNS ΔT_w + ΔM_x fed in), `ml_sum_hhx` (current MLP), V1 σ 0.25 L10, MLP L0, MLP L10.
 - **Each panel:** h(x) over x = 400–700 (about three wavelengths). Black is the DNS, the colour is the ROM. The text in the corner gives the h error (as in 6.1, over the whole domain) and the best-fit x-shift of the ROM against the DNS (positive = ROM ahead).

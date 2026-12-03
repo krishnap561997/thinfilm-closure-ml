@@ -6,10 +6,12 @@ One folder per write-up in `docs/results/`, with the same name:
 |---|---|
 | `budget-check/` | `../budget-check.md` |
 | `dpx-closure/` | `../dpx-closure.md` |
+| `dpx-despike/` | `../dpx-closure.md` (section on the face-crossing spikes, 3 Dec 2026) |
 | `functional-form-structure/` | `../functional-form-structure.md` |
 | `mesh-sensitivity/` | `../mesh-sensitivity.md` |
 | `mlp-heldout-eval/` | `../mlp-heldout-eval.md` |
 | `oracle-a-posteriori/` | `../oracle-a-posteriori.md` |
+| `structured-closure/` | `../structured-closure.md` (flat MLP a posteriori, 17-19 Nov 2026; moved from `$THINFILM_STORE/codes/ml-models/structured_closure/rom/figures/` on 3 Dec) |
 
 Conventions
 
