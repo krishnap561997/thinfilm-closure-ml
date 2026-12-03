@@ -169,7 +169,7 @@ on S = ΔM_x + ΔT_w − ΔP_x − ΔD_x instead of ΔM_x + ΔT_w (`train.py --t
 `run_sweep.sh SWEEP=all`, job 53997609). Targets: `all_v1` = raw ΔP_x (`delta_Px_ML`), `all_v2` = ΔP_x v2,
 `all_v2t` = v2 tapered to zero where the local wave amplitude a < 0.05 (full above 0.10; a = rms over t of h − ⟨h⟩_t,
 5 h_N running mean). Runs `mlp_<target>_s<σ>_L10_seed0`; ROM tests `rom_tests.py analyse` (job 53999391).
-Broadband on the 7 test cases (job 53999419) and the Re 120/200 combs were still running at the time of writing.
+Broadband on the 7 test cases (job 53999419) was still running at the time of writing.
 
 Oracle a posteriori (Re120 Ca0.01 β45 10 Hz, from the DNS state at t = 1800, DNS inlet): relative rms error in h
 (|h_ROM − h_DNS| / std(h_DNS), 20 < x < 760; ≳ 1.4 = out of phase):
@@ -189,9 +189,20 @@ Oracle a posteriori (Re120 Ca0.01 β45 10 Hz, from the DNS state at t = 1800, DN
   (instantaneous wave shape closer to the DNS), but lose the phase by +20 to +50 and over-predict the crests (v2:
   2.5–2.7 against 2.1). `mlp_s0.5_L10_seed0` stays best from +5 on.
 - **Uniform film:** all five stay exactly uniform (max|h − 1| = max|q − 1| = 0 at t = 100).
-- **Comb Re 20** (growth error vs OS, median/max; Lavalle 0.024/0.097): `mlp_s0.5_L10_seed0` 0.015/0.041;
-  all_v1 σ 0.25 0.018/0.041; all_v2 σ 0.25 0.017/0.040; all_v2 σ 0.5 0.020/0.037; all_v2t 0.015/0.037;
-  all_v1 σ 0.5 0.043/0.085.
+- **Comb growth** (B.6 comb inlet, Ca0.01 β45; ROM growth error against OS, median/max):
+
+  | model | Re 20 | Re 120 | Re 200 |
+  |---|---|---|---|
+  | Lavalle | 0.024/0.097 | 0.269/0.410 | 0.359/0.531 |
+  | `mlp_s0.5_L10_seed0` | 0.015/0.041 | 0.068/0.379 | 0.090/0.312 |
+  | all_v1 σ 0.25 | 0.018/0.041 | 0.056/0.399 | 0.086/0.320 |
+  | all_v1 σ 0.5 | 0.043/0.085 | 0.223/0.909 | 0.115/0.312 |
+  | all_v2 σ 0.25 | 0.017/0.040 | 0.059/0.410 | 0.090/0.331 |
+  | all_v2 σ 0.5 | 0.020/0.037 | 0.062/0.383 | 0.089/0.313 |
+  | all_v2t σ 0.5 | 0.015/0.037 | 0.060/0.385 | 0.095/0.313 |
+
+  All but all_v1 σ 0.5 match `mlp_s0.5_L10_seed0` within ±0.01 in the median: the four-term target leaves the linear
+  response unchanged. all_v1 σ 0.5 is worse at every Re (max 0.91 at Re 120, worse than Lavalle).
 - **OS fit (training logs, held-out cases):** v2 and v2t keep it (k_i error 0.11 at Re120 Ca0.01 β45 against 0.10 for
   `mlp_s0.5_L10_seed0`), so ΔP_x v2 does not cost the linear constraint. all_v1 σ 0.5 loses it (k_i error 0.40 at
   Re120 Ca0.01 β45, 0.39 at Re120 Ca0.02 β90; linear coefficients change sign): the raw ΔP_x noise pulls the model off OS.
