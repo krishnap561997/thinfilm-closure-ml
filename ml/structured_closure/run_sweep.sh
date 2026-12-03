@@ -5,6 +5,7 @@
 #   SEED=1 sbatch --export=ALL --array=0-7%4 ml/structured_closure/run_sweep.sh   # backup seed
 #   SWEEP=power sbatch --export=ALL --array=0-3 ml/structured_closure/run_sweep.sh # power penalty runs
 #   SWEEP=mlp sbatch --export=ALL --array=0-3 ml/structured_closure/run_sweep.sh   # flat-film-exact MLP runs
+#   SWEEP=all sbatch --export=ALL --array=0-4%1 ml/structured_closure/run_sweep.sh # flat MLP on all four terms (data.TARGETS)
 #SBATCH --job-name=sc_sweep
 #SBATCH --account=bala1s
 #SBATCH --qos=bala1s
@@ -19,7 +20,11 @@ SEED=${SEED:-0}
 i=${SLURM_ARRAY_TASK_ID}
 LL=(0 10); LF=(0 0.1); SG=(0.5 0.25); LP=(10 100)
 EXTRA=""
-if [ "${SWEEP:-base}" = fd ]; then            # SWEEP=fd: flat MLP with finite-difference gradients (sigma 0), lam_lin 10; task i = seed i
+if [ "${SWEEP:-base}" = all ]; then           # SWEEP=all: flat MLP, lam_lin 10, S = dMx + dTw - dPx - dDx; tasks 0-4 =
+  AT=(all_v1 all_v1 all_v2 all_v2 all_v2t); AS=(0.25 0.5 0.25 0.5 0.5)   # (v1,.25) (v1,.5) (v2,.25) (v2,.5) (v2 tapered,.5)
+  sigma=${AS[$i]}; lam_lin=10; lam_F=0; lam_P=0; EXTRA="--model mlp --lr 1e-2 --target ${AT[$i]}"
+  name="mlp_${AT[$i]}_s${sigma}_L${lam_lin}_seed${SEED}"
+elif [ "${SWEEP:-base}" = fd ]; then            # SWEEP=fd: flat MLP with finite-difference gradients (sigma 0), lam_lin 10; task i = seed i
   sigma=0; lam_lin=10; lam_F=0; lam_P=0; SEED=$i; EXTRA="--model mlp --lr 1e-2"
   name="mlp_fd_L10_seed${SEED}"
 elif [ "${SWEEP:-base}" = mlp ]; then           # SWEEP=mlp: flat-film-exact MLP, lr 1e-2; tasks 0-3 = (s0.25,L0) (s0.25,L1) (s0.25,L10) (s0.5,L10)

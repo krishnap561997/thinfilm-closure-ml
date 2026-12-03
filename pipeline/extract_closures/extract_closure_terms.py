@@ -159,6 +159,42 @@ def ip_liquid_leibniz(x,ym,p,h):
     Ipl=trapz_to(p,jb,h,1.5*p[0]-0.5*p[1],pl_h,dy)
     return first_derivative_x(x,Ipl)-pl_h*first_derivative_x(x,h),pl_h
 
+def ip_liquid_leibniz_blend(x,ym,p,h):
+    """As ip_liquid_leibniz, but continuous in h (v3, 3 Dec 2026). The v2 fit window (top cell jb =
+    highest centre <= h - 1.5 dy) jumps by one cell each time h crosses a cell face, and p_l(h) and
+    ∫p_l jump with it: the isolated ΔP_x spikes in near-flat film (scripts/dpx_despike/spike_diag.py).
+    Here r = frac((h - 1.5 dy)/dy - 0.5) and every quantity is (1-r)·[window jb-1] + r·[window jb],
+    which is continuous across the face crossings (gap between 1.5 and 2.5 dy)."""
+    ny=p.shape[0]; dy=ym[1,0]-ym[0,0]
+    if not np.allclose(ym[:,0],(np.arange(ny)+0.5)*dy): raise ValueError("ip_liquid_leibniz_blend needs uniform rows with the wall at y=0")
+    s=(h-PX_GAP*dy)/dy-0.5; jb=np.floor(s).astype(int); r=s-jb
+    jb=np.clip(jb,PX_NFIT,ny-1); jm=jb-1
+    fw=1.5*p[0]-0.5*p[1]
+    plb=extrapolate_top(p,jb,h,dy); plm=extrapolate_top(p,jm,h,dy)
+    Ib=trapz_to(p,jb,h,fw,plb,dy); Im=trapz_to(p,jm,h,fw,plm,dy)
+    pl_h=(1-r)*plm+r*plb; Ipl=(1-r)*Im+r*Ib
+    return first_derivative_x(x,Ipl)-pl_h*first_derivative_x(x,h),pl_h
+
+def despike_face_crossings(x,h,Ip,dy,w=1.0,min_gap=None):
+    """Remove the DNS pressure spikes at interface face crossings (3 Dec 2026, scripts/dpx_despike/).
+    The DNS liquid pressure (every row, wall included) carries a sharp spike wherever floor(h/dy) changes
+    between columns, decaying over about 1 h_N; it is a surface-tension artefact of the DNS, not of the
+    extraction. Around each isolated crossing (no other crossing within min_gap, default 2w) Ip is
+    replaced over |x - x_c| <= w by the straight line between the window ends. Dense crossings (steep
+    waves) are left as they are. Returns (Ip_clean, mask of replaced columns)."""
+    if min_gap is None: min_gap=2.0*w
+    dx=x[1]-x[0]; n=np.floor(h/dy); jc=np.where(np.diff(n)!=0)[0]
+    out=Ip.copy(); mask=np.zeros(x.size,bool)
+    if jc.size==0: return out,mask
+    xc=0.5*(x[jc]+x[jc+1]); gl=np.r_[np.inf,np.diff(xc)]; gr=np.r_[np.diff(xc),np.inf]
+    W=int(round(w/dx))
+    for i,c in enumerate(jc):
+        if gl[i]<min_gap or gr[i]<min_gap: continue
+        a,b=c-W,c+1+W
+        if a<1 or b>=x.size-1: continue
+        out[a:b+1]=np.linspace(Ip[a],Ip[b],b-a+1); mask[a:b+1]=True
+    return out,mask
+
 def gauss_deriv(v,sig,dx,order=0):
     return gaussian_filter1d(v,sig/dx,order=order,mode="nearest")/dx**order
 

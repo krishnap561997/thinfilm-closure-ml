@@ -55,11 +55,11 @@ from extract_closure_terms import (  # noqa: E402
     best_savgol_filter, build_cartesian_cell_grid, compute_cell_centers, compute_px,
     compute_wall_gradient, depth_integral, first_derivative_x, get_param,
     integrate_to_height, scalar_to_matrix, scalar_value, sg_derivatives, vector_x_to_matrix,
-    PX_GAP as GAP, PX_NFIT as NFIT, extrapolate_top, gauss_deriv, ip_liquid_leibniz,
+    PX_GAP as GAP, PX_NFIT as NFIT, extrapolate_top, gauss_deriv, ip_liquid_leibniz, ip_liquid_leibniz_blend,
     lavalle_px_smooth, liquid_top_index, trapz_to,
 )
 
-METHODS = ("a", "b", "c")
+METHODS = ("a", "b", "c", "d")
 def ip_methods(x, ym, f, p, h, dy):
     """Return dict of I_p for methods a, b, c and p_l(h)."""
     ny, nx = p.shape
@@ -68,6 +68,9 @@ def ip_methods(x, ym, f, p, h, dy):
 
     # b: Leibniz on the liquid pressure (the v2 definition in extract_closure_terms)
     out["b"], pl_h = ip_liquid_leibniz(x, ym, p, h)
+
+    # d: as b, blended between neighbouring fit windows so it is continuous in h (v3)
+    out["d"], _ = ip_liquid_leibniz_blend(x, ym, p, h)
 
     # c: ∂_x p only where the whole 5-point stencil row is liquid
     hmin5 = h.copy()

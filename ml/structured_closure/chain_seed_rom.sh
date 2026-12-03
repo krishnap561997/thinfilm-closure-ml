@@ -1,6 +1,7 @@
 #!/bin/bash
 # After a training array finishes: export the named runs and submit their ROM tests (uniform, comb, oracle)
 # and broadband held-out runs. Usage:
+#   (BB_RUNS: broadband closures if different from RUNS, e.g. the _sg variants; ROM_MAX: ROM-test array throttle)
 #   RUNS="mlp_s0.25_L10_seed1 mlp_s0.5_L10_seed1" TAG=seed1 sbatch --export=ALL --dependency=afterok:<train job> ml/structured_closure/chain_seed_rom.sh
 #SBATCH --job-name=sc_chain
 #SBATCH --account=bala1s
@@ -15,6 +16,6 @@ export LD_LIBRARY_PATH=$THINFILM_ENV/lib
 SC=$THINFILM_ROOT/ml/structured_closure; OUT=$THINFILM_STORE/codes/ml-models/structured_closure/rom
 cd $THINFILM_ROOT
 $THINFILM_ENV/bin/python $SC/rom_tests.py make $RUNS || exit 1
-n=$(wc -l < $OUT/runs.txt); sbatch --array=0-$((n-1)) $SC/run_rom_tests.sh
-$THINFILM_ENV/bin/python $SC/broadband.py make --closure $RUNS --list runs_${TAG}.txt || exit 1
+n=$(wc -l < $OUT/runs.txt); sbatch --array=0-$((n-1))%${ROM_MAX:-60} $SC/run_rom_tests.sh
+$THINFILM_ENV/bin/python $SC/broadband.py make --closure ${BB_RUNS:-$RUNS} --list runs_${TAG}.txt || exit 1
 n=$(wc -l < $OUT/broadband/runs_${TAG}.txt); LIST=runs_${TAG}.txt sbatch --export=ALL --array=0-$((n-1)) $SC/run_broadband.sh

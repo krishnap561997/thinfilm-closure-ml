@@ -134,6 +134,34 @@ So the low-We failure is mostly a short-wave component in the nearly flat upstre
 
 To test it, compare ΔP_x against the position of the interface within its cell, (h mod Δ)/Δ, at x < 250, and use the dense-profile runs to see whether the spikes persist in time (physical) or flicker (extraction). If they are extraction, re-score with x < 250 excluded or with a fixed-depth liquid fit before going to memory models.
 
+## The near-flat-film spikes are a DNS artefact (3 Dec 2026)
+
+Scripts: `scripts/dpx_despike/spike_diag.py` (diagnosis), `scripts/dpx_despike/despike_test.py` (despike test on the
+mesh study). Figures: `docs/results/figures/dpx-despike/`.
+
+- **Where:** every short spike in the liquid-pressure integral I_p in the near-flat film sits exactly where the interface
+  crosses a cell face (floor(h/Δ) changes between columns). Binned by the interface position in its cell, the
+  band-passed I_p is 3–5× its mean within 0.1Δ of a face and 0.05–0.3× mid-cell, in all six data sets tested
+  (mesh study L14 and L15; dense broadband runs Re10 Ca0.01, Re20 Ca0.01, Re40 Ca0.002, Re120 Ca0.01; We 0.08–1.2).
+- **Shape:** sharp at the crossing (about 2000× the median at level 14), decaying over about 1 h_N on either side,
+  like the Poisson response to a point disturbance at the interface.
+- **In time:** in the linear region the band-passed I_p changes sign between 0.01-apart outputs (lag-0.01
+  correlation −0.25 and −0.47 in two cases); on the nonlinear waves it stays correlated (0.83–1.0 to lag 1).
+- **Not the extraction:** the DNS pressure jumps at the crossings in every liquid row, the wall row included
+  (near-face/mid-cell rms ratio about 10 at every depth), while h is smooth. A fit window continuous in h
+  (`ip_liquid_leibniz_blend`, method d in `dpx_diagnostics.py`) changes nothing; nor does removing the column value
+  p_l(h) (the error varies with depth).
+- **Local despiking fails:** replacing I_p over ±1 h_N around isolated crossings (`despike_face_crossings`) lowers the
+  level-14 linear-region rms by 15% but raises level 15 (crossings cluster in the troughs and are skipped; the
+  window ends sit in the spike tails). Mesh agreement in the linear region: L15/L14 rms 6.7 (v2) → 8.7.
+- **On the waves** ΔP_x v2 has the same rms at both levels: the problem is confined to the near-flat film.
+
+**Likely DNS causes (to test, see Open items):** (i) surface tension from the CLS-VOF level-set curvature
+(`two-phase-clsvof.h`, `d.sigmaf`, `distance_curvature`): the curvature/force stencil shifts by one cell when the
+interface crosses a face (consistent with the 1/We scaling); (ii) gravity as a body force (`av.x[] += G[0]`;
+`reduced.h` commented out), whose discrete hydrostatic balance across a density jump is exact only when the interface
+is on a face; (iii) the Poisson tolerance `TOLERANCE = 1e-4`.
+
 ## Caveats
 
 - One seed, one network, pointwise inputs.
@@ -141,6 +169,12 @@ To test it, compare ΔP_x against the position of the interface within its cell,
 - One seed, one stencil, one model class; the target is the extracted ΔP_x including its grid-scale noise.
 
 ## Open items
+
+- **DNS fix of the face-crossing pressure spikes (future; not before the Paper 1 draft).** Short restarts from the
+  L800 state (about 10 time units, near-flat film region), one change each: `reduced.h` instead of the body force;
+  VOF height-function curvature (`two-phase.h` + `tension.h`) instead of CLS-VOF; a tighter `TOLERANCE`. Rerun
+  `scripts/dpx_despike/spike_diag.py` on each. If one removes the spikes, use it for new DNS (Paper 2 onward); Paper 1
+  would need its training cases rerun to benefit.
 
 1. Low We (≤ 0.4): decide between extraction error and memory, using the dense-profile budget check, then the Step 3 memory diagnostic.
 2. A memory term (Step 4), since the Markovian gate fails at low We.

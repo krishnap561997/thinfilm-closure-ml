@@ -5,7 +5,8 @@ Per case: points (x, t) with X0 < x < 0.95 L (every STRIDE-th grid point) and t 
     h_x, q_x, h_xx, dF_x          Gaussian-filter derivatives D_G(sigma) (cache group s<sigma>);
                                   sigma = 0: second-order central finite differences of the raw fields with
                                   spacing FD_STRIDE DNS cells (0.195 h_N, close to the ROM dx 0.2), no smoothing
-    S = delta_Mx_ML + delta_Tw_ML the target (the ROM adds -S to the q-equation)
+    S = delta_Mx_ML + delta_Tw_ML the target (the ROM adds -S to the q-equation); with target != "mxtw"
+                                  all four terms, S = dMx + dTw - dPx - dDx (= -S_ML), see TARGETS
 The subsampled arrays are stored once per (sigma, x0, t0, stride) in
 $THINFILM_STORE/codes/ml-models/structured_closure/data/<tag>/<case>.npz and reused.
 
@@ -22,6 +23,16 @@ BASE = os.path.join(STORE, "codes/ml-models/structured_closure")
 EXCLUDE = {"Re010_Ca0_001_theta90", "Re020_Ca0_001_theta6_4", "Re040_Ca0_100_theta90"}
 FD_STRIDE = 4      # sigma = 0: FD spacing in DNS cells (DNS dx 0.0488, ROM dx 0.2)
 FIELDS = ("h", "q", "h_x", "q_x", "h_xx", "dF_x", "S")
+CD = os.path.join(STORE, "datasets/BasC/DNS/param_space/ClosureData")
+# Training target (3 Dec 2026). ΔP_x and ΔD_x are read from the ClosureData files at the cache times:
+#   mxtw      S = dMx + dTw                                   (default; all runs before 3 Dec)
+#   all_v1    S = dMx + dTw - dPx(v1, raw SG extraction) - dDx
+#   all_v2    S = dMx + dTw - dPx(v2, sigma 0.5 liquid Leibniz) - dDx
+#   all_v2t   as all_v2 with dPx tapered to 0 in the near-flat film: w(a) = clip((a - A0)/(A1 - A0), 0, 1),
+#             a(x) = rms over t >= t0 of h - <h>_t, 5 h_N running mean. The v2 dPx there is DNS pressure noise
+#             at interface face crossings (scripts/dpx_despike/, docs/results/dpx-closure.md).
+TARGETS = ("mxtw", "all_v1", "all_v2", "all_v2t")
+TAPER_A0, TAPER_A1 = 0.05, 0.10
 
 
 def split():
@@ -42,8 +53,39 @@ def c0_second(sigma, dx):
     return float(gaussian_filter1d(np.ones(int(20 * sigma / dx) + 50), sigma / dx, order=2, mode="nearest")[int(10 * sigma / dx) + 25] / dx ** 2)
 
 
-def load_case(case, sigma=0.5, x0=50.0, t0=300.0, stride=8):
-    out = _load_raw(case, sigma, x0, t0, stride)
+def extra_target(case, x0=50.0, t0=300.0, stride=8, target="all_v2"):
+    """-dPx - dDx on the training points of load_case (same x, t selection), cached as npz."""
+    d = os.path.join(BASE, "data", "targets", target + "_" + tag(0, x0, t0, stride)); fn = os.path.join(d, f"{case}.npz")
+    if os.path.exists(fn):
+        return np.load(fn)["dS"]
+    import h5py
+    from scipy.ndimage import uniform_filter1d
+    with h5py.File(os.path.join(CACHE, f"{case}.h5")) as f:
+        x, t = f["x"][:], f["t"][:]
+        ix = np.where((x > x0) & (x < x[0] + 0.95 * (x[-1] - x[0])))[0][::stride]
+        it = np.where(t >= t0 - 1e-9)[0]
+        h = f["h"][it[0]:it[-1] + 1][it - it[0]] if target == "all_v2t" else None
+    with h5py.File(os.path.join(CD, f"thinfilm_closure_data_{case}.h5")) as g:
+        tc = g["t"][:].ravel()
+        jt = np.array([int(np.argmin(np.abs(tc - tt))) for tt in t[it]])
+        assert np.allclose(tc[jt], t[it], atol=1e-6)
+        rd = lambda k: g[k][:][np.ix_(ix, jt)].T.astype(np.float64)                     # (nt, nx_sub)
+        dPx = rd("delta_Px_ML" if target == "all_v1" else "delta_Px_ML_v2")
+        dDx = rd("delta_Dx_ML")
+    if target == "all_v2t":
+        dx = float(x[1] - x[0])
+        a = uniform_filter1d(np.sqrt(np.mean((h - h.mean(0)) ** 2, axis=0)), int(round(5 / dx)))
+        dPx = dPx * np.clip((a[ix] - TAPER_A0) / (TAPER_A1 - TAPER_A0), 0, 1)[None, :]
+    dS = (-dPx - dDx).astype(np.float32)
+    os.makedirs(d, exist_ok=True)
+    np.savez(fn, dS=dS)
+    return dS
+
+
+def load_case(case, sigma=0.5, x0=50.0, t0=300.0, stride=8, target="mxtw"):
+    out = dict(_load_raw(case, sigma, x0, t0, stride))
+    if target != "mxtw":
+        out["S"] = (out["S"] + extra_target(case, x0, t0, stride, target)).astype(np.float32)
     dx = float(np.median(np.diff(out["x"]))) / stride
     if sigma > 0:
         out["h_xx"] = (out["h_xx"] - c0_second(sigma, dx) * out["h"]).astype(np.float32)   # zero-sum operator

@@ -28,7 +28,7 @@ def build(cases, a, dev):
     keys = D.FIELDS + ("qp",)
     cols = {k: [] for k in keys}; idx = []; meta = []; sids = []; soff = 0; srange = []
     for i, c in enumerate(cases):
-        d = D.load_case(c, a.sigma, a.x0, a.t0, a.stride)
+        d = D.load_case(c, a.sigma, a.x0, a.t0, a.stride, a.target)
         d["qp"] = d["q"] - d["q"].mean(1, keepdims=True)          # q' per snapshot (power diagnostics)
         nt, nx = d["h"].shape
         arr = {k: d[k].ravel() for k in keys}
@@ -155,6 +155,7 @@ def main():
     ap.add_argument("--model", choices=["v1", "mlp"], default="v1", help="v1: structured V1; mlp: flat-film-exact source MLP")
     ap.add_argument("--mlp_width", type=int, default=64)
     ap.add_argument("--mlp_depth", type=int, default=2)
+    ap.add_argument("--target", choices=D.TARGETS, default="mxtw", help="training target S (data.TARGETS)")
     ap.add_argument("--x0", type=float, default=50.0)
     ap.add_argument("--t0", type=float, default=300.0)
     ap.add_argument("--stride", type=int, default=8)

@@ -179,10 +179,13 @@ Update this file in the same commit as any change that moves the science forward
 
 **Priority (18 Nov 2026, Krishna):** first draft of Paper 1 by mid-December. Make the most accurate ML closure work, judged a posteriori (closed-loop ROM against the DNS and the exact closure); minimise work on functional forms and symbolic regression (plan Phase E). Slides on hold.
 
-**Running (2 Dec):** nothing. The 19 Nov jobs (seed-1 broadband, crash reproductions, safeguard ROM tests and broadband) have finished; seed-1 broadband is in `rom/broadband/broadband_seed1.csv` (σ 0.5 seed 1 not yet analysed); the safeguard runs are analysed (below).
+**Running (3 Dec):** flat MLP on all four terms (S = ΔM_x + ΔT_w − ΔP_x − ΔD_x, λ_lin 10, `train.py --target`): training array 53997609 (one at a time: `all_v1` σ 0.25/0.5, `all_v2` σ 0.25/0.5, `all_v2t` σ 0.5 = v2 tapered to 0 where the local wave amplitude a < 0.05–0.10); chain 53997610 then submits ROM tests (uniform, comb, oracle) and broadband (`_sg`, list `runs_all4.txt`). Compare against `mlp_s0.5_L10_seed0`(`_sg`); check that the OS residual and the comb growth are no worse.
+
+**Previously running (2 Dec):** nothing. The 19 Nov jobs (seed-1 broadband, crash reproductions, safeguard ROM tests and broadband) have finished; seed-1 broadband is in `rom/broadband/broadband_seed1.csv` (σ 0.5 seed 1 not yet analysed); the safeguard runs are analysed (below).
 
 **Next (2 Dec, from the meeting summary):**
-- **despiked ΔP_x target** (to do; not started): remove isolated short spikes in the near-flat film (median/despiking filter or content coherent with h); accept if levels 14 and 15 agree, the linear-region magnitude is consistent with OS, and the budget closes better; then an oracle ROM run with the cleaned exact ΔP_x as the gate for modelling ΔP_x in Paper 1;
+- **despiked ΔP_x target** (3 Dec: diagnosed, not fixable in the extraction): the near-flat-film spikes are DNS pressure errors where the interface crosses a cell face (every liquid row, flicker in time); a continuous fit window and local despiking do not remove them (`docs/results/dpx-closure.md`). Workaround in test: taper ΔP_x to 0 in the near-flat film (`all_v2t`);
+- **DNS fix of the face-crossing pressure spikes (future, after the Paper 1 draft):** short restarts testing `reduced.h` gravity, VOF height-function curvature instead of CLS-VOF, and a tighter Poisson tolerance (`docs/results/dpx-closure.md`, Open items);
 - joint training of all terms (one flat-film-exact network for ΔM_x + ΔT_w − ΔP_x − ΔD_x, OS constraint on the full linear part), only once the ΔP_x target is clean;
 - journal plan steps (validation set separate from the broadband test, 3 seeds, ablation, seed ensemble);
 - a posteriori eigenvalue check of the effective flux Jacobian A_eff = A_Lav + [[0, 0], [∂S/∂h_x, ∂S/∂q_x]] along ROM trajectories; comb test at β 6.4°.
