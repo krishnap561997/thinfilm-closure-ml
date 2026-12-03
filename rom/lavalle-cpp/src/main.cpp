@@ -16,6 +16,8 @@
 #include <iomanip>
 #include <iostream>
 #include <memory>
+#include <sstream>
+#include <stdexcept>
 
 int main(int argc,char** argv){      //Arguments let you run either ./thinfilm or ./thinfilm my_input.txt [oracle.txt]
     try{
@@ -124,6 +126,16 @@ int main(int argc,char** argv){      //Arguments let you run either ./thinfilm o
             // output. Re-impose the inlet state on the stored state; the dynamics are unchanged.
             apply_white_noise_bc(state,p.ng,noise,t+p.dt);
             if(oracle) oracle->apply_inlet(state,t+p.dt,p);  // ORACLE
+            // NANSTOP (3 Dec 2026): stop at the first non-finite h or q (otherwise the run keeps stepping on NaN
+            // and exits 0). Throwing writes crash_states.h5 (last good state t_last) and returns 1.
+            for(int i=0;i<p.in.N;++i){
+                const int I=p.ng+i;
+                if(!std::isfinite(state.h[I]) || !std::isfinite(state.q[I])){
+                    std::ostringstream m; m<<"non-finite state at t="<<std::setprecision(10)<<t+p.dt
+                                           <<" x="<<(i+0.5)*p.dx<<" (h="<<state.h[I]<<", q="<<state.q[I]<<")";
+                    throw std::runtime_error(m.str());
+                }
+            }
             // BC -> MUSCL recon -> closure -> Rusanov flux -> flux div -> source + viscous +
             // capillary
 
