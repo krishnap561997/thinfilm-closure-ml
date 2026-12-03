@@ -162,6 +162,45 @@ interface crosses a face (consistent with the 1/We scaling); (ii) gravity as a b
 `reduced.h` commented out), whose discrete hydrostatic balance across a density jump is exact only when the interface
 is on a face; (iii) the Poisson tolerance `TOLERANCE = 1e-4`.
 
+## Four-term flat MLP: first ROM tests (3 Dec 2026)
+
+Flat-film-exact MLP with the same constraints as `mlp_s0.5_L10_seed0` (flat film exact, OS loss λ_lin 10), trained
+on S = ΔM_x + ΔT_w − ΔP_x − ΔD_x instead of ΔM_x + ΔT_w (`train.py --target`, `data.py extra_target`; sweep
+`run_sweep.sh SWEEP=all`, job 53997609). Targets: `all_v1` = raw ΔP_x (`delta_Px_ML`), `all_v2` = ΔP_x v2,
+`all_v2t` = v2 tapered to zero where the local wave amplitude a < 0.05 (full above 0.10; a = rms over t of h − ⟨h⟩_t,
+5 h_N running mean). Runs `mlp_<target>_s<σ>_L10_seed0`; ROM tests `rom_tests.py analyse` (job 53999391).
+Broadband on the 7 test cases (job 53999419) and the Re 120/200 combs were still running at the time of writing.
+
+Oracle a posteriori (Re120 Ca0.01 β45 10 Hz, from the DNS state at t = 1800, DNS inlet): relative rms error in h
+(|h_ROM − h_DNS| / std(h_DNS), 20 < x < 760; ≳ 1.4 = out of phase):
+
+| model | +1 | +2 | +5 | +10 | +20 | +50 | +100 | max h at +100 (DNS 2.08) |
+|---|---|---|---|---|---|---|---|---|
+| Lavalle | 0.115 | 0.260 | 0.536 | 0.606 | 0.590 | 0.585 | 1.066 | 1.43 |
+| oracle ΔT_w + ΔM_x | 0.060 | 0.095 | 0.150 | 0.172 | 0.199 | 0.192 | 0.550 | 2.04 |
+| `mlp_s0.5_L10_seed0` (ΔM_x + ΔT_w) | 0.064 | 0.101 | 0.165 | 0.212 | 0.331 | 0.392 | 0.615 | 2.23 |
+| all_v1 σ 0.25 | 0.021 | 0.046 | 0.157 | 0.242 | 0.563 | 1.251 | 1.544 | 2.23 |
+| all_v1 σ 0.5 | 0.050 | 0.116 | 0.228 | 0.228 | 0.714 | 1.235 | 1.573 | 2.00 |
+| all_v2 σ 0.25 | 0.029 | 0.050 | 0.223 | 0.392 | 0.767 | 1.258 | 1.567 | 2.46 |
+| all_v2 σ 0.5 | 0.026 | 0.041 | 0.166 | 0.392 | 0.500 | 1.178 | blew up at +55 | – |
+| all_v2t σ 0.5 | 0.028 | 0.048 | 0.204 | 0.476 | 0.527 | 1.239 | 1.640 | 2.74 |
+
+- **Short times better, long times worse.** The four-term models halve the error over the first 1–2 time units
+  (instantaneous wave shape closer to the DNS), but lose the phase by +20 to +50 and over-predict the crests (v2:
+  2.5–2.7 against 2.1). `mlp_s0.5_L10_seed0` stays best from +5 on.
+- **Uniform film:** all five stay exactly uniform (max|h − 1| = max|q − 1| = 0 at t = 100).
+- **Comb Re 20** (growth error vs OS, median/max; Lavalle 0.024/0.097): `mlp_s0.5_L10_seed0` 0.015/0.041;
+  all_v1 σ 0.25 0.018/0.041; all_v2 σ 0.25 0.017/0.040; all_v2 σ 0.5 0.020/0.037; all_v2t 0.015/0.037;
+  all_v1 σ 0.5 0.043/0.085.
+- **OS fit (training logs, held-out cases):** v2 and v2t keep it (k_i error 0.11 at Re120 Ca0.01 β45 against 0.10 for
+  `mlp_s0.5_L10_seed0`), so ΔP_x v2 does not cost the linear constraint. all_v1 σ 0.5 loses it (k_i error 0.40 at
+  Re120 Ca0.01 β45, 0.39 at Re120 Ca0.02 β90; linear coefficients change sign): the raw ΔP_x noise pulls the model off OS.
+- **Hardest held-out case:** Re80 Ca0.005 β6.4, where ΔP_x v2 is largest: NRMSE 0.47–0.71 for v2/v2t against 0.34 for
+  `mlp_s0.5_L10_seed0` (NRMSE is relative to each model's own target, so only a rough comparison).
+- **The taper (A) changes little:** v2t and v2 σ 0.5 behave alike in every test; v2t does not blow up but is not more accurate.
+
+One oracle case only: the broadband runs on the 7 test cases decide whether the four-term target is worth pursuing.
+
 ## Caveats
 
 - One seed, one network, pointwise inputs.
