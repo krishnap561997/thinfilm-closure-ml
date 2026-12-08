@@ -1,8 +1,8 @@
 # Burst restarts and a window-integrated lumped-residual target
 
-Status: **proposed 7 Dec 2026, not started.** Decisions marked **[D]** below are open. Decided on 7 Dec: burst length 1.0,
+Status: **proposed 7 Dec 2026, not started.** All open decisions are settled (7 Dec): burst length 1.0,
 T_PROF 0.01, restarts every 50 time units, a smoke test of one burst per development case and then all bursts,
-all 8 profile fields, Δ = 0.5, the rollout loss after the integral loss is evaluated.
+all 8 profile fields, Δ = 0.5, the rollout loss after the integral loss is evaluated, and a one-step data term from the bursts' own (t, t−dt) pairs.
 
 ## 1. Goal
 
@@ -58,7 +58,7 @@ The relation is exact for any Δ up to quadrature error, so:
   2–5 h_N at c ≈ 3).
 - **Decided (7 Dec): Δ = 0.5**, so the window covers the whole 1-unit burst (centre T0 + 0.5) and gives one sample
   per x point per burst. 2Δ = 1 is inside the ripple passing time, so the ripple-scale part of S is weakly
-  constrained by this term. What pins it is open decision 5 (one-step data), and the check is in §7.
+  constrained by this term. It is pinned by the one-step data term from the bursts' own (t, t−dt) pairs (decision 5, task 4), and the check is in §7.
 - **The loss is divided by 2Δ**, so it is in units of S.
 - **The flat-film exactness and the OS loss are unchanged.** They act on S_θ itself.
 - **The ROM-grid treatment is the same as the current `lumped` target:** conservative restriction to dx 0.2, the
@@ -125,8 +125,10 @@ snapshot at the end for checking.
    - Batches are (x, window); the network is evaluated on the profiles in each window and integrated with the
      trapezoid rule.
    - Keep the flat-film-exact model, the OS loss (weight 10) and σ 0.5 and 0.25, as for `mlp_lumped`.
-   - Option **[D]**: add the 2D-snapshot lumped points as a second data term. This is the one-step limit of the same
-     equation, and it constrains the fast part of S.
+   - **One-step data term (decided 7 Dec):** add the lumped residual from each burst profile's own (t, t−dt) pair
+     (the one-step limit of the same equation) as a second loss term. It constrains the fast part of S. Use the
+     fixed `filmflow_restart_profiles.c` only (profiles before 7 Dec have `*_m` = current). Weight ~10% of the
+     integral loss, tuned on validation; build these targets in task 3 alongside the window targets.
 5. **Train:** one GPU array, `SWEEP=burst`, with at most 2 jobs at a time (σ 0.5 and 0.25, seed 0, then seed 1).
 6. **Evaluate:** run `chain_seed_rom.sh` with `DENSE=` and `BB_RUNS=` set to the plain and `_sg` variants. Read the
    `bb_*.out` logs for exit 1, because `run_broadband.sh` reports COMPLETED even for runs that blew up.
@@ -161,9 +163,9 @@ snapshot at the end for checking.
   the extraction itself, e.g. interface-cell pressure, not in ∂ₜ. Those cases would get a lower weight or be left
   out of the data term; the OS term still covers them.
 - **Burst data covers 35 × 1 time units per case**, against 170 snapshots at one step in the 2D record. Points per
-  case are fewer but correlated in time. Task 4's option of adding the 2D-snapshot term addresses this.
+  case are fewer but correlated in time. Task 4's one-step term from the burst profiles adds samples at every profile time.
 - **Too large a Δ loses fast physics.** Ripple-scale parts of S are under-constrained when 2Δ approaches the
-  ripple passing time (§3). At Δ = 0.5 this is a real risk; the one-step data of decision 5 guards against it. Check it in the a posteriori runs
+  ripple passing time (§3). At Δ = 0.5 this is a real risk; the one-step term of task 4 guards against it. Check it in the a posteriori runs
   of the cases with the most ripples (β 6.4 and the high-We cases).
 - **The target is tied to the ROM's discretisation** (dx 0.2, Rusanov, Noble–Vila), as with the current `lumped`.
   A change of ROM grid or scheme means rebuilding the targets (cheap) and retraining.
@@ -176,5 +178,5 @@ snapshot at the end for checking.
 2. ~~Pilot~~: decided 7 Dec, a smoke test of 1 burst per development case, then all bursts.
 3. ~~Profile fields~~: decided 7 Dec, all 8.
 4. ~~Δ~~: decided 7 Dec, Δ = 0.5 (the whole burst).
-5. Whether to keep the 2D-snapshot lumped points as an extra data term.
+5. ~~One-step data term~~: decided 7 Dec, yes, from the burst profiles' own (t, t−dt) pairs (not the old 2D snapshots), ~10% weight tuned on validation.
 6. ~~Rollout loss~~: decided 7 Dec, yes, after the integral-loss model is evaluated (task 8).
