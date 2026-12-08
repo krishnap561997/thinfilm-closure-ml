@@ -1,7 +1,7 @@
 # Burst restarts and a window-integrated lumped-residual target
 
 Status: **proposed 7 Dec 2026, not started.** Decisions marked **[D]** below are open. Decided on 7 Dec: burst length 1.0,
-T_PROF 0.01, restarts every 50 time units.
+T_PROF 0.01, restarts every 50 time units, a smoke test of one burst per development case and then all bursts.
 
 ## 1. Goal
 
@@ -55,7 +55,7 @@ The relation is exact for any Δ up to quadrature error, so:
 - **Δ must stay below the fastest physical time scale.** The loss sees only window integrals, so parts of S that
   average out over 2Δ along a trajectory are only weakly constrained. Such parts come from features that change
   within the window, mainly short capillary ripples. They pass a point in about 0.5–1.5 time units (wavelength
-  2–5 h_N at c ≈ 3). Proposed: Δ ∈ {0.05, 0.1, 0.25}, so 2Δ ≤ 0.5. The pilot decides the largest Δ: the largest one
+  2–5 h_N at c ≈ 3). Proposed: Δ ∈ {0.05, 0.1, 0.25}, so 2Δ ≤ 0.5. The first burst data decides the largest Δ: the largest one
   before the short-time a posteriori error, or the target near the ripples, starts to degrade. The small windows
   always stay in, because they pin the fast part.
 - **The loss is normalised per Δ.** Divide both sides by 2Δ, so the loss is in units of S and windows are comparable.
@@ -83,7 +83,7 @@ snapshot at the end for checking.
 |---|---|---|---|
 | burst length (decided) | 1.0 | 0.2 (original idea) | 0.2 caps Δ at 0.1, where the raw residual is still 4–14 %; the budget keeps improving to Δ ≈ 0.5–1 |
 | T_PROF (decided) | 0.01 | 0.002 | the solver dt is 0.001–0.003 (0.0033 at Re 120), so 0.002 is about one file per step: 5× the storage, no gain for Δ ≥ 0.05; 0.01 still gives 100 profiles per burst |
-| cases **[D]** | 15 development cases | 3-case pilot first (Re10 Ca0.01, Re80 Ca0.01 β45, Re200 Ca0.02 β6.4) | the held-out cases stay out of training |
+| cases (decided) | 15 development cases, after a smoke test of 1 burst per case | 3-case pilot first | setup errors (parameters, dump history, forcing, paths) are per case, so the check covers all cases. The DNS output does not depend on Δ, so the DNS does not wait for any ML gate. The held-out cases stay out of training |
 | restart times (decided) | t = 300, 350, …, 2000 (35 per case) | every 100 | same t range as the current training. Dumps are missing in two development cases: Re80 Ca0.01 β45 lacks t = 350 (34 bursts), and Re120 Ca0.01 β6.4 has dumps every 100 only (18 bursts). That gives 507 bursts for the 15 development cases |
 | profile fields **[D]** | all 8 | h, q only | all 8 keep the term-by-term budget check per burst, at about 4× the storage |
 | 2D output | one snapshot at the burst end | none | cheap check against the closure-file pipeline |
@@ -101,8 +101,8 @@ snapshot at the end for checking.
 ### Cost and storage (proposed settings)
 
 - **Compute:** the 10-unit dense runs took 19–72 min on 16 CPUs, so a 1-unit burst takes about 2–7 min plus restart
-  time, i.e. about 0.5–2 CPU-hours per burst. 507 bursts come to about 500–1000 CPU-hours. The pilot (104 bursts)
-  is about 100–200 CPU-hours.
+  time, i.e. about 0.5–2 CPU-hours per burst. 507 bursts come to about 500–1000 CPU-hours. The smoke test (15 bursts)
+  is about 15–30 CPU-hours.
 - **Storage:** about 2 MB per profile with all 8 fields, i.e. 200 MB per burst and about 100 GB in total (about
   30 GB with h, q only). `/blue` is not backed up; the bursts can be regenerated from the dumps.
 
@@ -110,16 +110,19 @@ snapshot at the end for checking.
 
 1. **Burst setup:** `dns/production/setup_burst_runs.py` loops `setup_profile_run.sh` over (case, T0), writes the
    run list, and runs the dump-hygiene check. `run_burst_array.sh` runs the bursts as an array on `bala1s-b`.
-2. **Pilot (3 cases, 104 bursts):** run the bursts and check each one:
-   - `profile_budget.py`, with a non-NaN one-step row now;
-   - `time_minus < time`;
-   - the inlet forcing is on.
-   Gate P (below) decides whether to run the rest.
+2. **Smoke test (1 burst per development case, t = 1000, 15 bursts):** check each one with a short script
+   (`scripts/burst/check_bursts.py`):
+   - `time_minus < time` and h_m ≠ h;
+   - the inlet forcing is on (`inlet_signal.dat`);
+   - `profile_budget.py` gives a one-step row that is not NaN, and the windowed rows are near the dense-run values;
+   - 101 profile files of the expected size.
+   Gate S (below) decides whether to submit the remaining 492 bursts as one array. The ML tasks (3, 4) start on the
+   smoke-test data while those run.
 3. **Windowed targets:** `pipeline/burst/build_window_targets.py` → `structured_closure/data/burst/<case>.npz`.
    - It holds, on the training x points: the profile stack (h, q and the σ-filtered h_x, q_x, h_xx) per burst, and
      the left-hand side of §3 for each Δ and window centre.
    - Window centres are spaced 0.05 apart inside each burst.
-4. **Integral loss:** `train.py --target burst --deltas 0.05,0.1,0.25` (largest Δ from the pilot).
+4. **Integral loss:** `train.py --target burst --deltas 0.05,0.1,0.25` (largest Δ from the first burst data).
    - Batches are (x, window); the network is evaluated on the profiles in each window and integrated with the
      trapezoid rule.
    - Keep the flat-film-exact model, the OS loss (weight 10) and σ 0.5 and 0.25, as for `mlp_lumped`.
@@ -136,9 +139,11 @@ snapshot at the end for checking.
 
 ## 6. Gates and comparison
 
-- **Gate P (after the pilot):** the integral-form budget closes to ≤ 2 % (σ 0.5) at the chosen Δ for the Re ≥ 40
-  pilot cases, and clearly better than Δ = one step for Re10. If it doesn't, stop and look at the data before
-  running all cases.
+- **Gate S (after the smoke test):** all 15 bursts pass the checks of task 2. A failure in one case holds that case
+  only; the others go ahead.
+- **Budget check (on the full data, not blocking the DNS):** the integral-form budget closes to ≤ 2 % (σ 0.5) at the
+  chosen Δ for the Re ≥ 40 cases, and clearly better than one step for Re10. Cases that don't get a lower weight or
+  are left out of the data term (§7).
 - **Target check:** compare the windowed target with the current `lumped` target at the burst times (correlation and
   NRMSE per case, as in `lumped_check.py`), and look at the four weak cases (Re10 Ca0.1, Re40 Ca0.1, Re20 Ca0.06 β90,
   Re200 Ca0.02 β6.4).
@@ -169,8 +174,8 @@ snapshot at the end for checking.
 ## 8. Open decisions
 
 1. ~~Burst length and T_PROF~~: decided 7 Dec, 1.0 and 0.01; restarts every 50.
-2. Pilot of 3 cases first (proposed), or all 15 development cases straight away.
+2. ~~Pilot~~: decided 7 Dec, a smoke test of 1 burst per development case, then all bursts.
 3. Profile fields: all 8 (about 100 GB) or h, q only (about 30 GB).
-4. Δ set for training: {0.05, 0.1, 0.25} (proposed, largest Δ confirmed in the pilot), or a single Δ.
+4. Δ set for training: {0.05, 0.1, 0.25} (proposed, largest Δ confirmed on the first burst data), or a single Δ.
 5. Whether to keep the 2D-snapshot lumped points as an extra data term.
 6. Whether to do the rollout loss (task 8) after the integral-loss model is evaluated.
