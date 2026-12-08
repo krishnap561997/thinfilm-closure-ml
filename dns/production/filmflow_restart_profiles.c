@@ -462,21 +462,6 @@ event output_h5(t += t_out; t<=t_end)
 }
 
 
-event save_previous (i++)
-{
-  t_minus = t;
-
-  foreach() {
-    f_minus[] = f[];
-    p_minus[] = p[];
-    d_minus[] = d[];
-    foreach_dimension()
-      u_minus.x[] = u.x[];
-  }
-} 
-
-
-
 event output_profiles (t += t_prof; t <= t_end)
 {
   char fname[256];
@@ -488,4 +473,20 @@ event output_profiles (t += t_prof; t <= t_end)
   if (output_column_profiles (fname, f, u, p, f_minus, u_minus, p_minus,
                               names, values, sizeof(values)/sizeof(values[0])) < 0)
     fprintf (stderr, "Could not write %s\n", fname);
+}
+
+/* Must come after output_profiles: Basilisk runs same-step events in file order, and the
+   *_minus fields written as h_m, q_m, ... must still hold the previous step (bug before 7 Dec 2026:
+   save_previous ran first, so *_m == current and time_minus == time). */
+event save_previous (i++)
+{
+  t_minus = t;
+
+  foreach() {
+    f_minus[] = f[];
+    p_minus[] = p[];
+    d_minus[] = d[];
+    foreach_dimension()
+      u_minus.x[] = u.x[];
+  }
 }

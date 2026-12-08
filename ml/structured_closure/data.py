@@ -31,7 +31,13 @@ CD = os.path.join(STORE, "datasets/BasC/DNS/param_space/ClosureData")
 #   all_v2t   as all_v2 with dPx tapered to 0 in the near-flat film: w(a) = clip((a - A0)/(A1 - A0), 0, 1),
 #             a(x) = rms over t >= t0 of h - <h>_t, 5 h_N running mean. The v2 dPx there is DNS pressure noise
 #             at interface face crossings (scripts/dpx_despike/, docs/results/dpx-closure.md).
-TARGETS = ("mxtw", "all_v1", "all_v2", "all_v2t")
+#   lumped    S = RHS_ROM(h, q) - d_t q (7 Dec 2026): the whole Lavalle residual, no term-by-term extraction.
+#             d_t q from the (t, t-dt) pair of each 2D snapshot; RHS_ROM = the Python replica of the lavalle-cpp
+#             q-RHS (check_momentum_budget.rom_rhs_q, mean of both states) on the ROM grid (N = 5 cells per h_N),
+#             Gaussian filter LUMPED_W h_N on the ROM grid, then interpolated to the training points.
+#             Equals the all_* targets up to extraction error and the ROM's own discretisation error.
+TARGETS = ("mxtw", "all_v1", "all_v2", "all_v2t", "lumped")
+LUMPED_W = 0.5
 TAPER_A0, TAPER_A1 = 0.05, 0.10
 
 
@@ -82,9 +88,47 @@ def extra_target(case, x0=50.0, t0=300.0, stride=8, target="all_v2"):
     return dS
 
 
+def lumped_target(case, x0=50.0, t0=300.0, stride=8, w=LUMPED_W):
+    """S = RHS_ROM - d_t q on the training points of load_case (TARGETS: lumped), cached as npz."""
+    d = os.path.join(BASE, "data", "targets", f"lumped_w{w:g}_".replace(".", "p") + tag(0, x0, t0, stride))
+    fn = os.path.join(d, f"{case}.npz")
+    if os.path.exists(fn):
+        return np.load(fn)["S"]
+    import sys, h5py
+    from scipy.ndimage import gaussian_filter1d
+    sys.path.insert(0, os.path.join(ROOT, "pipeline/extract_closures"))
+    from check_momentum_budget import restrict, rom_rhs_q, with_ghosts
+    with h5py.File(os.path.join(CACHE, f"{case}.h5")) as f:
+        x, t = f["x"][:], f["t"][:]
+    ix = np.where((x > x0) & (x < x[0] + 0.95 * (x[-1] - x[0])))[0][::stride]
+    it = np.where(t >= t0 - 1e-9)[0]
+    dxd = float(x[1] - x[0]); L = float(x[-1] + 0.5 * dxd); N = int(round(L / 0.2)); dxR = L / N
+    XR = (np.arange(N) + 0.5) * dxR
+    S = np.empty((len(it), len(ix)), np.float32)
+    with h5py.File(os.path.join(CD, f"thinfilm_closure_data_{case}.h5")) as g:
+        tc = g["t"][:].ravel(); dts = g["dt"][:].ravel()
+        P = {k: float(g["parameters"][k][()]) for k in ("Re", "Ca", "angle")}
+        P["Lambda"] = float(g["parameters/Lambda"][()]) if "Lambda" in g["parameters"] else 3.0
+        We = P["Re"] * P["Ca"]
+        for n, tt in enumerate(t[it]):
+            j = int(np.argmin(np.abs(tc - tt))); assert abs(tc[j] - tt) < 1e-6
+            rhs, qs = 0.0, []
+            for sfx in ("", "_m"):
+                hR, qR, hxR = (restrict(x, g[k + sfx][:, j], N, L) for k in ("h", "q", "h_x"))
+                rhs = rhs + 0.5 * rom_rhs_q(with_ghosts(hR), with_ghosts(qR), with_ghosts(np.sqrt(hR / We) * hxR), dxR, P)["total"]
+                qs.append(qR)
+            res = gaussian_filter1d(rhs - (qs[0] - qs[1]) / dts[j], w / dxR, mode="nearest")
+            S[n] = np.interp(x[ix], XR, res)
+    os.makedirs(d, exist_ok=True)
+    np.savez(fn, S=S)
+    return S
+
+
 def load_case(case, sigma=0.5, x0=50.0, t0=300.0, stride=8, target="mxtw"):
     out = dict(_load_raw(case, sigma, x0, t0, stride))
-    if target != "mxtw":
+    if target == "lumped":
+        out["S"] = lumped_target(case, x0, t0, stride)
+    elif target != "mxtw":
         out["S"] = (out["S"] + extra_target(case, x0, t0, stride, target)).astype(np.float32)
     dx = float(np.median(np.diff(out["x"]))) / stride
     if sigma > 0:

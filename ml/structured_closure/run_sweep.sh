@@ -6,6 +6,7 @@
 #   SWEEP=power sbatch --export=ALL --array=0-3 ml/structured_closure/run_sweep.sh # power penalty runs
 #   SWEEP=mlp sbatch --export=ALL --array=0-3 ml/structured_closure/run_sweep.sh   # flat-film-exact MLP runs
 #   SWEEP=all sbatch --export=ALL --array=0-4%1 ml/structured_closure/run_sweep.sh # flat MLP on all four terms (data.TARGETS)
+#   SWEEP=lumped sbatch --export=ALL --array=0-1%2 ml/structured_closure/run_sweep.sh # flat MLP on the lumped Lavalle residual
 #SBATCH --job-name=sc_sweep
 #SBATCH --account=bala1s
 #SBATCH --qos=bala1s
@@ -24,6 +25,9 @@ if [ "${SWEEP:-base}" = all ]; then           # SWEEP=all: flat MLP, lam_lin 10,
   AT=(all_v1 all_v1 all_v2 all_v2 all_v2t); AS=(0.25 0.5 0.25 0.5 0.5)   # (v1,.25) (v1,.5) (v2,.25) (v2,.5) (v2 tapered,.5)
   sigma=${AS[$i]}; lam_lin=10; lam_F=0; lam_P=0; EXTRA="--model mlp --lr 1e-2 --target ${AT[$i]}"
   name="mlp_${AT[$i]}_s${sigma}_L${lam_lin}_seed${SEED}"
+elif [ "${SWEEP:-base}" = lumped ]; then        # SWEEP=lumped: flat MLP, lam_lin 10, S = RHS_ROM - d_t q (data.lumped_target); tasks 0-1 = sigma 0.5, 0.25
+  AS=(0.5 0.25); sigma=${AS[$i]}; lam_lin=10; lam_F=0; lam_P=0; EXTRA="--model mlp --lr 1e-2 --target lumped"
+  name="mlp_lumped_s${sigma}_L${lam_lin}_seed${SEED}"
 elif [ "${SWEEP:-base}" = fd ]; then            # SWEEP=fd: flat MLP with finite-difference gradients (sigma 0), lam_lin 10; task i = seed i
   sigma=0; lam_lin=10; lam_F=0; lam_P=0; SEED=$i; EXTRA="--model mlp --lr 1e-2"
   name="mlp_fd_L10_seed${SEED}"

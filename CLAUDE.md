@@ -106,4 +106,5 @@ Paper 1 is the comprehensive passive-gas model (memory closures included if need
 - The scratchpad under `/tmp` is local to the login node: put anything a SLURM job must read in the data store.
 - Python that imports torch and then scipy needs `LD_LIBRARY_PATH=$THINFILM_ENV/lib` (system libstdc++ is too old).
 - PDF tools (pdftotext/poppler, pypdf) are not installed on HiPerGator; plain-text extraction of PDFs needs a stdlib zlib parse.
+- Dense profile runs (`filmflow_restart_profiles.c`) made before 7 Dec 2026 have `h_m`, `q_m`, ... equal to the current fields (`time_minus == time`; `save_previous` ran before `output_profiles`), so no one-step ∂ₜ from them; windowed differences between profiles are fine.
 - When restarting from a dump, link it under a different name (`RESTART_FILE = restart.dump`). A run writes its own `dump-XXXXXX`, and writing through a link with the same name would overwrite the original.
