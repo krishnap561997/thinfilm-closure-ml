@@ -2,6 +2,20 @@
 
 Record each decision as a short entry: what was decided and why. Newest entries go at the top.
 
+## 2026-12-07 — Re080 Ca0.01 β45: source record unforced after t = 350; dropped from the bursts
+
+- **Found** by the burst smoke test (`check_profile_restart.py`, inlet rel. RMS difference 40.9 against ~1e-6 in the
+  other 14 cases). The case's `inlet_signal.dat` starts at t = 350 and its inlet RMS is 0.004 (t 350–700), 0.0022
+  (700–1400), 0.0014 (1400–2000) against 0.02–0.03 in other cases with F0_NOISE = 0.025: the signature of the
+  restart bug of 10 Nov (below). The record from t = 350 on comes from a pre-fix restart from dump-000350 (dumps
+  dated September; dump-000350 no longer exists). It was not in the 10 Nov "Affected data" list.
+- **Decided (user):** leave the case out of the burst restarts (`BURST_EXCLUDE` in `dns/production/setup_burst_runs.py`).
+  The smoke-test burst `burst/Re080_Ca0_010_theta45/run_t1000` stays on disk but is not used. Burst total: 470
+  (14 cases).
+- **Not changed yet:** the case is still a development case in the 2D-record training data (cache v2, closure
+  files, `mlp_*` models), where t ≥ 300 is almost entirely from the unforced run. Whether to drop or rerun it there
+  is open.
+
 ## 2026-11-18 — First draft mid-December; best ML closure first; broadband test is statistical
 
 - **User's decision:** the Paper 1 first draft is due mid-December 2026. Make the most accurate ML closure work, judged a posteriori, and minimise work on functional forms and symbolic regression (structured-closure plan Phase E). Slide updates are on hold.

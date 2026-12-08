@@ -285,8 +285,9 @@ A **burst** is one short DNS restart from one saved dump of a production broadba
   closure-file pipeline.
 
 Per burst: one window (2Δ = 0.99) per x point for 𝓛_int, and 100 one-step pairs for 𝓛₁.
-Totals: 15 development cases × T0 = 300, 350, …, 2000 → **504 bursts** (18 dumps missing, 3 skipped because the
-dump may have been written by an unforced 10 Nov restart), ~500–1000 CPU-h, ~100 GB. Held-out cases are not used.
+Totals: 14 development cases × T0 = 300, 350, …, 2000 → **470 bursts** (18 dumps missing, 3 skipped because the
+dump may have been written by an unforced 10 Nov restart; Re080 Ca0.01 β45 dropped because its whole source record
+after t = 350 is unforced, decisions.md 7 Dec), ~500–1000 CPU-h, ~100 GB. Held-out cases are not used.
 
 Why these numbers: a burst of 0.2 (the first idea) caps Δ at 0.1, where the raw residual is still 4–14 %; the
 budget keeps improving up to Δ ≈ 0.5–1. T_PROF = 0.002 would be about one file per solver step (5× the storage)
@@ -299,7 +300,7 @@ T0 = 1000 submitted (job 54587691). `scripts/burst/check_bursts.py` checks each 
 
 ## 9. Where this is going
 
-1. Gate S on the smoke test → submit the remaining 489 bursts.
+1. Gate S on the smoke test → submit the remaining 456 bursts.
 2. Build the window and one-step targets (`pipeline/burst/build_window_targets.py`).
 3. Train with 𝓛 = 𝓛_int + λ₁𝓛₁ + 10𝓛_OS (σ 0.5 and 0.25, two seeds), evaluate with the dense, oracle and broadband
    tests, plain and safeguarded, and compare with the 1-step lumped model and the baseline.

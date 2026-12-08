@@ -121,3 +121,11 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
 - Smoke test: 15 bursts at T0 = 1000 with an end snapshot, job **54587691** (array 0–14), list
   `$THINFILM_DATA/BasC/DNS/burst/lists/smoke.txt`. Check: `python scripts/burst/check_bursts.py <list>`.
 - A burst has 100 profiles (T0+0.01 … T0+1.00); there is no profile at T0, so the single window is 2Δ = 0.99.
+- Smoke-test result: all 15 exit 0 in 1.5–4 min, 100 profiles each, t−dt ≠ t, profiles = 2D snapshot. Inlet check
+  passes in 14; **Re080 Ca0.01 β45 fails** because its source record is unforced after t = 350 (decisions.md,
+  7 Dec) → dropped from the bursts (470 in total, 456 still to submit). The budget column errored
+  (`np.trapezoid` missing in numpy 1.26; fallback added to `profile_budget.py`). Rerun, momentum residual
+  (method b, σ 0.5) at 1 step / Δ 0.45: 0.004–0.03 at one step in 13 of 14 cases; windows help mainly Re200 Ca0.005
+  β6.4 (0.040 → 0.007) and Re40 Ca0.02 β6.4 (0.026 → 0.012); Re10 Ca0.01 stays at 0.135 → 0.111 (extraction-limited).
+  The in-situ one-step ∂ₜq is much cleaner than the 2D-record one: test larger one-step weights in task 4.
+  **Gate S passed** (14 cases). Remaining 456 bursts: job **54589198** (array 0–455), list `burst/lists/full.txt`.

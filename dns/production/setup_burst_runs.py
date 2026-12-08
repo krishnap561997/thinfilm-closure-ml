@@ -14,7 +14,7 @@ Layout: $THINFILM_DATA/BasC/DNS/burst/<case>/run_t<T0>/. Existing run directorie
 skipped (so the full list leaves out the smoke-test bursts). Dump hygiene: a dump is
 skipped if the cache-v2 dropped_t list of its case has a snapshot dropped as "overwritten
 by unforced 10 Nov restart" in (T0 - 50, T0], since that dump may have been written by the
-unforced run. Nothing is submitted.
+unforced run. Cases in BURST_EXCLUDE are skipped entirely. Nothing is submitted.
 """
 import argparse
 import json
@@ -34,6 +34,9 @@ STORE = Path(os.environ["THINFILM_STORE"])
 PARAM = DATA / "BasC/DNS/param_space"
 BURST = DATA / "BasC/DNS/burst"
 SNAP_TIMES = {300, 800, 1300, 1800}
+# Cases left out of the bursts (docs/decisions.md, 7 Dec 2026): the source record after t = 350 is an unforced
+# restart (inlet RMS ~0.002 against 0.025), so every dump from t >= 350 holds a state of the unforced run.
+BURST_EXCLUDE = {"Re080_Ca0_010_theta45": "source record unforced after t = 350 (decisions.md, 7 Dec)"}
 
 
 def dropped_times(case):
@@ -61,6 +64,9 @@ def main():
 
     runs, skipped = [], []
     for case in cases:
+        if case in BURST_EXCLUDE:
+            skipped.append((case, "all", BURST_EXCLUDE[case]))
+            continue
         bad = dropped_times(case)
         for T0 in times:
             run = BURST / case / f"run_t{T0}"

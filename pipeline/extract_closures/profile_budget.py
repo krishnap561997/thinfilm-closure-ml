@@ -24,6 +24,8 @@ from pathlib import Path
 import h5py
 import numpy as np
 
+trapezoid = getattr(np, "trapezoid", None) or np.trapz  # numpy < 2 (thinfilm env: 1.26)
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from extract_closure_terms import first_derivative_x, gauss_deriv, sg_derivatives  # noqa: E402
 
@@ -91,10 +93,10 @@ def main():
         for c in cs:
             sl = slice(c - n, c + n + 1); tt = T[sl]
             dq = Q[c + n] - Q[c - n]; dh = H[c + n] - H[c - n]
-            mres = dh + np.trapezoid(QX[sl], tt, axis=0)
+            mres = dh + trapezoid(QX[sl], tt, axis=0)
             acc["mass_raw"].append(nrm(mres) / nrm(dh)); acc["mass_s"].append(nrm(G(mres)) / nrm(G(dh)))
             for m, R in (("a", RA), ("b", RB)):
-                res = dq - np.trapezoid(R[sl], tt, axis=0)
+                res = dq - trapezoid(R[sl], tt, axis=0)
                 acc[f"{m}_raw"].append(nrm(res) / nrm(dq)); acc[f"{m}_s"].append(nrm(G(res)) / nrm(G(dq)))
         rows.append((f"Δ={D:g}", *[np.median(acc[k]) for k in ("mass_raw", "mass_s", "a_raw", "b_raw", "a_s", "b_s")], len(cs)))
 
