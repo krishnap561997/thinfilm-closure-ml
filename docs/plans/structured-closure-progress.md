@@ -162,9 +162,23 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   (1) it stops in the high-LR part of OneCycle, where validation jumps ±30 % → needs a minimum epoch count or a plateau
   schedule; (2) longer training raises the held-out error while validation bursts (same cases) keep improving.
 - **Broadband a posteriori:** job **54643510** (56 runs, list `rom/broadband/runs_burst.txt`, the four 100-epoch
-  burst models plain and `_sg`). At the time of writing 8 finished, all crashes of plain models (t 120–360):
-  s0.5 o0.1 on Re40 Ca0.04, Re120 Ca0.01 β45, Re120 Ca0.02 β90; s0.5 o1 on Re40 Ca0.04, Re80 Ca0.01 β90,
-  Re120 Ca0.02 β90, Re200 β6.4; s0.25 o1 on Re120 Ca0.02 β90. **Next:** `_sg` burst runs vs `mlp_lumped_*_sg`.
+  burst models plain and `_sg`). At the time of writing 10 finished, all crashes of plain models (t 120–665):
+  s0.5 o0.1 on Re40 Ca0.04, Re120 Ca0.01 β45, Re120 Ca0.02 β90, Re200 β6.4; s0.5 o1 on Re40 Ca0.04, Re80 Ca0.01 β90,
+  Re120 Ca0.02 β90, Re200 β6.4, Re120 Ca0.01 β45; s0.25 o1 on Re120 Ca0.02 β90. No `_sg` run finished yet.
+  **Next:** `_sg` burst runs vs `mlp_lumped_*_sg`; rerun `crash_amplitude.py` with the `_sg` twins.
+- **Crash diagnosis** (explainer §8.4; full outputs were in the session scratchpad, rerun the scripts to reproduce):
+  - `crash_diag.py` on all 10: a trough drains to a near-dry spot (h 0.005–0.03, q ≈ 0; training 0.1st pct of h
+    0.278, DNS minima 0.22–0.44), closure evaluated out of range (h out of range in 0.3–40 % of cells), |S| ≤ 0.4
+    against 3q/h² 10–300, then q explodes. Onset (where caught): min h ~0.2–0.3 → < 0.02 in 2–19 time units.
+  - New `scripts/structured-closure/crash_amplitude.py` (5b5d53d): max/min (99.9/0.1 pct), std h, crest p90 per
+    100 time units up to the crash, vs DNS, Lavalle, `mlp_lumped_s0.5_L10_seed0`, `_sg` twin (not readable while
+    running). **Troughs too deep, waves not too large:** e.g. Re120 Ca0.02 β90 t 100–200, min h DNS 0.50 vs 0.25
+    (crests 1.83 vs 1.51, std ≈ DNS); Re80 Ca0.01 β90 t 100–300, min 0.30–0.40 vs 0.19–0.21. Max/std jump only after
+    min h ≈ 0.01. Lavalle also has too-deep troughs in several cases with far too small waves. Some runs follow the
+    DNS to t = 500, then dry out within one window (rare single troughs). The 1-step lumped model collapses the same
+    way in the same cases.
+  - Fix direction (not decided): no state clamp of h/q, no amplitude penalty; target the trough minimum — `_sg`
+    taper (0.25 → 0.15) as runtime guard, a trough-region training term, or the rollout loss.
 - Seed-1 lumped broadband (54585363, 8 Dec check): 5 of 14 plain runs crashed (s0.5: Re40 Ca0.04, Re80 Ca0.01 β90,
   Re120 Ca0.02 β90, Re200 β6.4; s0.25: Re120 Ca0.02 β90); all 14 `_sg` runs completed. Seed-0 `_sg` (54585100),
   seed-1 ROM tests (54585352) and dense (54585365) all exit 0. Not analysed yet.
