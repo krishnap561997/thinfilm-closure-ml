@@ -69,8 +69,14 @@ def complete_runs(case, times=None):
 
 def build_case(case, times, w, x0, stride):
     runs = complete_runs(case, times)
-    if not runs:
-        return None
+    return build_runs(runs, w, x0, stride) if runs else None
+
+
+def build_runs(runs, w, x0, stride, rhs=False):
+    """Targets for runs = [(T0, [profile files])], all with the same number of profiles. rhs=True (delta_qoi.py)
+    also returns Rs, Qs (nb, nk, nx): G_w * RHS_ROM and G_w * q on the ROM grid at the training points, from which
+    the window target of any sub-window follows (Y is linear in them), and allows profiles with time_minus == time
+    (pre-fix dense runs; S1 is NaN there)."""
     with h5py.File(runs[0][1][0]) as f:
         x = f["x"][:]
         p = f["parameters"]
@@ -80,7 +86,7 @@ def build_case(case, times, w, x0, stride):
     dxd = float(x[1] - x[0]); L = float(x[-1] + 0.5 * dxd); N = int(round(L / 0.2)); dxR = L / N
     XR = (np.arange(N) + 0.5) * dxR
     ix = np.where((x > x0) & (x < x[0] + 0.95 * (x[-1] - x[0])))[0][::stride]
-    nb, nk, nx = len(runs), NPROF, len(ix)
+    nb, nk, nx = len(runs), len(runs[0][1]), len(ix)
     f32 = lambda *s: np.empty(s, np.float32)
     out = dict(x=x[ix].astype(np.float32), T0=np.array([r[0] for r in runs], np.float32),
                tau=np.empty((nb, nk)), wts=f32(nb, nk), dt=f32(nb, nk), Y=f32(nb, nx), S1=f32(nb, nk, nx),
@@ -88,6 +94,8 @@ def build_case(case, times, w, x0, stride):
     for s in SIGMAS:
         for k in ("h_x", "q_x", "h_xx"):
             out[f"{k}_s{s:g}".replace(".", "p")] = f32(nb, nk, nx)
+    if rhs:
+        out["Rs"], out["Qs"] = f32(nb, nk, nx), f32(nb, nk, nx)
     smooth = lambda v: np.interp(x[ix], XR, gaussian_filter1d(v, w / dxR, mode="nearest"))
 
     def rhs_rom(h, q):
@@ -102,11 +110,16 @@ def build_case(case, times, w, x0, stride):
                 t, tm = (float(f["parameters"][n][()].squeeze()) for n in ("time", "time_minus"))
                 h, q, hm, qm = (f[n][:].astype(np.float64) for n in ("h", "q", "h_m", "q_m"))
             dt = t - tm
-            assert dt > 0, f"{fn}: time_minus == time (pre-fix profile run?)"
+            assert dt > 0 or rhs, f"{fn}: time_minus == time (pre-fix profile run?)"
             R[k], QR[k] = rhs_rom(h, q)
-            Rm, QRm = rhs_rom(hm, qm)
             out["tau"][b, k], out["dt"][b, k] = t, dt
-            out["S1"][b, k] = smooth(0.5 * (R[k] + Rm) - (QR[k] - QRm) / dt)
+            if dt > 0:
+                Rm, QRm = rhs_rom(hm, qm)
+                out["S1"][b, k] = smooth(0.5 * (R[k] + Rm) - (QR[k] - QRm) / dt)
+            else:
+                out["S1"][b, k] = np.nan
+            if rhs:
+                out["Rs"][b, k], out["Qs"][b, k] = smooth(R[k]), smooth(QR[k])
             out["h"][b, k], out["q"][b, k] = h[ix], q[ix]
             for s in SIGMAS:
                 g = lambda v, m: gaussian_filter1d(v, s / dxd, order=m, mode="nearest")[ix] / dxd ** m

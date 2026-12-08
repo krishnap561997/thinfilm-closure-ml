@@ -479,14 +479,70 @@ mechanism is the one §8.4 ruled out for the burst models: **the waves overgrow 
    solver cannot step.
 3. So no state clamp: keep λ_lin > 0, and correct the trough depth in training (trough term or rollout loss).
 
+### 8.6 The burst broadband result (job 54643510, 55 of 56 runs)
+
+**Survival.** 12 of the 27 finished plain runs crashed (the σ 0.5 models in 5 of 7 cases each); some plain survivors
+are far off (PDF distance 0.995 on Re40, 1.07 with crests ×1.5 on Re80 β90). **27 of 28 `_sg` runs survived.**
+
+**Accuracy** (`broadband.py analyse`, t ≥ 1000; PDF distance of h against the DNS / crest ratio):
+
+| closure | Re20 | Re40 Ca0.04 | Re80 β6.4 | Re80 β90 | Re120 β45 | Re120 Ca0.02 β90 | Re200 β6.4 | mean |
+|---|---|---|---|---|---|---|---|---|
+| Lavalle | 0.136 | 0.195 | 0.106 | 0.316 | 0.293 | 0.277 | 0.291 | 0.230 |
+| lumped σ 0.5 `_sg` | **0.016** | 0.042 | 0.070 | 0.099 | 0.048 | 0.111 | 0.173 | **0.080** |
+| lumped σ 0.25 `_sg` | 0.103 | 0.085 | 0.127 | **0.059** | 0.052 | 0.149 | 0.177 | 0.107 |
+| burst σ 0.5 λ₁ 0.1 `_sg` | 0.101 | 0.663 | **0.068** | 0.114 | 0.177 | 0.206 | 0.281 | 0.230 |
+| burst σ 0.5 λ₁ 1 `_sg` | 0.039 | 0.315 | 0.117 | 0.164 | 0.081 | crash (1664) | 0.137 | 0.142 (6) |
+| burst σ 0.25 λ₁ 0.1 `_sg` | 0.052 | **0.037** | 0.076 | 0.144 | 0.112 | 0.165 | **0.128** | 0.102 |
+| burst σ 0.25 λ₁ 1 `_sg` | 0.043 | 0.084 | 0.077 | 0.248 | **0.038** | **0.061** | 0.174 | 0.104 |
+
+- **The burst targets do not beat the 1-step lumped model.** At σ 0.25 they tie with it (0.102–0.104 against
+  0.107); at σ 0.5 they are worse (0.142, 0.230 against 0.080). The burst σ 0.25 λ₁ 1 model is the best closure on
+  the two Re 120 cases, but no burst model is better on average.
+- **Troughs** (0.1st percentile of h for t ≥ 1000; DNS 0.23–0.44): the lumped and burst σ 0.25 `_sg` runs keep the
+  minimum at 0.19–0.45, like Lavalle. The burst σ 0.5 `_sg` runs still dig too-deep troughs: Re40 Ca0.04 0.06–0.08
+  with 9–16 % of the cells below h = 0.2, and λ₁ 0.1 also on Re120 β45 (0.056) and Re120 β90 (0.069). The taper keeps
+  these runs alive; it does not restore the trough depth.
+
+**The one `_sg` crash is a new failure: the film drains out.** `mlp_burst_s0.5_o1_sg` on Re120 Ca0.02 β90 follows
+the DNS statistics to t ≈ 1000. A dry spot then forms near the outlet (x ≈ 690), the mean flow rate over
+20 < x < 760 falls from 1.0 and reverses (mean q −2.9 at t ≈ 1330), the film flows out through the inlet, and mean h
+falls from ~1.2 to 0.1; at the crash (t = 1664) 96–98 % of the cells are below the h clamp. What drives the backflow
+is not diagnosed (a candidate: the closure acting in the wet cells with clamped inputs).
+
+### 8.7 How the window half-width Δ changes the targets
+
+`scripts/burst/delta_qoi.py` (job 54679534): 5 bursts per training case (Δ ≤ 0.49) and the four dense profile runs
+(10 time units, Δ ≤ 2; Re20 and Re120 β45 are held-out cases). Window targets for any Δ come from
+`build_window_targets.build_runs(rhs=True)` (the full-burst Y matches the stored training Y to ≤ 1.3e-6).
+Figures: `docs/meetings/2026-12-08/delta_fig*.png` (not in git).
+
+1. **Budget closure (fig 1).** The raw momentum residual falls with Δ, from 0.012–0.12 at one step to 0.004–0.03 at
+   Δ = 0.49. After the G_0.5 filter it is almost flat in Δ: the filter already removes most of the ∂ₜ noise. The
+   exceptions are Re10 Ca0.01 (0.12 → 0.08) and the dense Re40 Ca0.002 run (0.05 → 0.016).
+2. **What the window removes (fig 2).** var(S̄1_Δ)/var(S1) is 0.98 at Δ = 0.1 and a median 0.78 at Δ = 0.49
+   (0.30–0.93 by case; the low-We cases lose the most). The frozen-wave estimate Σ P(k) sinc²(ckΔ)/Σ P(k), with c
+   from the burst cross-correlation (1.6–2.9), follows the measured curves to ~0.05–0.1. So §4.3's "the window
+   weakly constrains the ripple part" is quantified: at our Δ a fifth of the S variance (up to 70 % at low We) is
+   seen only by the one-step term.
+3. **Window against averaged one-step target (fig 3).** corr(Y_Δ, S̄1_Δ) = 1.000 at every Δ in 13 of 14 cases;
+   Re10 Ca0.01 stays at 0.79 for every Δ, so its mismatch is in the extraction, not in ∂ₜ.
+4. **Models (fig 4).** The window NRMSE of every model falls only slowly with Δ (lumped σ 0.5: 0.29 → 0.25 on the
+   training cases). On the held-out dense cases the lumped σ 0.5 model is best at every Δ (0.20–0.27); burst σ 0.5
+   λ₁ 1 is worst (~0.6). Beyond Δ ≈ 1 all NRMSEs rise because Y_Δ itself shrinks.
+
+**Reading.** With the σ 0.5 filter the one-step target is already nearly as clean as the window target in 13 of 14
+cases, and the window throws away 20–70 % of the S variance. That explains why the window loss adds little (§8.3)
+and why the burst models do not beat the 1-step lumped model a posteriori (§8.6).
+
 ## 9. Where this is going
 
 1. ~~Gate S~~ (passed), ~~all 470 bursts~~ (done), ~~targets~~ (done), ~~first sweep~~ (done, a priori no gain).
-2. **Now:** the broadband a posteriori comparison (job 54643510), safeguarded burst models against the 1-step lumped
-   models. If the burst models do not win there, more epochs will not fix it (§8.3). Rerun `crash_amplitude.py`
-   with the `_sg` twins: does the taper keep the troughs at the DNS depth, or only keep the runs alive (§8.4)?
-3. If they win: fix early stopping (no stop before the decay phase; or whole training cases held out for
-   validation), a second seed, then the dense and oracle tests.
+2. ~~Broadband a posteriori of the burst models~~ (done, §8.6): **no gain over the 1-step lumped model** (tie at
+   σ 0.25, worse at σ 0.5); the taper keeps the runs alive but not the trough depth. The Δ study (§8.7) explains why:
+   with the σ 0.5 filter the one-step target is already clean. Fixing early stopping or training longer will not
+   change this, so the window loss on its own is not pursued further.
+3. Open: diagnose the drain-out crash (§8.6), and the trough depth (a trough term in training).
 4. **Rollout loss.** A differentiable PyTorch copy of the ROM step (the replica RHS + RK4), run K steps from a DNS
    burst profile, and penalise
    $$\mathcal L_{\mathrm{roll}} = \sum_{k=1}^{K}\big\|\mathbf u_{\mathrm{ROM}}(t_0 + k\,\Delta t) - \mathbf u_{\mathrm{DNS}}(t_0 + k\,\Delta t)\big\|^2 ,$$

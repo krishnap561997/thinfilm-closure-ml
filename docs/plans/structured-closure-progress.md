@@ -190,6 +190,20 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
     |h_x| 2.6) and blows up where the taper has S = 0, i.e. in plain Lavalle. `mlp_s0.25_L10_seed0_sg` and Lavalle
     survive (min h 0.31–0.52). Conclusion: the safeguard delays but cannot rescue a wrong state; the model is the cause
     in every crash (deep troughs with λ_lin > 0, overgrowth with λ_lin = 0). Keep λ_lin > 0; fix troughs in training.
+- **Burst broadband final (54643510, 55 of 56; task 19 plain s0.25 o0.1 Re120 Ca0.02 β90 still running):** plain
+  12 crashes / 27; `_sg` 27 of 28 survive. Mean PDF distance (7 cases): lumped s0.5 `_sg` **0.080**, lumped s0.25
+  `_sg` 0.107, burst `_sg` s0.25 o0.1 0.102, s0.25 o1 0.104, s0.5 o1 0.142 (6), s0.5 o0.1 0.230 (= Lavalle 0.230).
+  **Burst targets give no a posteriori gain** (tie at σ 0.25, worse at σ 0.5); s0.25 o1 best on Re120 β45 (0.038)
+  and Re120 Ca0.02 β90 (0.061). Troughs (h p0.1, t ≥ 1000): lumped and burst σ 0.25 `_sg` 0.19–0.45 (DNS 0.23–0.44);
+  burst σ 0.5 `_sg` still 0.06–0.08 on Re40 (9–16 % of cells < 0.2). The one `_sg` crash (s0.5 o1 `_sg`, Re120 Ca0.02
+  β90, t 1664) is a **drain-out**: dry spot at x ≈ 690 from t ≈ 1030, mean q reverses to −2.9, film leaves through
+  the inlet (mean h → 0.1). Cause not diagnosed. Explainer §8.6.
+- **Δ study** (`scripts/burst/delta_qoi.py`, job 54679534; `build_window_targets.build_runs(rhs=True)`; figures
+  `docs/meetings/2026-12-08/delta_fig*.png`, not in git; explainer §8.7): raw budget residual 0.012–0.12 (1 step) →
+  0.004–0.03 (Δ 0.49), filtered nearly flat in Δ; the window keeps 78 % (median; 30–93 %) of var(S1) at Δ 0.49;
+  corr(Y_Δ, S̄1_Δ) = 1.000 except Re10 (0.79, flat in Δ: extraction-limited); model window NRMSE falls only slowly
+  with Δ, lumped s0.5 best on the held-out dense runs at every Δ. With the σ 0.5 filter the one-step target is
+  already clean, which is why the window loss adds little. Window loss alone not pursued further.
 - Seed-1 lumped broadband (54585363, 8 Dec check): 5 of 14 plain runs crashed (s0.5: Re40 Ca0.04, Re80 Ca0.01 β90,
   Re120 Ca0.02 β90, Re200 β6.4; s0.25: Re120 Ca0.02 β90); all 14 `_sg` runs completed. Seed-0 `_sg` (54585100),
   seed-1 ROM tests (54585352) and dense (54585365) all exit 0. Not analysed yet.
