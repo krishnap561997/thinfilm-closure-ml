@@ -1,0 +1,313 @@
+# The lumped Lavalle residual and the burst restarts (7 Dec 2026)
+
+What we did on 7 Dec and why, with the math written out. The plan is in `docs/plans/lumped-burst-plan.md`, the
+task log in `docs/plans/structured-closure-progress.md` (section "Lumped Lavalle residual target").
+
+**Contents**
+1. The idea in one paragraph
+2. The model and the closure we are learning
+3. The lumped residual: definition and how it is computed
+4. Why the one-step ∂ₜq is noisy, and what a time window does
+5. The integral-form loss, and why it is consistent with an RK solver
+6. The network and its constraints (flat film, Orr–Sommerfeld)
+7. What we found today
+8. The burst restarts
+9. Where this is going
+
+---
+
+## 1. The idea in one paragraph
+
+So far the ML target has been the set of physical closure corrections ΔMₓ, ΔT_w, ΔPₓ, ΔDₓ, each extracted from the
+2D DNS and each with its own errors (the pressure integral near the interface, the wall shear, ∂ₜq from one solver
+step). The ROM only ever sees their sum. The new approach learns that sum directly: the **lumped residual** of the
+Lavalle q-equation, *as the ROM discretises it*, is
+
+$$S = \mathrm{RHS}_{\mathrm{ROM}}(h, q) - \partial_t q ,$$
+
+evaluated on DNS states. Nothing has to be split into physical terms; ∂ₜq is the only DNS-derived quantity besides
+h and q themselves. Its weak point is ∂ₜq, which is noisy when it comes from one time step. The burst restarts
+fix that: short DNS restarts with h(x), q(x) written every 0.01, so ∂ₜq can be replaced by a difference over a
+window of width 2Δ.
+
+## 2. The model and the closure we are learning
+
+Nusselt scaling (h_N, u_N), Re = u_N h_N/ν, Ca = μu_N/σ, We = Re·Ca, Fr² = Re sinβ/3, Λ = 3.
+
+The exact depth-integrated equations (passive gas, ∂_z u|_h = 0) are
+
+$$\partial_t h + \partial_x q = 0,$$
+
+$$\partial_t q + \underbrace{\partial_x\!\int_0^h u^2\,dz}_{M_x}
+  = \underbrace{-\int_0^h \partial_x p\,dz}_{P_x} - \underbrace{\tfrac{1}{Re}\,\partial_z u|_0}_{T_w}
+  + \underbrace{\tfrac{1}{Re}\int_0^h \partial_{xx} u\,dz}_{D_x} + \frac{\Lambda}{Re}\,h .$$
+
+Lavalle et al. (2015) close Mₓ, Pₓ, T_w, Dₓ to first order, which gives the ROM
+
+$$\partial_t q = \underbrace{-\partial_x\!\Big(\frac{q^2}{h} + P(h)\Big) + \frac{1}{Re}\Big(\Lambda h - \frac{3q}{h^2}\Big)
+  + \frac{h\,h_{xxx}}{We} + \frac{2}{Re}\,q_{xx}}_{\mathrm{RHS}_{\mathrm{Lav}}(h,q)},
+\qquad P(h) = \frac{\cos\beta}{2Fr^2}h^2 + \frac{2\Lambda^2}{225}h^5 .$$
+
+The ML-augmented ROM is
+
+$$\partial_t q = \mathrm{RHS}_{\mathrm{Lav}}(h, q) - S_\theta(h, q, h_x, q_x, h_{xx};\ Re, Ca, \beta),$$
+
+with the sign convention of `ml/structured_closure/data.py`: the ROM adds −S. In terms of the physical
+corrections ΔC = C_DNS − C_Lav,
+
+$$S = \Delta M_x + \Delta T_w - \Delta P_x - \Delta D_x = -S_{ML}.$$
+
+The old targets (`mxtw`, `all_v2`, …) build S from the extracted ΔC. The new target (`lumped`) builds S from the
+residual in §3.
+
+## 3. The lumped residual: definition and how it is computed
+
+### 3.1 The ROM discretisation, replicated in Python
+
+"RHS_ROM" means the right-hand side *as `lavalle-cpp` computes it*, not the continuous RHS_Lav. The replica is
+`check_momentum_budget.rom_rhs_q`:
+
+- **Grid:** ROM cells dx = 0.2. DNS h, q, h_x are restricted conservatively (cell averages) from the DNS grid.
+- **Hyperbolic part:** flux F(h, q) = q²/h + P(h), MUSCL reconstruction with the minmod limiter, Rusanov flux
+  $$\hat F_{i+1/2} = \tfrac12\big(F(U_L)+F(U_R)\big) - \tfrac12\,c_{i+1/2}\,(q_R - q_L),\qquad
+    c = \max_{L,R}\Big|\frac{q}{h} \pm \sqrt{P'(h)}\Big| ,$$
+  where q/h ± √P′(h) are the eigenvalues of the flux Jacobian. Contribution −(F̂_{i+1/2} − F̂_{i−1/2})/dx.
+- **Capillarity (Noble–Vila form):** with r = √(h/We) h_x and φ = h^{3/2}/√We at faces,
+  $$\mathrm{cap} = \partial_x\big[\varphi\,\partial_x (r/h)\big]
+   = \frac{1}{We}\,\partial_x\big[h^{3/2}\partial_x(h^{-1/2}h_x)\big] = \frac{h\,h_{xxx}}{We},$$
+  (expand: h^{3/2}∂ₓ(h^{-1/2}h_x) = h h_xx − ½h_x², and its x-derivative is h h_xxx). Discretised with two
+  centred differences.
+- **Source and viscous terms:** (Λh − 3q/h²)/Re and 2q_xx/Re (three-point Laplacian).
+
+### 3.2 The target
+
+For a 2D DNS snapshot pair (t − dt, t) — the 2D record stores each snapshot together with the previous solver
+step — on the ROM grid:
+
+$$S^{\text{1-step}}(x_i, t) = G_w * \Big[\tfrac12\big(\mathrm{RHS}_{\mathrm{ROM}}(t) + \mathrm{RHS}_{\mathrm{ROM}}(t-dt)\big)
+   - \frac{q(t) - q(t-dt)}{dt}\Big],$$
+
+G_w is a Gaussian of standard deviation w = 0.5 h_N, and the result is interpolated back to the training x
+points (`data.lumped_target`, cache `data/targets/lumped_w0p5_*`). The average of the two RHS evaluations makes
+the difference quotient and the RHS centred at the same time t − dt/2 (second order in dt).
+
+What this buys:
+
+1. **No term-by-term extraction.** Errors in Pₓ (interface-cell pressure), T_w and Dₓ do not enter; only h, q and
+   ∂ₜq do.
+2. **The discretisation error of the ROM is in the target.** The Rusanov dissipation, the minmod limiter and the
+   dx = 0.2 truncation error are part of RHS_ROM, so S learns to compensate for them. This is a feature (the
+   closure fits the solver it runs in) and a constraint (change the ROM grid or scheme and the target must be
+   rebuilt).
+
+## 4. Why the one-step ∂ₜq is noisy, and what a time window does
+
+### 4.1 Noise
+
+Suppose q from the DNS carries an error ε(x, t) (interface reconstruction, the depth integral over a VOF column,
+adaptive-mesh changes) that is roughly uncorrelated from step to step, with size ε₀. Then
+
+$$\frac{q(t) - q(t-dt)}{dt}\quad\text{has an error of size}\quad \frac{\sqrt2\,\varepsilon_0}{dt}.$$
+
+The solver step is dt ≈ 0.001–0.003, so a tiny ε₀ becomes a large error in ∂ₜq. The budget check showed this:
+for strongly capillary, low-We cases (Re10 Ca0.01, We = 0.1) the one-step budget does not close at all.
+
+### 4.2 The window
+
+Integrate the q-equation over [t − Δ, t + Δ]:
+
+$$\boxed{\;q(t+\Delta) - q(t-\Delta) = \int_{t-\Delta}^{t+\Delta}\big[\mathrm{RHS}_{\mathrm{ROM}}(\tau) - S(\tau)\big]\,d\tau\;}$$
+
+The left side has error √2 ε₀, divided by 2Δ instead of dt: with 2Δ = 1 and dt = 0.003 that is ~300× smaller.
+The RHS integral averages its own high-frequency noise too. The windowed budget check on the dense runs
+(`profile_budget.py`, profiles every 0.01, method b, σ 0.5) confirms it:
+
+| case | We | residual at Δ = 0.01 | at Δ = 1 |
+|---|---|---|---|
+| Re120 Ca0.01 β45 | 1.2 | 0.008 | — (already closed) |
+| Re40 Ca0.002 β45 | 0.08 | 0.043 | 0.016 |
+| Re20 Ca0.01 β45 | 0.2 | 0.034 | 0.030 |
+| Re10 Ca0.01 β45 | 0.1 | 0.13 | 0.07 |
+
+(residual = ‖LHS − ∫RHS‖/‖LHS‖, median over windows; raw, unfiltered: Re10 0.46 → 0.24, Re40 0.18 → 0.035).
+
+### 4.3 What the window costs: it is a low-pass filter in time
+
+The window equation is exact, but it only tells us the *time average* of S:
+
+$$\frac{1}{2\Delta}\int_{t-\Delta}^{t+\Delta} S(\tau)\,d\tau = (B_\Delta * S)(t),\qquad
+  \hat B_\Delta(\omega) = \frac{\sin(\omega\Delta)}{\omega\Delta}.$$
+
+A wave of wavelength λ and speed c makes S oscillate at ω = 2πc/λ at a fixed x. For capillary ripples
+(λ ≈ 2–5 h_N, c ≈ 3) ω ≈ 4–9; at Δ = 0.5, ωΔ ≈ 2–5 and |sinc| ≤ 0.45, falling to ~0.2. So the window constrains
+the slow, large-wave part of S well and the fast ripple part of S weakly. Put differently: the window is
+informative about S on structures whose passing time λ/c is longer than 2Δ; the ripple passing time is 0.7–1.7.
+This is why we keep a one-step term (§5.3).
+
+## 5. The integral-form loss, and why it is consistent with an RK solver
+
+### 5.1 The loss
+
+From the boxed equation, the data give
+
+$$Y(x, t) = \frac{1}{2\Delta}\Big[\int_{t-\Delta}^{t+\Delta}\mathrm{RHS}_{\mathrm{ROM}}(\tau)\,d\tau
+   - \big(q(t+\Delta) - q(t-\Delta)\big)\Big],$$
+
+and the model predicts the same quantity by evaluating the network on every profile in the window and integrating
+with the trapezoid rule over the profile times τ_k (spacing 0.01):
+
+$$\widehat Y_\theta(x, t) = \frac{1}{2\Delta}\sum_k w_k\, S_\theta\big(\mathbf u(x, \tau_k)\big),\qquad
+  \mathbf u = (h, q, h_x, q_x, h_{xx}),$$
+
+$$\mathcal L_{\mathrm{int}} = \big\langle\,(\widehat Y_\theta - Y)^2\,\big\rangle_{x,\ \text{windows}} .$$
+
+Dividing by 2Δ keeps the loss in units of S, so it can be compared with and mixed with the one-step loss.
+
+### 5.2 Why this does not conflict with RK2/RK4
+
+The concern was: the ROM needs S at an *instant* (each RK stage evaluates S at a stage state), but the loss
+constrains a time average. There is no conflict, because S_θ is still a function of the instantaneous state.
+An RK step of the augmented ROM approximates
+
+$$q^{n+1} - q^n = \int_{t_n}^{t_{n+1}}\big[\mathrm{RHS}_{\mathrm{ROM}} - S_\theta\big](\mathbf u(\tau))\,d\tau
+  \approx \Delta t\sum_s b_s\big[\mathrm{RHS}_{\mathrm{ROM}} - S_\theta\big](\mathbf u^{(s)}),$$
+
+i.e. the same integral as in the loss, with RK quadrature in place of the trapezoid rule. The loss asks that
+∫S_θ along the DNS trajectory equals the measured residual integral; the solver computes ∫S_θ along the ROM
+trajectory. Two remarks:
+
+- **Rejected alternative.** Fitting S_θ(window-mean state) to the window-mean residual would be inconsistent:
+  S is nonlinear, so S(⟨u⟩) ≠ ⟨S(u)⟩ (Jensen), and the network would learn a biased function. We do not do this.
+- **What remains: teacher forcing.** In training the states are the DNS states; in the ROM they are the ROM's own,
+  which drift away from the DNS. This is the same for every a priori target, one-step or windowed. The fix is the
+  rollout loss (§9), decided for after the integral loss is evaluated.
+
+### 5.3 The one-step term (decision 5)
+
+To pin the fast part of S that the window filters out (§4.3), the loss gets a second term from each burst
+profile's own pair (t − dt, t) — the profiles store every field at t and at the previous solver step:
+
+$$\mathcal L_1 = \Big\langle\Big(\tfrac12\big[S_\theta(\mathbf u(t)) + S_\theta(\mathbf u(t-dt))\big] - S^{\text{1-step}}\Big)^2\Big\rangle,$$
+
+the Δ → dt limit of the same equation. Total loss
+
+$$\mathcal L = \mathcal L_{\mathrm{int}} + \lambda_1\,\mathcal L_1 + \lambda_{\mathrm{lin}}\,\mathcal L_{\mathrm{OS}},\qquad
+  \lambda_1 \approx 0.1 \text{ (tuned on validation)},\quad \lambda_{\mathrm{lin}} = 10.$$
+
+We chose the bursts' own pairs over the old 2D-snapshot pairs because they are the same states, the same
+extraction (in-situ column integrals) and the same x points as the window term, so the two terms cannot disagree
+because of different data pipelines; the one-step term is noisy but only weakly weighted.
+
+## 6. The network and its constraints
+
+### 6.1 Flat-film exactness by construction
+
+$$S_\theta = N_\theta(h, q, h_x, q_x, h_{xx};\ Re, Ca, \beta) - N_\theta(h, h^3, 0, 0, 0;\ Re, Ca, \beta),$$
+
+N a tanh MLP (2 × 64). On any uniform Nusselt film (h const, q = h³, all gradients 0) S_θ = 0 exactly, for any
+weights. The ROM itself is exact there: Λh − 3q/h² = 3h − 3h = 0, and all x-derivatives vanish. So a flat film stays
+flat in the augmented ROM (the "uniform" ROM test confirms this).
+
+A consequence used below: differentiating S_θ(h, h³, 0, 0, 0) = 0 with respect to h gives
+S_h + 3h² S_q = 0, i.e. **S_h = −3 S_q** at the base state h = q = 1.
+
+### 6.2 Orr–Sommerfeld dispersion constraint
+
+Linearise the augmented ROM about h = q = 1 with perturbations ∝ e^{i(kx − ωt)}, δq = (ω/k)δh from mass
+conservation. The Lavalle part gives (multiplied by k)
+
+$$F_{\mathrm{Lav}}(k,\omega) = \frac{i}{We}k^4 + \Big(\frac{2\omega}{Re} + iG\Big)k^2 + \Big(2i\omega - \frac{9}{Re}\Big)k
+  + \frac{3\omega}{Re} - i\omega^2,\qquad G = -0.6 + \frac{3\cot\beta}{Re}.$$
+
+The closure adds its linearisation δS = S_h δh + S_q δq + S_{h_x} δh_x + S_{q_x} δq_x + S_{h_xx} δh_xx. With
+S_h = −3S_q the zeroth-order part becomes S_q(ω/k − 3)δh, i.e. a term a(ω − 3k) after multiplying by k. The
+gradient inputs are Gaussian-filtered derivatives, so their terms carry Ĝ(k) = e^{−k²σ²/2}:
+
+$$F(k,\omega) = F_{\mathrm{Lav}} + a(\omega - 3k) + \hat G(k)\big(i b\,k^2 + i c\,\omega k - d\,k^3\big)$$
+
+(`losses.disp_F`; a, b, c, d are combinations of the Jacobian entries of N, computed with autograd). The OS loss
+takes the OS spatial roots k_j(ω) over the forced band, computes the first-order root error dk = −F(k_j)/∂ₖF(k_j)
+of the augmented relation, and penalises Re dk/Re k_j and Im dk/max|Im k| plus the long-wave coefficient error,
+at 78 (Re, Ca, β) points. This makes the linear growth and phase speed of the augmented ROM match OS, which the
+data alone do not guarantee.
+
+## 7. What we found today
+
+### 7.1 The lumped target versus the extracted terms (a priori)
+
+`scripts/structured-closure/lumped_check.py`: correlation of S_lumped with S_all_v2 is 0.92–0.99 in 18 of 22
+cases; S_lumped has 10–40 % smaller rms (less extraction noise). Weak correlation where the extraction is least
+reliable: Re10 Ca0.1 (0.51), Re40 Ca0.1 (0.72), Re20 Ca0.06 β90 (0.82), Re200 Ca0.02 β6.4 (0.86).
+
+### 7.2 A bug in the dense profile runs
+
+Basilisk runs events scheduled at the same step in file order. In `filmflow_restart_profiles.c` the event
+`save_previous (i++)`, which copies h → h_m etc., came before `output_profiles`, so every profile wrote
+h_m = h (and time_minus = time). Moving `save_previous` after `output_profiles` fixed it (verified: time 1500.05,
+time_minus 1500.0467, |q − q_m| ≈ 0.011). Older dense runs are fine for windowed differences, useless for one-step
+∂ₜ (recorded in CLAUDE.md).
+
+### 7.3 A posteriori
+
+Models: flat MLP, σ (input filter width) 0.5 or 0.25, OS weight 10, trained on the 1-step lumped target from the
+2D record (15 development cases, t ≥ 300 every 10, x in (50, 0.95L) every 8th cell, 4.65 M points).
+
+Dense restarts (ROM from the DNS state, 10 time units), h error at t = 10:
+
+| case | lumped σ 0.5 | lumped σ 0.25 | baseline `mlp_s0.5_L10_seed0` | all_v2 σ 0.5 |
+|---|---|---|---|---|
+| Re20 | **0.114** | 0.210 | 0.136 | 0.509 |
+| Re120 | 0.238 | **0.213** | 0.302 | 0.342 |
+| Re40 Ca0.002 | **0.083** | 0.097 | 0.219 | 0.268 |
+
+Oracle (monochromatic Re120): lumped σ 0.5 error 0.031/0.125/0.224/0.395/0.394/0.725 at t = 1/5/10/20/50/100 against
+the baseline's 0.064/0.165/0.212/0.331/0.392/0.615 — better early, worse late; max h 2.12 vs DNS 2.08 (baseline
+2.23). Comb test: same as the baseline. Uniform film: exact.
+
+Broadband held-out: lumped σ 0.5 is the most accurate where it survives (e.g. Re20 h-PDF error 0.016) but blew up
+in 3 runs (Re40 Ca0.04 at t 274, Re120 Ca0.02 β90 at t 333, Re200 β6.4 at t 395). These were first missed:
+NANSTOP makes `thinfilm` exit 1, but `run_broadband.sh` still reports COMPLETED. σ 0.25 survives all 7 but is less
+accurate. Jobs running: the safeguarded (`_sg`) lumped broadband runs and a second seed.
+
+**Reading:** the lumped target is at least as good as the physical-term targets and clearly better than all_v2,
+which supports learning the sum. The blow-ups and the late oracle drift are the reasons for the burst data
+(cleaner target, especially at low We) and later the rollout loss (teacher forcing).
+
+## 8. The burst restarts
+
+A **burst** is one short DNS restart from one saved dump of a production broadband case:
+
+- `filmflow_restart_profiles` from dump-T0, run T0 → T0 + 1, a 1D profile every 0.01 → 100 files
+  (T0 + 0.01 … T0 + 1.00; no profile at T0 itself), ~2.2 MB each;
+- 8 fields per column, each at t and at t − dt: h, q, ∫u², ∫∂ₓp, ∂_z u|₀, u at the interface, ∫p_liq, p_liq at the
+  interface (h, q are enough for the lumped target; the rest keeps the term-by-term budget check possible);
+- no dumps; a 2D snapshot at T0 + 1 only for T0 = 300, 800, 1300, 1800 (~10 %) to check profiles against the
+  closure-file pipeline.
+
+Per burst: one window (2Δ = 0.99) per x point for 𝓛_int, and 100 one-step pairs for 𝓛₁.
+Totals: 15 development cases × T0 = 300, 350, …, 2000 → **504 bursts** (18 dumps missing, 3 skipped because the
+dump may have been written by an unforced 10 Nov restart), ~500–1000 CPU-h, ~100 GB. Held-out cases are not used.
+
+Why these numbers: a burst of 0.2 (the first idea) caps Δ at 0.1, where the raw residual is still 4–14 %; the
+budget keeps improving up to Δ ≈ 0.5–1. T_PROF = 0.002 would be about one file per solver step (5× the storage)
+with no gain for Δ ≥ 0.05.
+
+**Status (7 Dec):** `setup_burst_runs.py` and `run_burst_array.sh` written; smoke test of one burst per case at
+T0 = 1000 submitted (job 54587691). `scripts/burst/check_bursts.py` checks each burst: 100 profiles, t − dt ≠ t
+(the bug fix), inlet forcing continuous with the source run, profiles equal to the 2D snapshot, and the budget at
+1 step and Δ = 0.1, 0.25, 0.45.
+
+## 9. Where this is going
+
+1. Gate S on the smoke test → submit the remaining 489 bursts.
+2. Build the window and one-step targets (`pipeline/burst/build_window_targets.py`).
+3. Train with 𝓛 = 𝓛_int + λ₁𝓛₁ + 10𝓛_OS (σ 0.5 and 0.25, two seeds), evaluate with the dense, oracle and broadband
+   tests, plain and safeguarded, and compare with the 1-step lumped model and the baseline.
+4. **Rollout loss.** A differentiable PyTorch copy of the ROM step (the replica RHS + RK4), run K steps from a DNS
+   burst profile, and penalise
+   $$\mathcal L_{\mathrm{roll}} = \sum_{k=1}^{K}\big\|\mathbf u_{\mathrm{ROM}}(t_0 + k\,\Delta t) - \mathbf u_{\mathrm{DNS}}(t_0 + k\,\Delta t)\big\|^2 ,$$
+   which removes the teacher-forcing gap of §5.2. The 100 profiles per burst are exactly the reference trajectory
+   it needs, which is the second reason the bursts are dense in time.
+
+The goal for Paper 1 is the a posteriori accuracy of the best ML-augmented ROM; this line of work is a bet that a
+cleaner target (lumped, windowed) plus a trajectory loss beats the term-by-term closures.
