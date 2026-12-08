@@ -112,3 +112,12 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   - Dense a posteriori, h error at t = 10: Re20 0.114 (lumped σ 0.5) vs 0.136 (`mlp_s0.5_L10_seed0`) vs 0.509 (all_v2 σ 0.5); Re120 0.238 vs 0.302 vs 0.342; Re40 Ca0.002 0.083 vs 0.219 vs 0.268. Lumped σ 0.5 is best at every time ≥ 1 on all three cases; σ 0.25 is second.
   - Oracle 10 Hz: lumped σ 0.5 is 0.031/0.125/0.224/0.395/0.394/0.725 at +1/5/10/20/50/100, max h 2.12 (DNS 2.08), vs `mlp_s0.5_L10_seed0` 0.064/0.165/0.212/0.331/0.392/0.615, max h 2.23. Comb growth and the uniform film are the same as `mlp_s0.5_L10_seed0`.
   - Broadband (7 test cases): lumped σ 0.5 has the best PDF distance on Re20 (0.016), Re120 β45 (0.041) and Re80 β90 (0.096; `mlp_s0.5` blew up there), but **blew up (NANSTOP) on 3 of 7**: Re40 Ca0.04 at t 274, Re120 Ca0.02 β90 at t 333, Re200 β6.4 at t 395. Lumped σ 0.25 completes all 7 runs but is less accurate. `run_broadband.sh` exits 0 even when `thinfilm` exits 1: check `bb_*.out` for "exit 1" / `crash_states.h5`.
+
+### Burst smoke test (7 Dec, lumped-burst-plan.md tasks 1–2)
+
+- `dns/production/setup_burst_runs.py` + `run_burst_array.sh` (bala1s-b, 16 CPUs, 2 h). Dry run of the full set:
+  504 bursts (18 missing dumps; 3 skipped by the dump-hygiene rule: Re010 Ca0.01 @2000, Re010 Ca0.1 @1600,
+  Re040 Ca0.1 β45 @1850).
+- Smoke test: 15 bursts at T0 = 1000 with an end snapshot, job **54587691** (array 0–14), list
+  `$THINFILM_DATA/BasC/DNS/burst/lists/smoke.txt`. Check: `python scripts/burst/check_bursts.py <list>`.
+- A burst has 100 profiles (T0+0.01 … T0+1.00); there is no profile at T0, so the single window is 2Δ = 0.99.

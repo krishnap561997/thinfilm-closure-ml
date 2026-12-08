@@ -1,6 +1,6 @@
 # Burst restarts and a window-integrated lumped-residual target
 
-Status: **proposed 7 Dec 2026, not started.** All open decisions are settled (7 Dec): burst length 1.0,
+Status: **started 7 Dec 2026: tasks 1 done, task 2 (smoke test, job 54587691) running.** All open decisions are settled (7 Dec): burst length 1.0,
 T_PROF 0.01, restarts every 50 time units, a smoke test of one burst per development case and then all bursts,
 all 8 profile fields, Δ = 0.5, the rollout loss after the integral loss is evaluated, and a one-step data term from the bursts' own (t, t−dt) pairs.
 
@@ -56,8 +56,9 @@ The relation is exact for any Δ up to quadrature error, so:
   average out over 2Δ along a trajectory are only weakly constrained. Such parts come from features that change
   within the window, mainly short capillary ripples. They pass a point in about 0.5–1.5 time units (wavelength
   2–5 h_N at c ≈ 3).
-- **Decided (7 Dec): Δ = 0.5**, so the window covers the whole 1-unit burst (centre T0 + 0.5) and gives one sample
-  per x point per burst. 2Δ = 1 is inside the ripple passing time, so the ripple-scale part of S is weakly
+- **Decided (7 Dec): Δ = 0.5**, so the window covers the whole 1-unit burst and gives one sample per x point per
+  burst. After a restart no profile is written at T0, so the profiles run from T0 + 0.01 to T0 + 1.00 (100 files) and
+  the window is in practice T0 + 0.01 … T0 + 1.00 (2Δ = 0.99, centre T0 + 0.505). 2Δ ≈ 1 is inside the ripple passing time, so the ripple-scale part of S is weakly
   constrained by this term. It is pinned by the one-step data term from the bursts' own (t, t−dt) pairs (decision 5, task 4), and the check is in §7.
 - **The loss is divided by 2Δ**, so it is in units of S.
 - **The flat-film exactness and the OS loss are unchanged.** They act on S_θ itself.
@@ -84,15 +85,17 @@ snapshot at the end for checking.
 | burst length (decided) | 1.0 | 0.2 (original idea) | 0.2 caps Δ at 0.1, where the raw residual is still 4–14 %; the budget keeps improving to Δ ≈ 0.5–1 |
 | T_PROF (decided) | 0.01 | 0.002 | the solver dt is 0.001–0.003 (0.0033 at Re 120), so 0.002 is about one file per step: 5× the storage, no gain for Δ ≥ 0.05; 0.01 still gives 100 profiles per burst |
 | cases (decided) | 15 development cases, after a smoke test of 1 burst per case | 3-case pilot first | setup errors (parameters, dump history, forcing, paths) are per case, so the check covers all cases. The DNS output does not depend on Δ, so the DNS does not wait for any ML gate. The held-out cases stay out of training |
-| restart times (decided) | t = 300, 350, …, 2000 (35 per case) | every 100 | same t range as the current training. Dumps are missing in two development cases: Re80 Ca0.01 β45 lacks t = 350 (34 bursts), and Re120 Ca0.01 β6.4 has dumps every 100 only (18 bursts). That gives 507 bursts for the 15 development cases |
+| restart times (decided) | t = 300, 350, …, 2000 (35 per case) | every 100 | same t range as the current training. Dumps are missing in two development cases: Re80 Ca0.01 β45 lacks t = 350 (34 bursts), and Re120 Ca0.01 β6.4 has dumps every 100 only (18 bursts). That gives 507 bursts for the 15 development cases, minus 3 skipped by the dump-hygiene rule (Re010 Ca0.01 @2000, Re010 Ca0.1 @1600, Re040 Ca0.1 β45 @1850): **504** |
 | profile fields (decided) | all 8: h, q, ∫u², ∫∂ₓp (pipeline), ∂_z u at the wall, u at the interface, ∫p_liq, p_liq at the interface; each at t and t−dt | h, q only | the lumped target needs only h and q; the other six keep the term-by-term budget check, about 100 GB against 30 GB |
-| 2D output (decided) | one snapshot at the burst end for about 10 % of the bursts (every 10th restart time per case, about 50 in all) | one per burst | enough to check against the closure-file pipeline without storing 507 snapshots |
+| 2D output (decided) | one snapshot at the burst end for about 10 % of the bursts (every 10th restart time per case, about 50 in all) | one per burst | enough to check against the closure-file pipeline without storing 504 snapshots |
 
 - **Inlet:** a restart draws new inlet-noise phases. In 1 time unit the change travels about 3 h_N, inside the
   x > 50 cut. Check `inlet_signal.dat` of the first burst of each case (forcing on; see decisions.md, 10 Nov).
 - **Dump hygiene:** the cache-v2 `dropped_t` list flags snapshots overwritten by the unforced 10 Nov restarts (e.g.
   Re010 Ca0.1 at 1560–1570, Re040 Ca0.1 β45 at 1810–1820). Before submitting, check that each dump used was written by
   a forced run (file date after the rerun, or `inlet_signal.dat` of the run that wrote it). Skip any that weren't.
+  Implemented conservatively in `setup_burst_runs.py`: a dump at T0 is skipped if a snapshot in (T0 − 50, T0] was
+  dropped as overwritten by an unforced restart (3 dumps).
 - **Layout:** `$THINFILM_DATA/BasC/DNS/burst/<case>/run_t<T0>/` (`profiles/`, `params.in`, `RUN_INFO.txt`), next to
   `dense/`, and the same layout as the dense runs.
 - **SLURM:** one array per case, or one array over (case, T0) from a list, with 16 CPUs per task on `bala1s-b`
@@ -101,22 +104,22 @@ snapshot at the end for checking.
 ### Cost and storage (proposed settings)
 
 - **Compute:** the 10-unit dense runs took 19–72 min on 16 CPUs, so a 1-unit burst takes about 2–7 min plus restart
-  time, i.e. about 0.5–2 CPU-hours per burst. 507 bursts come to about 500–1000 CPU-hours. The smoke test (15 bursts)
+  time, i.e. about 0.5–2 CPU-hours per burst. 504 bursts come to about 500–1000 CPU-hours. The smoke test (15 bursts)
   is about 15–30 CPU-hours.
 - **Storage:** about 2 MB per profile with all 8 fields, i.e. 200 MB per burst and about 100 GB in total (about
   30 GB with h, q only). `/blue` is not backed up; the bursts can be regenerated from the dumps.
 
 ## 5. Tasks
 
-1. **Burst setup:** `dns/production/setup_burst_runs.py` loops `setup_profile_run.sh` over (case, T0), writes the
+1. **Burst setup (done 7 Dec):** `dns/production/setup_burst_runs.py` loops `setup_profile_run.sh` over (case, T0), writes the
    run list, and runs the dump-hygiene check. `run_burst_array.sh` runs the bursts as an array on `bala1s-b`.
-2. **Smoke test (1 burst per development case, t = 1000, 15 bursts):** check each one with a short script
+2. **Smoke test (1 burst per development case, t = 1000, 15 bursts; job 54587691, with an end snapshot each):** check each one with a short script
    (`scripts/burst/check_bursts.py`):
    - `time_minus < time` and h_m ≠ h;
    - the inlet forcing is on (`inlet_signal.dat`);
    - `profile_budget.py` gives a one-step row that is not NaN, and the windowed rows are near the dense-run values;
-   - 101 profile files of the expected size.
-   Gate S (below) decides whether to submit the remaining 492 bursts as one array. The ML tasks (3, 4) start on the
+   - 100 profile files (T0 + 0.01 … T0 + 1.00) of the expected size.
+   Gate S (below) decides whether to submit the remaining 489 bursts as one array. The ML tasks (3, 4) start on the
    smoke-test data while those run.
 3. **Windowed targets:** `pipeline/burst/build_window_targets.py` → `structured_closure/data/burst/<case>.npz`.
    - It holds, on the training x points: the profile stack (h, q and the σ-filtered h_x, q_x, h_xx) per burst, and
