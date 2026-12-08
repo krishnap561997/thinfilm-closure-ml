@@ -1,6 +1,6 @@
 # Progress tracker: structured-closure / Orr–Sommerfeld plan
 
-_Context for Claude sessions. Updated 17 Nov 2026 (end of day 2). Plan: `structured-closure-os-plan.md`. Branch: `structured-closure` (from `main` @ 719b7da, not pushed). Results: `docs/results/orr-sommerfeld.md`, `docs/results/structured-closure.md`. Explainer for Krishna: `docs/explainers/2026-11-16-structured-closure-explainer.md`._
+_Context for Claude sessions. Updated 8 Dec 2026. Plan: `structured-closure-os-plan.md`. Branch: `structured-closure` (from `main` @ 719b7da, not pushed). Results: `docs/results/orr-sommerfeld.md`, `docs/results/structured-closure.md`. Explainer for Krishna: `docs/explainers/2026-11-16-structured-closure-explainer.md`._
 
 ## Decisions taken (16 Nov)
 
@@ -139,4 +139,33 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   Loss = lam_one·one-step (every `--one_every` 10th profile) + lam_win·window (trapezoid over every `--win_every`
   profile) + 10·OS; held-out cases are evaluated against the 2D-record lumped target. CPU smoke test on the
   smoke-test bursts runs. Task 5: `SWEEP=burst` in `run_sweep.sh`, σ {0.5, 0.25} × lam_one {0.1, 1}, lam_win 1,
-  win_every 2, 2 h GPU. Not submitted: waits for the full burst array and the target rebuild.
+  win_every 2, 2 h GPU (submitted 8 Dec, below).
+
+### Bursts, targets, first burst training (8 Dec, lumped-burst-plan.md tasks 2–5)
+
+- **Bursts:** job 54589198 done, 456/456 with 100 profiles, dt PASS, exit 0 (`check_bursts.py full.txt --no-budget`).
+  Re050 Ca0.01 T0 = 1300/1800 failed the inlet check falsely: the source `inlet_signal.dat` has three appended
+  segments (original 0–1070, unforced 10 Nov restart 1050–4819, forced rerun from 1000) and `load_inlet`'s exact-time
+  de-duplication interleaved them. Against the rerun: 1e-7. Fixed (latest segment wins, f308f06); all 56 snapshot
+  bursts pass. The rerun is forced throughout (inlet RMS 0.04–0.06 per 100 time units).
+- **Targets:** job 54636880 (17 min, `burst_tgt` on bala1s), 470 bursts in 14 cases (Re120 Ca0.01 β6.4: 18).
+  corr(Y, ΣwS1) = 1.000 in 13 cases, 0.756 Re10 Ca0.01; corr(S1, 2D lumped) 0.93–0.999, 0.37 Re10 Ca0.01.
+  First attempt 54636468 failed: `sbatch --wrap` runs `/bin/sh`, where `source env.sh` searches PATH.
+- **First sweep:** 54636881 failed (no target file for the excluded Re080 Ca0.01 → `train.py` now leaves out dev cases
+  without burst targets, 8e79523). Rerun **54639667**, 100 epochs, 3.5 min each. Held-out NRMSE (vs 2D-record lumped):
+  σ 0.5: 0.316 (λ₁ 0.1), 0.289 (λ₁ 1); σ 0.25: 0.285, 0.276. 1-step lumped: 0.289/0.288 (σ 0.5), 0.273/0.269 (σ 0.25).
+  No a priori gain; training-window NRMSE 0.04–0.14.
+- **Early stopping** (058ccc0): `train.py --val_bursts m --patience P --min_delta` (burst only; every m-th burst of each
+  training case is validation; best weights restored); `run_sweep.sh SWEEP=burst EPOCHS=N ES=1` (suffix `_epN_es`).
+  Sweep **54644156** (400 epochs, m 5, P 5): stops at epochs 90 / 370 / 140 / 240 (best 40 / 320 / 90 / 190), held-out
+  NRMSE 0.321 / ~0.38 / 0.317 / 0.289 for (σ, λ₁) = (0.5, 0.1) / (0.5, 1) / (0.25, 0.1) / (0.25, 1). Two problems:
+  (1) it stops in the high-LR part of OneCycle, where validation jumps ±30 % → needs a minimum epoch count or a plateau
+  schedule; (2) longer training raises the held-out error while validation bursts (same cases) keep improving.
+- **Broadband a posteriori:** job **54643510** (56 runs, list `rom/broadband/runs_burst.txt`, the four 100-epoch
+  burst models plain and `_sg`). At the time of writing 8 finished, all crashes of plain models (t 120–360):
+  s0.5 o0.1 on Re40 Ca0.04, Re120 Ca0.01 β45, Re120 Ca0.02 β90; s0.5 o1 on Re40 Ca0.04, Re80 Ca0.01 β90,
+  Re120 Ca0.02 β90, Re200 β6.4; s0.25 o1 on Re120 Ca0.02 β90. **Next:** `_sg` burst runs vs `mlp_lumped_*_sg`.
+- Seed-1 lumped broadband (54585363, 8 Dec check): 5 of 14 plain runs crashed (s0.5: Re40 Ca0.04, Re80 Ca0.01 β90,
+  Re120 Ca0.02 β90, Re200 β6.4; s0.25: Re120 Ca0.02 β90); all 14 `_sg` runs completed. Seed-0 `_sg` (54585100),
+  seed-1 ROM tests (54585352) and dense (54585365) all exit 0. Not analysed yet.
+

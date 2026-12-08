@@ -344,12 +344,62 @@ in 11 cases, 0.92 (Re40 Ca0.02 β6.4), 0.70 (Re200 Ca0.005 β6.4), −0.48 (Re10
 - **Sweep (`SWEEP=burst`):** σ ∈ {0.5, 0.25} × λ₁ ∈ {0.1, 1}, λ_win = 1, λ_lin = 10, 2 h GPU, 2 at a time. λ₁ = 1 is
   in the sweep because of the finding above: the in-situ one-step target is clean in most cases.
 
+### 8.3 The full set, the targets and the first training (8 Dec)
+
+**Bursts.** All 456 remaining bursts (job 54589198) finished: 100 profiles each, t − dt ≠ t, exit 0. Two Re050 Ca0.01
+bursts (T0 = 1300, 1800) first failed the inlet check, but the bursts were fine. The source `inlet_signal.dat` of
+that case holds three appended segments (original run 0–1070, the unforced 10 Nov restart 1050–4819, the forced
+rerun from 1000), and the checker's exact-time de-duplication interleaved them. Against the rerun alone both bursts
+agree to ~1e-7. `check_profile_restart.load_inlet` now lets the latest segment override everything after its start
+time; all 56 snapshot bursts pass.
+
+**Targets** on all 470 bursts (job 54636880, 17 min). The same picture as the smoke test:
+
+| | 12 cases | Re40 Ca0.02 β6.4, Re200 Ca0.005 β6.4 | Re10 Ca0.01 |
+|---|---|---|---|
+| corr(Y, Σ_k w_k S1_k) | 1.000 | 1.000 | 0.756 |
+| corr(S1 at T0 + 0.01, 2D-record lumped at T0) | 0.99–0.999 | 0.94, 0.93 | 0.37 |
+
+So the window target differs from the averaged one-step targets only in Re10 Ca0.01.
+
+**First training sweep** (job 54639667, `SWEEP=burst`, 100 epochs, 3.5 min each). Held-out NRMSE against the
+2D-record lumped target, mean over the 7 held-out cases:
+
+| σ | 1-step lumped, seed 0 / 1 | burst, λ₁ = 0.1 | burst, λ₁ = 1 |
+|---|---|---|---|
+| 0.5 | 0.289 / 0.288 | 0.316 | 0.289 |
+| 0.25 | 0.273 / 0.269 | 0.285 | 0.276 |
+
+The window is fitted well (training-window NRMSE 0.04–0.09, 0.12–0.14 for Re40 Ca0.02 β6.4), but the held-out a
+priori error is not better than the 1-step lumped model. This metric is scored against the noisy 2D-record target, so
+it is not the decisive test; the broadband a posteriori runs are.
+
+**Longer training with early stopping** (job 54644156, 400 epochs). `train.py --val_bursts 5 --patience 5` holds out
+every 5th burst of each training case as a validation set (the held-out cases are the test set and are never used
+for stopping) and keeps the best-validation weights. Two findings:
+
+1. **Early stopping fires during the high-learning-rate phase.** OneCycle over 400 epochs keeps the rate near its
+   peak for the first ~200 epochs; the validation loss jumps by ±30 % between checks there, and the λ₁ = 0.1 runs
+   stopped at epochs 90 and 140 with weights from that phase. A minimum epoch count (or a plateau schedule) is needed.
+2. **Longer training hurts the held-out cases.** σ 0.5, λ₁ = 1 kept improving on training and validation bursts to
+   epoch 320, while its held-out NRMSE rose to ~0.38 (0.289 at 100 epochs). σ 0.25, λ₁ = 1 stopped at epoch 240
+   with 0.289. Validation bursts come from the training cases, so they measure overfitting in time, not loss of
+   generalisation across cases.
+
+**Broadband a posteriori** (job 54643510; 4 burst models × plain/`_sg` × 7 held-out cases; running at the time of
+writing). The first 8 runs to finish are all crashes (NaN, `crash_states.h5`) of plain, unsafeguarded models at
+t = 120–360: σ 0.5 λ₁ = 0.1 on Re40 Ca0.04, Re120 Ca0.01 β45 and Re120 Ca0.02 β90; σ 0.5 λ₁ = 1 on Re40 Ca0.04,
+Re80 Ca0.01 β90, Re120 Ca0.02 β90 and Re200 β6.4; σ 0.25 λ₁ = 1 on Re120 Ca0.02 β90. These are the cases where the
+1-step lumped models also blow up without the safeguard. The comparison that decides this line of work is the
+safeguarded (`_sg`) runs against the 1-step lumped `_sg` runs, which have not finished yet.
+
 ## 9. Where this is going
 
-1. ~~Gate S~~ (passed) → the remaining 456 bursts are running (job 54589198); check them with `check_bursts.py`.
-2. Rebuild the targets on all 470 bursts (`build_window_targets.py`, ~25 min).
-3. Train with 𝓛 = λ_win𝓛_int + λ₁𝓛₁ + 10𝓛_OS (`SWEEP=burst`, then a second seed), evaluate with the dense, oracle and broadband
-   tests, plain and safeguarded, and compare with the 1-step lumped model and the baseline.
+1. ~~Gate S~~ (passed), ~~all 470 bursts~~ (done), ~~targets~~ (done), ~~first sweep~~ (done, a priori no gain).
+2. **Now:** the broadband a posteriori comparison (job 54643510), safeguarded burst models against the 1-step lumped
+   models. If the burst models do not win there, more epochs will not fix it (§8.3).
+3. If they win: fix early stopping (no stop before the decay phase; or whole training cases held out for
+   validation), a second seed, then the dense and oracle tests.
 4. **Rollout loss.** A differentiable PyTorch copy of the ROM step (the replica RHS + RK4), run K steps from a DNS
    burst profile, and penalise
    $$\mathcal L_{\mathrm{roll}} = \sum_{k=1}^{K}\big\|\mathbf u_{\mathrm{ROM}}(t_0 + k\,\Delta t) - \mathbf u_{\mathrm{DNS}}(t_0 + k\,\Delta t)\big\|^2 ,$$
