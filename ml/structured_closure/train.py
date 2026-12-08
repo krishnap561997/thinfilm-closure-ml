@@ -13,6 +13,9 @@ Loss = lam_one * [per-case-normalised mean (S_theta(u(tau_k)) - S1_k)^2]   one-s
                   trapezoid weights w_k over every win_every-th profile)
      + lam_lin * OS term (as above).
 Evaluation cases have no bursts: they are evaluated against the 2D-record lumped target (target lumped).
+Early stopping (--val_bursts m --patience P): every m-th burst of each training case is withheld as a validation
+set; training stops after P validation checks without improvement and keeps the best-validation weights. The
+evaluation (held-out) cases are never used for stopping.
 
 Output: $THINFILM_STORE/codes/ml-models/structured_closure/runs/<name>/
     model.pt, config.json, metrics.json (per-case NRMSE, linear errors, (a,b,c,d), min discriminant), log.txt
@@ -64,15 +67,23 @@ def build(cases, a, dev):
     return T, C, meta
 
 
-def build_burst(cases, a, dev):
+BURST_KEYS = ("h", "q", "h_x", "q_x", "h_xx", "S1", "Y", "wts", "tau", "T0")     # load_burst arrays with burst axis 0
+
+
+def build_burst(cases, a, dev, part=None):
     """Burst data (data.load_burst). T: one-step points (every one_every-th profile), in the layout of build()
     (S = S1, dF_x = 0), so evaluate() works unchanged. W: window samples (case, burst, x) with the flat profile
-    stack P they gather from: profile k of sample n is P[start_n + k * nx_n]."""
+    stack P they gather from: profile k of sample n is P[start_n + k * nx_n].
+    part "train" / "val" (with a.val_bursts = m > 0): every m-th burst of each case (b % m == m - 1) is the
+    validation set, the others the training set; None: all bursts."""
     keys = ("h", "q", "h_x", "q_x", "h_xx")
     cols = {k: [] for k in D.FIELDS + ("qp",)}; idx = []; meta = []
     P = {k: [] for k in keys}; wst, wnx, wY, wid, wb, wts = [], [], [], [], [], []; poff = 0; boff = 0
     for i, c in enumerate(cases):
         d = D.load_burst(c, a.sigma)
+        if part is not None:
+            b_all = np.arange(d["h"].shape[0]); sel = (b_all % a.val_bursts == a.val_bursts - 1) == (part == "val")
+            d.update({k: d[k][sel] for k in BURST_KEYS})
         nb, nk, nx = d["h"].shape
         ks = np.unique(np.r_[np.arange(0, nk, a.win_every), nk - 1])
         for k in keys:
@@ -249,9 +260,20 @@ def main():
                     help="where L2 is imposed: the training cases only, or every case of os_dispersion.json "
                          "(OS case table) except those with the parameters of an evaluation case")
     ap.add_argument("--val_every", type=int, default=10)
+    ap.add_argument("--val_bursts", type=int, default=0,
+                    help="burst: hold out every n-th burst of each training case as a validation set (0: none)")
+    ap.add_argument("--patience", type=int, default=0,
+                    help="early stop after this many validation checks (every val_every epochs) without a relative "
+                         "improvement of min_delta in the validation loss; needs --val_bursts (0: off). With a "
+                         "validation set the best-validation weights are restored at the end")
+    ap.add_argument("--min_delta", type=float, default=1e-3)
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--max_minutes", type=float, default=0, help="stop training after this wall time (0: off)")
     a = ap.parse_args()
+    if (a.val_bursts or a.patience) and a.target != "burst":
+        ap.error("--val_bursts / --patience: only with --target burst (held-out bursts are the validation set)")
+    if a.patience and not a.val_bursts:
+        ap.error("--patience needs --val_bursts")
     torch.manual_seed(a.seed); np.random.seed(a.seed)
     if a.device == "cpu":
         torch.set_num_threads(int(os.environ.get("SLURM_CPUS_PER_TASK", torch.get_num_threads())))
@@ -271,7 +293,10 @@ def main():
         dcases = [c for c in dcases if c not in miss]
         if miss:
             log(f"burst: no targets for {', '.join(miss)}; left out of training")
-        T, C, meta, W = build_burst(dcases, a, dev)
+        split_ = "train" if a.val_bursts else None
+        T, C, meta, W = build_burst(dcases, a, dev, split_)
+        if a.val_bursts:
+            TV, CV, metaV, WV = build_burst(dcases, a, dev, "val")
         aH = argparse.Namespace(**{**vars(a), "target": "lumped"})
     else:
         T, C, meta = build(dcases, a, dev); aH = a
@@ -300,6 +325,9 @@ def main():
     if burst:
         log(f"burst: {sum(m['nbursts'] for m in meta)} bursts, {len(W['Y'])} window samples x {W['wts'].shape[1]} profiles; "
             f"one-step points every {a.one_every}th profile; lam_one {a.lam_one}, lam_win {a.lam_win}")
+        if a.val_bursts:
+            log(f"validation: every {a.val_bursts}th burst, {sum(m['nbursts'] for m in metaV)} bursts; "
+                f"patience {a.patience} checks x {a.val_every} epochs, min_delta {a.min_delta}")
     log(f"{a.name}: {len(dcases)} training cases, {N} points; {len(hcases)} eval cases; device {dev}, "
         f"threads {torch.get_num_threads()}; data {time.time() - t0:.0f}s")
     json.dump(dict(vars(a), train_cases=dcases, eval_cases=hcases, n_points=N), open(os.path.join(run, "config.json"), "w"), indent=1)
@@ -315,6 +343,17 @@ def main():
     nb = math.ceil(N / a.batch)
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=a.lr, total_steps=a.epochs * nb, pct_start=0.05)
     ncase = len(meta); te = time.time(); hist = []
+    val = bool(burst and a.val_bursts)
+    best = dict(loss=float("inf"), ep=0, state=None); bad = 0
+
+    def val_loss():
+        """Validation objective on the held-out bursts: lam_one mean_c NRMSE_1^2 + lam_win mean_c NRMSE_win^2
+        + lam_lin OS term (exact, over every validation sample)."""
+        e1 = evaluate(model, TV, CV, metaV); ew = evaluate_window(model, WV, CV, metaV)
+        l1 = float(np.mean([v["nrmse"] ** 2 for v in e1.values()])); lw = float(np.mean([v ** 2 for v in ew.values()]))
+        with torch.enable_grad():
+            lL = float(lin_loss(model, CL, tgs, a.sigma)) if a.lam_lin > 0 else 0.0
+        return a.lam_one * l1 + a.lam_win * lw + a.lam_lin * lL, l1, lw
     for ep in range(1, a.epochs + 1):
         perm = torch.randperm(N, device=dev); acc = np.zeros(4)
         for b in range(nb):
@@ -337,16 +376,34 @@ def main():
         msg = f"ep {ep:4d}  S {acc[0]:.4f}  lin {acc[1]:.2e}  P {acc[2]:.2e}  {(time.time() - te) / ep:.1f}s/ep"
         if burst:
             msg = msg.replace("  lin", f"  win {acc[3]:.4f}  lin")
+        h_ = dict(ep=ep, S=acc[0], lin=acc[1], P=acc[2], win=acc[3]); stop = False
         if ep % a.val_every == 0 or ep == a.epochs:
+            if val:
+                vl, v1, vw = val_loss(); h_.update(val=vl, val_one=v1, val_win=vw)
+                if vl < best["loss"] * (1 - a.min_delta):
+                    best.update(loss=vl, ep=ep, state={k: v.detach().clone() for k, v in model.state_dict().items()}); bad = 0
+                else:
+                    bad += 1
+                stop = bool(a.patience) and bad >= a.patience
+                msg += f"  | val {vl:.4f} (one {v1:.4f} win {vw:.4f}){' *' if best['ep'] == ep else ''}"
             ev = evaluate(model, TH, CH, metaH) if metaH else {}
             msg += f"  | eval NRMSE mean {np.mean([v['nrmse'] for v in ev.values()]):.4f}" if ev else ""
-        log(msg); hist.append(dict(ep=ep, S=acc[0], lin=acc[1], P=acc[2], win=acc[3]))
+        log(msg); hist.append(h_)
+        if stop:
+            log(f"early stop at epoch {ep}: no validation improvement in {a.patience} checks"); break
         if a.max_minutes and (time.time() - te) > 60 * a.max_minutes:
             log(f"stopping at epoch {ep}: max_minutes reached"); break
+    if val and best["state"] is not None:
+        model.load_state_dict(best["state"])
+        log(f"restored the best-validation weights (epoch {best['ep']}, val {best['loss']:.4f})")
     torch.save(model.state_dict(), os.path.join(run, "model.pt"))
     # final metrics
     M = dict(train=evaluate(model, T, C, meta), eval=evaluate(model, TH, CH, metaH) if metaH else {},
              s_per_epoch=(time.time() - te) / max(1, len(hist)), history=hist)
+    if val:
+        M.update(best_epoch=best["ep"], best_val=best["loss"], val=evaluate(model, TV, CV, metaV),
+                 val_window_nrmse=evaluate_window(model, WV, CV, metaV))
+        log("window NRMSE (val):   " + "  ".join(f"{c} {v:.3f}" for c, v in M["val_window_nrmse"].items()))
     if burst:
         M["train_window_nrmse"] = evaluate_window(model, W, C, meta)
         log("window NRMSE (train): " + "  ".join(f"{c} {v:.3f}" for c, v in M["train_window_nrmse"].items()))

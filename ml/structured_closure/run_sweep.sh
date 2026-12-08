@@ -8,6 +8,7 @@
 #   SWEEP=all sbatch --export=ALL --array=0-4%1 ml/structured_closure/run_sweep.sh # flat MLP on all four terms (data.TARGETS)
 #   SWEEP=lumped sbatch --export=ALL --array=0-1%2 ml/structured_closure/run_sweep.sh # flat MLP on the lumped Lavalle residual
 #   SWEEP=burst sbatch --export=ALL --time=02:00:00 --array=0-3%2 ml/structured_closure/run_sweep.sh # burst window + one-step loss
+#   SWEEP=burst EPOCHS=400 ES=1 sbatch --export=ALL --time=02:00:00 --array=0-3%2 ml/structured_closure/run_sweep.sh  # longer, early stop
 #SBATCH --job-name=sc_sweep
 #SBATCH --account=bala1s
 #SBATCH --qos=bala1s
@@ -34,6 +35,10 @@ elif [ "${SWEEP:-base}" = burst ]; then         # SWEEP=burst: flat MLP, lam_lin
   sigma=${BS[$i]}; lam_lin=10; lam_F=0; lam_P=0
   EXTRA="--model mlp --lr 1e-2 --target burst --lam_win 1 --lam_one ${BO[$i]} --one_every 10 --win_every 2 --max_minutes 105"
   name="mlp_burst_s${sigma}_o${BO[$i]}_L${lam_lin}_seed${SEED}"
+  # EPOCHS=N: longer training (overrides --epochs 100 below); ES=1: early stopping on every 5th burst held out
+  # (patience 5 checks = 50 epochs, best-validation weights kept). Both add a suffix to the run name.
+  [ -n "$EPOCHS" ] && { EXTRA="$EXTRA --epochs $EPOCHS"; name="${name}_ep${EPOCHS}"; }
+  [ "${ES:-0}" = 1 ] && { EXTRA="$EXTRA --val_bursts 5 --patience 5"; name="${name}_es"; }
 elif [ "${SWEEP:-base}" = fd ]; then            # SWEEP=fd: flat MLP with finite-difference gradients (sigma 0), lam_lin 10; task i = seed i
   sigma=0; lam_lin=10; lam_F=0; lam_P=0; SEED=$i; EXTRA="--model mlp --lr 1e-2"
   name="mlp_fd_L10_seed${SEED}"
