@@ -29,9 +29,16 @@ from extract_closure_terms import (  # noqa: E402
 def load_inlet(path):
     d = np.loadtxt(path, usecols=(0, 1))
     t, F = d[:, 0], d[:, 1]
-    # keep the last occurrence of each time (a source file may contain earlier restarts)
-    _, idx = np.unique(t[::-1], return_index=True)
-    keep = np.sort(len(t) - 1 - idx)
+    # A source file may have restarts appended (time steps back at each one). The latest segment wins: walking back
+    # from the end, an earlier segment keeps only its samples before the start of everything after it. Restart time
+    # stamps do not coincide with the original ones, so de-duplicating exact times would interleave the segments.
+    starts = np.r_[0, np.where(np.diff(t) <= 0)[0] + 1, len(t)]
+    keep, t_min = [], np.inf
+    for a, b in zip(starts[-2::-1], starts[:0:-1]):
+        seg = np.arange(a, b)[t[a:b] < t_min]
+        keep.append(seg)
+        t_min = min(t_min, t[a])
+    keep = np.concatenate(keep[::-1])
     return t[keep], F[keep]
 
 
