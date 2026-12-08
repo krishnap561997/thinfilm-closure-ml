@@ -129,3 +129,9 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   β6.4 (0.040 → 0.007) and Re40 Ca0.02 β6.4 (0.026 → 0.012); Re10 Ca0.01 stays at 0.135 → 0.111 (extraction-limited).
   The in-situ one-step ∂ₜq is much cleaner than the 2D-record one: test larger one-step weights in task 4.
   **Gate S passed** (14 cases). Remaining 456 bursts: job **54589198** (array 0–455), list `burst/lists/full.txt`.
+- Task 3 started: `pipeline/burst/build_window_targets.py` (window Y and one-step S1 targets + inputs at σ 0.5/0.25,
+  `structured_closure/data/burst/w0p5_x50_st8/<case>.npz`, ~6 MB per burst, ~3 s per burst). Smoke-test bursts
+  (T0 = 1000): Y equals the trapezoid time average of S1 to 0.2–2 % in 13 of 14 cases, so the window adds
+  information only where the one-step ∂ₜq is noisy (Re10 Ca0.01: mismatch 133 %, rms Y 0.039 vs S1 0.097).
+  S1 at T0+0.01 vs the 2D-record lumped target at T0: corr ≥ 0.99 in 11 cases; 0.92 Re40 Ca0.02 β6.4,
+  0.70 Re200 Ca0.005 β6.4, −0.48 Re10 Ca0.01.
