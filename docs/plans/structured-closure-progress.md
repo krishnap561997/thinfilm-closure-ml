@@ -165,6 +165,8 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   burst models plain and `_sg`). At the time of writing 10 finished, all crashes of plain models (t 120–665):
   s0.5 o0.1 on Re40 Ca0.04, Re120 Ca0.01 β45, Re120 Ca0.02 β90, Re200 β6.4; s0.5 o1 on Re40 Ca0.04, Re80 Ca0.01 β90,
   Re120 Ca0.02 β90, Re200 β6.4, Re120 Ca0.01 β45; s0.25 o1 on Re120 Ca0.02 β90. No `_sg` run finished yet.
+  Later check (8 Dec): 12 finished, all plain crashes; new: s0.5 o0.1 on Re20 Ca0.01 (t 770), s0.25 o0.1 on Re80
+  Ca0.01 β90 (t 1100). Still no `_sg` run finished.
   **Next:** `_sg` burst runs vs `mlp_lumped_*_sg`; rerun `crash_amplitude.py` with the `_sg` twins.
 - **Crash diagnosis** (explainer §8.4; full outputs were in the session scratchpad, rerun the scripts to reproduce):
   - `crash_diag.py` on all 10: a trough drains to a near-dry spot (h 0.005–0.03, q ≈ 0; training 0.1st pct of h
@@ -179,6 +181,15 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
     way in the same cases.
   - Fix direction (not decided): no state clamp of h/q, no amplitude penalty; target the trough minimum — `_sg`
     taper (0.25 → 0.15) as runtime guard, a trough-region training term, or the rollout loss.
+  - **Re20 burst crash** (`crash_diag.py`, explainer §8.5): near-dry stretch x 692–740 (h 0.023, stationary); fluid
+    piles up behind it into a hump h ≈ 4.5 (q ≈ 3.5) in ~1 time unit, which blows up at x 671 (not at the min-h cell).
+  - **First `_sg` crash:** `mlp_s0.25_L0_seed0_sg` on Re40 Ca0.04 at t 611 (job **54653955**, list `runs_L0.txt`,
+    `mlp_s0.25_L0` plain and `_sg`; plain crashed at t 98). Different mechanism: no OS constraint → **waves overgrow
+    from t < 100** (crest p90 2.5 vs DNS 1.54, std ×2, min h 0.12 → 0.03 from t 100); film lives ~500 time units as
+    dry spots and pools (24 % of cells below the h clamp 0.209). A wave hits a pool / dry-spot edge (h 0.011,
+    |h_x| 2.6) and blows up where the taper has S = 0, i.e. in plain Lavalle. `mlp_s0.25_L10_seed0_sg` and Lavalle
+    survive (min h 0.31–0.52). Conclusion: the safeguard delays but cannot rescue a wrong state; the model is the cause
+    in every crash (deep troughs with λ_lin > 0, overgrowth with λ_lin = 0). Keep λ_lin > 0; fix troughs in training.
 - Seed-1 lumped broadband (54585363, 8 Dec check): 5 of 14 plain runs crashed (s0.5: Re40 Ca0.04, Re80 Ca0.01 β90,
   Re120 Ca0.02 β90, Re200 β6.4; s0.25: Re120 Ca0.02 β90); all 14 `_sg` runs completed. Seed-0 `_sg` (54585100),
   seed-1 ROM tests (54585352) and dense (54585365) all exit 0. Not analysed yet.

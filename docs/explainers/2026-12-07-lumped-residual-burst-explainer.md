@@ -387,22 +387,23 @@ for stopping) and keeps the best-validation weights. Two findings:
    generalisation across cases.
 
 **Broadband a posteriori** (job 54643510; 4 burst models × plain/`_sg` × 7 held-out cases; running at the time of
-writing). The first 10 runs to finish are all crashes (NaN, `crash_states.h5`) of plain, unsafeguarded models at
-t = 120–665:
+writing). The first 12 runs to finish are all crashes (NaN, `crash_states.h5`) of plain, unsafeguarded models at
+t = 120–1100 (the Re20 and the σ 0.25 λ₁ 0.1 crashes came in after the analysis below; Re20 is in §8.5):
 
 | model (plain) | crashed on (crash time) |
 |---|---|
-| σ 0.5, λ₁ 0.1 | Re40 Ca0.04 (141), Re120 Ca0.01 β45 (263), Re120 Ca0.02 β90 (356), Re200 β6.4 (570) |
+| σ 0.5, λ₁ 0.1 | Re20 Ca0.01 (770), Re40 Ca0.04 (141), Re120 Ca0.01 β45 (263), Re120 Ca0.02 β90 (356), Re200 β6.4 (570) |
 | σ 0.5, λ₁ 1 | Re40 Ca0.04 (120), Re80 Ca0.01 β90 (351), Re120 Ca0.02 β90 (212), Re200 β6.4 (262), Re120 Ca0.01 β45 (665) |
+| σ 0.25, λ₁ 0.1 | Re80 Ca0.01 β90 (1100) |
 | σ 0.25, λ₁ 1 | Re120 Ca0.02 β90 (254) |
 
-The σ 0.5 burst models fail in 4–5 of 7 cases, the 1-step lumped σ 0.5 models in 3 (seed 0) and 4 (seed 1): burst
+The σ 0.5 burst models fail in 5 of 7 cases, the 1-step lumped σ 0.5 models in 3 (seed 0) and 4 (seed 1): burst
 training does not make the plain closure more stable. The comparison that decides this line of work is the
 safeguarded (`_sg`) runs against the 1-step lumped `_sg` runs, which have not finished yet.
 
 ### 8.4 Why the plain runs crash: troughs too deep, not waves too large
 
-**At the crash** (`scripts/structured-closure/crash_diag.py`, all 10 runs). Every run fails the same way: a trough
+**At the crash** (`scripts/structured-closure/crash_diag.py`, the first 10 runs). Every run fails the same way: a trough
 drains to a near-dry spot, h ≈ 0.005–0.03 with q ≈ 0, far below the training data (0.1st percentile of h: 0.278;
 the DNS minima of these cases are 0.22–0.44). There the closure is evaluated outside its range (0.3–40 % of the
 cells out of range in h at the last state), the closure itself is small (|S| ≤ 0.4) while Lavalle's drag 3q/h²
@@ -442,6 +443,41 @@ energy is about right. The quantity to correct is the trough minimum: (i) the `_
 training range, taper of S to zero between h = 0.25 and 0.15) as the runtime guard, which acts just where these
 troughs leave the data; (ii) a training term on the trough region (the thinnest points, the capillary minima ahead
 of the crests); (iii) the rollout loss (§9), which sees troughs deepen along a trajectory.
+
+### 8.5 Two more crashes: a pile-up behind a dry patch, and the first safeguarded crash
+
+**Burst σ 0.5, λ₁ 0.1 on Re20 Ca0.01 β45 (plain, t = 769.5).** Same start as §8.4, different end. A stretch
+x = 692–740 near the outlet is near-dry (h down to 0.023, q ≈ 0) and almost stationary over the last 20 stored
+time units; 8.7 % of the cells are below the training range in h. Fluid arriving from upstream piles up against it:
+at x ≈ 670–680 the film goes from h ≈ 0.7 to a hump of h ≈ 4.5 (q ≈ 3.5; training maximum h 2.34) within one time
+unit (t 767.7 → 768.7), and the steep front of that hump goes non-finite at x = 671. The run blows up at the pile-up,
+not at the thinnest cell.
+
+**`mlp_s0.25_L0_seed0_sg` on Re40 Ca0.04 β45 (safeguarded, t = 611.2; job 54653955).** The first `_sg` run to
+crash. This model was trained without the OS constraint (λ_lin = 0); its plain twin crashed at t = 98. Here the
+mechanism is the one §8.4 ruled out for the burst models: **the waves overgrow from the start**.
+
+| t | DNS crest p90 / min h / std | `_sg` L0 crest p90 / min h / std |
+|---|---|---|
+| 0–100 | 1.54 / 0.59 / 0.056 | 2.50 / 0.12 / 0.108 |
+| 100–200 | 1.98 / 0.47 / 0.23 | 2.99 / 0.036 / 0.58 |
+| 200–600 | ≈ 2.0 / 0.43–0.46 / 0.36 | ≈ 3.1 / 0.03 / 0.73–0.81 |
+
+- Lavalle and `mlp_s0.25_L10_seed0_sg` (same σ, λ_lin = 10) keep min h at 0.31–0.52 in the same case and survive.
+- For ~500 time units the film is broken into near-dry spots and pools: at the last state 24 % of the cells are below
+  the h clamp (0.209), 2 % above it (2.73), h from 0.012 to 3.27. Near x = 654 a pool (h ≈ 1.85, backflow q down to
+  −0.28) sits beside a dry spot (h ≈ 0.011) with |h_x| ≈ 2.6, almost unchanged from t ≈ 591 to 610.
+- At t ≈ 610.4 a wave (h ≈ 3, q ≈ 2.9) arrives from x ≈ 640, hits the pool edge and goes non-finite at x ≈ 654.
+  At h = 0.012 the taper (0.15–0.25) has set S = 0, so the base Lavalle equations were stepping the near-dry edge
+  alone. (`crash_diag.py` prints the raw network output, not the safeguarded S.)
+
+**What the two add to §8.4.**
+1. The model is the root cause in every crash so far, in two ways: too-deep troughs (burst and lumped models, with
+   the OS constraint) or too-strong wave growth (L0, without it). Both drive the film below the training range.
+2. The safeguard stops the network extrapolating but cannot repair a state that is already wrong; here it delayed
+   the crash from t = 98 to 611. A ROM that lives with near-dry spots eventually meets a configuration the base
+   solver cannot step.
+3. So no state clamp: keep λ_lin > 0, and correct the trough depth in training (trough term or rollout loss).
 
 ## 9. Where this is going
 
