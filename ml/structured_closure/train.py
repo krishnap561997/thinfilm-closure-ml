@@ -265,6 +265,12 @@ def main():
     t0 = time.time()
     burst = a.target == "burst"
     if burst:
+        # dev cases without burst targets (Re080 Ca0.01 b45: excluded from the bursts, decisions.md 7 Dec) are left out
+        bdir = os.path.join(D.BASE, "data", "burst", D.BURST_TAG)
+        miss = [c for c in dcases if not os.path.exists(os.path.join(bdir, f"{c}.npz"))]
+        dcases = [c for c in dcases if c not in miss]
+        if miss:
+            log(f"burst: no targets for {', '.join(miss)}; left out of training")
         T, C, meta, W = build_burst(dcases, a, dev)
         aH = argparse.Namespace(**{**vars(a), "target": "lumped"})
     else:
