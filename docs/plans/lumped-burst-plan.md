@@ -1,7 +1,8 @@
 # Burst restarts and a window-integrated lumped-residual target
 
 Status: **proposed 7 Dec 2026, not started.** Decisions marked **[D]** below are open. Decided on 7 Dec: burst length 1.0,
-T_PROF 0.01, restarts every 50 time units, a smoke test of one burst per development case and then all bursts.
+T_PROF 0.01, restarts every 50 time units, a smoke test of one burst per development case and then all bursts,
+all 8 profile fields, Δ = 0.5, the rollout loss after the integral loss is evaluated.
 
 ## 1. Goal
 
@@ -50,16 +51,15 @@ The relation is exact for any Δ up to quadrature error, so:
   no window or time input. Each RK2/RK4 stage calls it at the stage state, unchanged. The integral is only in the
   loss: it tests S_θ through its time integral along the DNS trajectory. If S_θ equals the true S, the loss is zero
   for any Δ. The ROM step is itself a quadrature of ∫(RHS − S) dτ, and the trapezoid rule at T_PROF is a finer one.
-- **Δ smooths noise without bias**, up to the limit in the next point. Training on several Δ together is
-  augmentation, not blurring.
+- **Δ smooths noise without bias**, up to the limit in the next point.
 - **Δ must stay below the fastest physical time scale.** The loss sees only window integrals, so parts of S that
   average out over 2Δ along a trajectory are only weakly constrained. Such parts come from features that change
   within the window, mainly short capillary ripples. They pass a point in about 0.5–1.5 time units (wavelength
-  2–5 h_N at c ≈ 3). Proposed: Δ ∈ {0.05, 0.1, 0.25}, so 2Δ ≤ 0.5. The first burst data decides the largest Δ: the largest one
-  before the short-time a posteriori error, or the target near the ripples, starts to degrade. The small windows
-  always stay in, because they pin the fast part.
-- **The loss is normalised per Δ.** Divide both sides by 2Δ, so the loss is in units of S and windows are comparable.
-  Weight the Δ values equally unless §6 says otherwise.
+  2–5 h_N at c ≈ 3).
+- **Decided (7 Dec): Δ = 0.5**, so the window covers the whole 1-unit burst (centre T0 + 0.5) and gives one sample
+  per x point per burst. 2Δ = 1 is inside the ripple passing time, so the ripple-scale part of S is weakly
+  constrained by this term. What pins it is open decision 5 (one-step data), and the check is in §7.
+- **The loss is divided by 2Δ**, so it is in units of S.
 - **The flat-film exactness and the OS loss are unchanged.** They act on S_θ itself.
 - **The ROM-grid treatment is the same as the current `lumped` target:** conservative restriction to dx 0.2, the
   replica RHS, and σ 0.5 on the residual. The integral is taken after restriction.
@@ -85,8 +85,8 @@ snapshot at the end for checking.
 | T_PROF (decided) | 0.01 | 0.002 | the solver dt is 0.001–0.003 (0.0033 at Re 120), so 0.002 is about one file per step: 5× the storage, no gain for Δ ≥ 0.05; 0.01 still gives 100 profiles per burst |
 | cases (decided) | 15 development cases, after a smoke test of 1 burst per case | 3-case pilot first | setup errors (parameters, dump history, forcing, paths) are per case, so the check covers all cases. The DNS output does not depend on Δ, so the DNS does not wait for any ML gate. The held-out cases stay out of training |
 | restart times (decided) | t = 300, 350, …, 2000 (35 per case) | every 100 | same t range as the current training. Dumps are missing in two development cases: Re80 Ca0.01 β45 lacks t = 350 (34 bursts), and Re120 Ca0.01 β6.4 has dumps every 100 only (18 bursts). That gives 507 bursts for the 15 development cases |
-| profile fields **[D]** | all 8 | h, q only | all 8 keep the term-by-term budget check per burst, at about 4× the storage |
-| 2D output | one snapshot at the burst end | none | cheap check against the closure-file pipeline |
+| profile fields (decided) | all 8: h, q, ∫u², ∫∂ₓp (pipeline), ∂_z u at the wall, u at the interface, ∫p_liq, p_liq at the interface; each at t and t−dt | h, q only | the lumped target needs only h and q; the other six keep the term-by-term budget check, about 100 GB against 30 GB |
+| 2D output (decided) | one snapshot at the burst end for about 10 % of the bursts (every 10th restart time per case, about 50 in all) | one per burst | enough to check against the closure-file pipeline without storing 507 snapshots |
 
 - **Inlet:** a restart draws new inlet-noise phases. In 1 time unit the change travels about 3 h_N, inside the
   x > 50 cut. Check `inlet_signal.dat` of the first burst of each case (forcing on; see decisions.md, 10 Nov).
@@ -120,9 +120,8 @@ snapshot at the end for checking.
    smoke-test data while those run.
 3. **Windowed targets:** `pipeline/burst/build_window_targets.py` → `structured_closure/data/burst/<case>.npz`.
    - It holds, on the training x points: the profile stack (h, q and the σ-filtered h_x, q_x, h_xx) per burst, and
-     the left-hand side of §3 for each Δ and window centre.
-   - Window centres are spaced 0.05 apart inside each burst.
-4. **Integral loss:** `train.py --target burst --deltas 0.05,0.1,0.25` (largest Δ from the first burst data).
+     the left-hand side of §3 for the single window (Δ = 0.5, the whole burst).
+4. **Integral loss:** `train.py --target burst --delta 0.5`.
    - Batches are (x, window); the network is evaluated on the profiles in each window and integrated with the
      trapezoid rule.
    - Keep the flat-film-exact model, the OS loss (weight 10) and σ 0.5 and 0.25, as for `mlp_lumped`.
@@ -133,9 +132,9 @@ snapshot at the end for checking.
    `bb_*.out` logs for exit 1, because `run_broadband.sh` reports COMPLETED even for runs that blew up.
 7. **Write-up:** a new `docs/results/lumped-residual.md` (with the usual "Where it fails" section), a line in
    `project-status.md`, and the decisions in `decisions.md`.
-8. **Optional follow-up: rollout loss.** Use a differentiable 1D ROM step in PyTorch (the replica RHS + RK4) and run
+8. **Follow-up: rollout loss (decided, after task 6).** Use a differentiable 1D ROM step in PyTorch (the replica RHS + RK4) and run
    K steps from the DNS state at a burst profile. Penalise the error in h, q against the DNS at later profiles,
-   raising K over training. This trains directly on the ROM's own trajectory. Decide after task 6.
+   raising K over training. This trains directly on the ROM's own trajectory.
 
 ## 6. Gates and comparison
 
@@ -164,7 +163,7 @@ snapshot at the end for checking.
 - **Burst data covers 35 × 1 time units per case**, against 170 snapshots at one step in the 2D record. Points per
   case are fewer but correlated in time. Task 4's option of adding the 2D-snapshot term addresses this.
 - **Too large a Δ loses fast physics.** Ripple-scale parts of S are under-constrained when 2Δ approaches the
-  ripple passing time (§3). The Δ cap and the small windows guard against this. Check it in the a posteriori runs
+  ripple passing time (§3). At Δ = 0.5 this is a real risk; the one-step data of decision 5 guards against it. Check it in the a posteriori runs
   of the cases with the most ripples (β 6.4 and the high-We cases).
 - **The target is tied to the ROM's discretisation** (dx 0.2, Rusanov, Noble–Vila), as with the current `lumped`.
   A change of ROM grid or scheme means rebuilding the targets (cheap) and retraining.
@@ -175,7 +174,7 @@ snapshot at the end for checking.
 
 1. ~~Burst length and T_PROF~~: decided 7 Dec, 1.0 and 0.01; restarts every 50.
 2. ~~Pilot~~: decided 7 Dec, a smoke test of 1 burst per development case, then all bursts.
-3. Profile fields: all 8 (about 100 GB) or h, q only (about 30 GB).
-4. Δ set for training: {0.05, 0.1, 0.25} (proposed, largest Δ confirmed on the first burst data), or a single Δ.
+3. ~~Profile fields~~: decided 7 Dec, all 8.
+4. ~~Δ~~: decided 7 Dec, Δ = 0.5 (the whole burst).
 5. Whether to keep the 2D-snapshot lumped points as an extra data term.
-6. Whether to do the rollout loss (task 8) after the integral-loss model is evaluated.
+6. ~~Rollout loss~~: decided 7 Dec, yes, after the integral-loss model is evaluated (task 8).
