@@ -387,17 +387,68 @@ for stopping) and keeps the best-validation weights. Two findings:
    generalisation across cases.
 
 **Broadband a posteriori** (job 54643510; 4 burst models × plain/`_sg` × 7 held-out cases; running at the time of
-writing). The first 8 runs to finish are all crashes (NaN, `crash_states.h5`) of plain, unsafeguarded models at
-t = 120–360: σ 0.5 λ₁ = 0.1 on Re40 Ca0.04, Re120 Ca0.01 β45 and Re120 Ca0.02 β90; σ 0.5 λ₁ = 1 on Re40 Ca0.04,
-Re80 Ca0.01 β90, Re120 Ca0.02 β90 and Re200 β6.4; σ 0.25 λ₁ = 1 on Re120 Ca0.02 β90. These are the cases where the
-1-step lumped models also blow up without the safeguard. The comparison that decides this line of work is the
+writing). The first 10 runs to finish are all crashes (NaN, `crash_states.h5`) of plain, unsafeguarded models at
+t = 120–665:
+
+| model (plain) | crashed on (crash time) |
+|---|---|
+| σ 0.5, λ₁ 0.1 | Re40 Ca0.04 (141), Re120 Ca0.01 β45 (263), Re120 Ca0.02 β90 (356), Re200 β6.4 (570) |
+| σ 0.5, λ₁ 1 | Re40 Ca0.04 (120), Re80 Ca0.01 β90 (351), Re120 Ca0.02 β90 (212), Re200 β6.4 (262), Re120 Ca0.01 β45 (665) |
+| σ 0.25, λ₁ 1 | Re120 Ca0.02 β90 (254) |
+
+The σ 0.5 burst models fail in 4–5 of 7 cases, the 1-step lumped σ 0.5 models in 3 (seed 0) and 4 (seed 1): burst
+training does not make the plain closure more stable. The comparison that decides this line of work is the
 safeguarded (`_sg`) runs against the 1-step lumped `_sg` runs, which have not finished yet.
+
+### 8.4 Why the plain runs crash: troughs too deep, not waves too large
+
+**At the crash** (`scripts/structured-closure/crash_diag.py`, all 10 runs). Every run fails the same way: a trough
+drains to a near-dry spot, h ≈ 0.005–0.03 with q ≈ 0, far below the training data (0.1st percentile of h: 0.278;
+the DNS minima of these cases are 0.22–0.44). There the closure is evaluated outside its range (0.3–40 % of the
+cells out of range in h at the last state), the closure itself is small (|S| ≤ 0.4) while Lavalle's drag 3q/h²
+reaches 10–300, and the run ends in an explosion of q at the dry spot. Where the crash file catches the onset, the
+minimum goes from ~0.2–0.3 to < 0.02 in 2–19 time units; in 6 runs the dry spot already persisted for more than
+the 20 stored time units.
+
+**Before the crash** (`scripts/structured-closure/crash_amplitude.py`: per 100 time units, 20 < x < 760, the 99.9th
+and 0.1st percentiles of h, std h and the 90th percentile of the crest heights, against the DNS of the same case;
+the inlet phases differ, so only statistics compare). The waves do **not** overgrow first. What departs from the
+DNS first is the trough depth:
+
+| run, window | min h: DNS / crashed / Lavalle | max h: DNS / crashed | crest p90: DNS / crashed |
+|---|---|---|---|
+| Re120 Ca0.02 β90 (σ 0.5, λ₁ 1), t 100–200 | 0.50 / 0.25 / 0.51 | 1.88 / 1.71 | 1.83 / 1.51 |
+| Re120 Ca0.02 β90 (σ 0.25, λ₁ 1), t 100–200 | 0.50 / 0.27 / 0.51 | 1.88 / 1.62 | 1.83 / 1.48 |
+| Re80 Ca0.01 β90 (σ 0.5, λ₁ 1), t 100–300 | 0.40–0.30 / 0.21–0.19 / 0.27–0.19 | 1.93–2.14 / 1.62–1.92 | 1.87–1.96 / 1.43–1.58 |
+
+- std h matches the DNS to ~10–20 %, so the wave energy is about right; crests are at or below the DNS, troughs
+  much deeper: the **wave shape** is wrong, not its size. Max h and std jump (to 2.7–3.7) only once min h ≈ 0.01,
+  i.e. as a consequence of the dry spot.
+- Plain Lavalle also has troughs at or below the DNS minimum in several cases (0.17–0.26 in Re80 β90, Re120 β45)
+  with far too small waves (max h 1.2–1.7 against 1.9–2.7). The closure lifts the amplitude to the DNS level but
+  keeps the too-deep troughs, which then reach h < 0.2, where there is no training data.
+- Some runs follow the DNS in all four statistics for a long time and then dry out within one window (σ 0.5 λ₁ 0.1
+  on Re200 β6.4 to t = 500, crash at 570; σ 0.5 λ₁ 1 on Re120 Ca0.01 β45 to t = 500): single rare troughs rather
+  than a gradual drift.
+- The 1-step lumped model collapses the same way in the same cases (Re200 β6.4 at t ≈ 300, Re120 Ca0.02 β90 at
+  t ≈ 300–400).
+
+Caveats: before t ≈ 300 the film is still spinning up, each window is one realisation, and the finding rests on
+10 crashes in 5 cases at 100-unit resolution.
+
+**Consequences for the fix.** Clamping h or q in the ROM state would break conservation and hide a wrong wave
+shape (the DNS never goes below h ≈ 0.2). An amplitude or power penalty would not target it either, since the wave
+energy is about right. The quantity to correct is the trough minimum: (i) the `_sg` safeguard (input clamp to the
+training range, taper of S to zero between h = 0.25 and 0.15) as the runtime guard, which acts just where these
+troughs leave the data; (ii) a training term on the trough region (the thinnest points, the capillary minima ahead
+of the crests); (iii) the rollout loss (§9), which sees troughs deepen along a trajectory.
 
 ## 9. Where this is going
 
 1. ~~Gate S~~ (passed), ~~all 470 bursts~~ (done), ~~targets~~ (done), ~~first sweep~~ (done, a priori no gain).
 2. **Now:** the broadband a posteriori comparison (job 54643510), safeguarded burst models against the 1-step lumped
-   models. If the burst models do not win there, more epochs will not fix it (§8.3).
+   models. If the burst models do not win there, more epochs will not fix it (§8.3). Rerun `crash_amplitude.py`
+   with the `_sg` twins: does the taper keep the troughs at the DNS depth, or only keep the runs alive (§8.4)?
 3. If they win: fix early stopping (no stop before the decay phase; or whole training cases held out for
    validation), a second seed, then the dense and oracle tests.
 4. **Rollout loss.** A differentiable PyTorch copy of the ROM step (the replica RHS + RK4), run K steps from a DNS
