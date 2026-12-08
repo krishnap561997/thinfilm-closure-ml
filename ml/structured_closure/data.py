@@ -179,3 +179,22 @@ def flat(d):
     for v in arr.values():
         ok &= np.isfinite(v)
     return {k: v[ok] for k, v in arr.items()}
+
+
+BURST_TAG = "w0p5_x50_st8"     # pipeline/burst/build_window_targets.py output (w = LUMPED_W, x0 = 50, stride 8)
+
+
+def load_burst(case, sigma=0.5, tag_=BURST_TAG):
+    """Burst targets of one case (docs/plans/lumped-burst-plan.md, tasks 3-4): a dict of
+        h, q, h_x, q_x, h_xx   (nb, nk, nx) network inputs at every profile; h_xx with the zero-sum c0 correction
+        S1                     (nb, nk, nx) one-step lumped target per profile
+        Y                      (nb, nx)     window target (whole burst);  wts (nb, nk) trapezoid weights, sum 1
+        x, T0, tau, Re, Ca, beta
+    sigma must be one of the build's SIGMAS (0.5, 0.25)."""
+    z = np.load(os.path.join(BASE, "data", "burst", tag_, f"{case}.npz"))
+    s = f"_s{sigma:g}".replace(".", "p")
+    out = {k: z[k] for k in ("h", "q", "S1", "Y", "wts", "x", "T0", "tau", "Re", "Ca", "beta")}
+    out.update(h_x=z["h_x" + s], q_x=z["q_x" + s], h_xx=z["h_xx" + s])
+    dx = float(np.median(np.diff(out["x"]))) / 8
+    out["h_xx"] = (out["h_xx"] - c0_second(sigma, dx) * out["h"]).astype(np.float32)
+    return out

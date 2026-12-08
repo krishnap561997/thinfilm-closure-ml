@@ -135,3 +135,8 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   information only where the one-step ∂ₜq is noisy (Re10 Ca0.01: mismatch 133 %, rms Y 0.039 vs S1 0.097).
   S1 at T0+0.01 vs the 2D-record lumped target at T0: corr ≥ 0.99 in 11 cases; 0.92 Re40 Ca0.02 β6.4,
   0.70 Re200 Ca0.005 β6.4, −0.48 Re10 Ca0.01.
+- Task 4 code: `train.py --target burst` (`build_burst`, `window_loss`, `evaluate_window`; `data.load_burst`).
+  Loss = lam_one·one-step (every `--one_every` 10th profile) + lam_win·window (trapezoid over every `--win_every`
+  profile) + 10·OS; held-out cases are evaluated against the 2D-record lumped target. CPU smoke test on the
+  smoke-test bursts runs. Task 5: `SWEEP=burst` in `run_sweep.sh`, σ {0.5, 0.25} × lam_one {0.1, 1}, lam_win 1,
+  win_every 2, 2 h GPU. Not submitted: waits for the full burst array and the target rebuild.

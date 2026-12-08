@@ -7,6 +7,13 @@ Loss = sum over training cases (equal weight per case) of mean (S_pred - S)^2 / 
                 (power of the closure into the waves; q' = q - <q>_x; 17 Nov oracle diagnosis)
 r_j, r_D: losses.dispersion_residual against os_dispersion.json.
 
+--target burst (docs/plans/lumped-burst-plan.md, task 4; data from pipeline/burst/build_window_targets.py):
+Loss = lam_one * [per-case-normalised mean (S_theta(u(tau_k)) - S1_k)^2]   one-step term, every one_every-th profile
+     + lam_win * [per-case-normalised mean (sum_k w_k S_theta(u(tau_k)) - Y)^2]   window term (whole burst, 2Δ = 0.99;
+                  trapezoid weights w_k over every win_every-th profile)
+     + lam_lin * OS term (as above).
+Evaluation cases have no bursts: they are evaluated against the 2D-record lumped target (target lumped).
+
 Output: $THINFILM_STORE/codes/ml-models/structured_closure/runs/<name>/
     model.pt, config.json, metrics.json (per-case NRMSE, linear errors, (a,b,c,d), min discriminant), log.txt
 Usage: python train.py --name NAME [--sigma 0.5] [--lam_lin 1] [--lam_F 0] [--seed 0] [--epochs 100]
@@ -55,6 +62,78 @@ def build(cases, a, dev):
     C = dict(Re=pc("Re"), cotb=pc("cotb"), p=torch.tensor(np.stack([m["p"] for m in meta]), device=dev),
              wS=pc("rmsS") ** -2 / pc("n"), wF=pc("rmsF") ** -2 / pc("n"))
     return T, C, meta
+
+
+def build_burst(cases, a, dev):
+    """Burst data (data.load_burst). T: one-step points (every one_every-th profile), in the layout of build()
+    (S = S1, dF_x = 0), so evaluate() works unchanged. W: window samples (case, burst, x) with the flat profile
+    stack P they gather from: profile k of sample n is P[start_n + k * nx_n]."""
+    keys = ("h", "q", "h_x", "q_x", "h_xx")
+    cols = {k: [] for k in D.FIELDS + ("qp",)}; idx = []; meta = []
+    P = {k: [] for k in keys}; wst, wnx, wY, wid, wb, wts = [], [], [], [], [], []; poff = 0; boff = 0
+    for i, c in enumerate(cases):
+        d = D.load_burst(c, a.sigma)
+        nb, nk, nx = d["h"].shape
+        ks = np.unique(np.r_[np.arange(0, nk, a.win_every), nk - 1])
+        for k in keys:
+            P[k].append(d[k][:, ks].reshape(-1))
+        tau = d["tau"][:, ks]; wk = np.zeros_like(tau); dt_ = np.diff(tau, axis=1)
+        wk[:, :-1] += dt_ / 2; wk[:, 1:] += dt_ / 2; wts.append(wk / wk.sum(1, keepdims=True))
+        b_, x_ = np.meshgrid(np.arange(nb), np.arange(nx), indexing="ij")
+        wst.append((poff + b_ * len(ks) * nx + x_).ravel()); wnx.append(np.full(nb * nx, nx))
+        wY.append(d["Y"].ravel()); wid.append(np.full(nb * nx, i)); wb.append((boff + b_).ravel())
+        poff += nb * len(ks) * nx; boff += nb
+        o = slice(None, None, a.one_every)
+        f = {k: d[k][:, o].reshape(-1) for k in keys}
+        f["S"] = d["S1"][:, o].reshape(-1)
+        f["qp"] = (d["q"][:, o] - d["q"][:, o].mean(-1, keepdims=True)).reshape(-1)
+        f["dF_x"] = np.zeros_like(f["S"])
+        ok = np.ones(len(f["S"]), bool)
+        for v in f.values():
+            ok &= np.isfinite(v)
+        for k in cols:
+            cols[k].append(f[k][ok])
+        idx.append(np.full(int(ok.sum()), i, np.int64))
+        Re, Ca, beta = float(d["Re"]), float(d["Ca"]), float(d["beta"])
+        meta.append(dict(case=c, Re=Re, Ca=Ca, beta=beta, cotb=1 / math.tan(beta), We=Re * Ca, n=int(ok.sum()),
+                         nW=nb * nx, nbursts=nb, rmsS=float(np.sqrt(np.mean(f["S"][ok] ** 2))),
+                         rmsY=float(np.sqrt(np.mean(d["Y"] ** 2))), rmsF=1.0, p=D.pfeat(Re, Ca, beta)))
+    tt = lambda v, dt=None: torch.tensor(np.concatenate(v), device=dev, dtype=dt)
+    T = {k: tt(v) for k, v in cols.items()}
+    T["idx"] = tt(idx)
+    W = {k: tt(v) for k, v in P.items()}
+    W.update(start=tt(wst, torch.int64), nx=tt(wnx, torch.int64), Y=tt(wY), idx=tt(wid, torch.int64),
+             bid=tt(wb, torch.int64), wts=tt(wts, torch.float32))
+    pc = lambda key: torch.tensor([m[key] for m in meta], dtype=torch.float32, device=dev)
+    C = dict(Re=pc("Re"), cotb=pc("cotb"), p=torch.tensor(np.stack([m["p"] for m in meta]), device=dev),
+             wS=pc("rmsS") ** -2 / pc("n"), wF=pc("rmsF") ** -2 / pc("n"), wY=pc("rmsY") ** -2 / pc("nW"))
+    return T, C, meta, W
+
+
+def window_loss(model, W, C, ncase, B):
+    """Per-case-normalised mean (sum_k w_k S_theta(u(tau_k)) - Y)^2 over B random window samples."""
+    NW, nk = len(W["Y"]), W["wts"].shape[1]
+    n = torch.randint(0, NW, (B,), device=W["Y"].device)
+    j = (W["start"][n, None] + torch.arange(nk, device=n.device)[None, :] * W["nx"][n, None]).reshape(-1)
+    i = W["idx"][n]; ir = i.repeat_interleave(nk)
+    S, _ = model(W["h"][j], W["q"][j], W["h_x"][j], W["q_x"][j], W["h_xx"][j], C["p"][ir], C["Re"][ir], C["cotb"][ir])
+    Yh = (S.view(B, nk) * W["wts"][W["bid"][n]]).sum(1)
+    return (C["wY"][i] * (Yh - W["Y"][n]) ** 2).sum() * NW / (ncase * B)
+
+
+@torch.no_grad()
+def evaluate_window(model, W, C, meta, B=4096):
+    """Per-case window NRMSE: rms(sum_k w_k S_theta - Y) / rms(Y) over all window samples."""
+    nk, NW = W["wts"].shape[1], len(W["Y"]); se = torch.zeros(len(meta), dtype=torch.float64, device=W["Y"].device)
+    for s0 in range(0, NW, B):
+        n = torch.arange(s0, min(s0 + B, NW), device=W["Y"].device)
+        j = (W["start"][n, None] + torch.arange(nk, device=n.device)[None, :] * W["nx"][n, None]).reshape(-1)
+        i = W["idx"][n]; ir = i.repeat_interleave(nk)
+        with torch.enable_grad():
+            S, _ = model(W["h"][j], W["q"][j], W["h_x"][j], W["q_x"][j], W["h_xx"][j], C["p"][ir], C["Re"][ir], C["cotb"][ir])
+        Yh = (S.detach().view(len(n), nk) * W["wts"][W["bid"][n]]).sum(1)
+        se.index_add_(0, i, ((Yh - W["Y"][n]) ** 2).double())
+    return {m["case"]: float(torch.sqrt(se[j] / m["nW"]) / m["rmsY"]) for j, m in enumerate(meta)}
 
 
 def os_targets(meta, dev):
@@ -155,7 +234,12 @@ def main():
     ap.add_argument("--model", choices=["v1", "mlp"], default="v1", help="v1: structured V1; mlp: flat-film-exact source MLP")
     ap.add_argument("--mlp_width", type=int, default=64)
     ap.add_argument("--mlp_depth", type=int, default=2)
-    ap.add_argument("--target", choices=D.TARGETS, default="mxtw", help="training target S (data.TARGETS)")
+    ap.add_argument("--target", choices=D.TARGETS + ("burst",), default="mxtw", help="training target S (data.TARGETS, or burst)")
+    ap.add_argument("--lam_win", type=float, default=1.0, help="burst: weight of the window term")
+    ap.add_argument("--lam_one", type=float, default=0.1, help="burst: weight of the one-step term")
+    ap.add_argument("--one_every", type=int, default=10, help="burst: one-step term on every n-th profile")
+    ap.add_argument("--win_every", type=int, default=1, help="burst: window quadrature on every n-th profile")
+    ap.add_argument("--win_batch", type=int, default=2048, help="burst: window samples per step")
     ap.add_argument("--x0", type=float, default=50.0)
     ap.add_argument("--t0", type=float, default=300.0)
     ap.add_argument("--stride", type=int, default=8)
@@ -179,8 +263,13 @@ def main():
     dcases, hcases = D.split()
     dcases = a.cases or dcases; hcases = a.heldout if a.heldout is not None else hcases
     t0 = time.time()
-    T, C, meta = build(dcases, a, dev)
-    TH, CH, metaH = build(hcases, a, dev) if hcases else (None, None, [])
+    burst = a.target == "burst"
+    if burst:
+        T, C, meta, W = build_burst(dcases, a, dev)
+        aH = argparse.Namespace(**{**vars(a), "target": "lumped"})
+    else:
+        T, C, meta = build(dcases, a, dev); aH = a
+    TH, CH, metaH = build(hcases, aH, dev) if hcases else (None, None, [])
     tg, tgH = os_targets(meta, dev), os_targets(metaH, dev)
     if a.lin_cases == "os":
         js = json.load(open(os.path.join(D.BASE, "os_dispersion.json")))
@@ -202,6 +291,9 @@ def main():
     tgs = stack_targets(tgL)
     log(f"L2 imposed at {len(tgL)} parameter points ({a.lin_cases})")
     N = len(T["h"])
+    if burst:
+        log(f"burst: {sum(m['nbursts'] for m in meta)} bursts, {len(W['Y'])} window samples x {W['wts'].shape[1]} profiles; "
+            f"one-step points every {a.one_every}th profile; lam_one {a.lam_one}, lam_win {a.lam_win}")
     log(f"{a.name}: {len(dcases)} training cases, {N} points; {len(hcases)} eval cases; device {dev}, "
         f"threads {torch.get_num_threads()}; data {time.time() - t0:.0f}s")
     json.dump(dict(vars(a), train_cases=dcases, eval_cases=hcases, n_points=N), open(os.path.join(run, "config.json"), "w"), indent=1)
@@ -218,13 +310,15 @@ def main():
     sched = torch.optim.lr_scheduler.OneCycleLR(opt, max_lr=a.lr, total_steps=a.epochs * nb, pct_start=0.05)
     ncase = len(meta); te = time.time(); hist = []
     for ep in range(1, a.epochs + 1):
-        perm = torch.randperm(N, device=dev); acc = np.zeros(3)
+        perm = torch.randperm(N, device=dev); acc = np.zeros(4)
         for b in range(nb):
             sl = perm[b * a.batch:(b + 1) * a.batch]; i = T["idx"][sl]
             S, fl = model(T["h"][sl], T["q"][sl], T["h_x"][sl], T["q_x"][sl], T["h_xx"][sl], C["p"][i], C["Re"][i], C["cotb"][i])
             scale = N / (ncase * len(sl))
             lS = (C["wS"][i] * (S - T["S"][sl]) ** 2).sum() * scale
-            loss = lS
+            loss = a.lam_one * lS if burst else lS
+            lW = window_loss(model, W, C, ncase, a.win_batch) if burst and a.lam_win > 0 else torch.zeros((), device=dev)
+            loss = loss + a.lam_win * lW
             lL = lin_loss(model, CL, tgs, a.sigma) if a.lam_lin > 0 else torch.zeros((), device=dev)
             loss = loss + a.lam_lin * lL
             lF = (C["wF"][i] * (fl - T["dF_x"][sl]) ** 2).sum() * scale if a.lam_F > 0 else torch.zeros((), device=dev)
@@ -232,19 +326,24 @@ def main():
             lP = power_loss(model, T, C, a.pow_snaps) if a.lam_P > 0 else torch.zeros((), device=dev)
             loss = loss + a.lam_P * lP
             opt.zero_grad(set_to_none=True); loss.backward(); opt.step(); sched.step()
-            acc += [lS.item(), lL.item(), lP.item()]
+            acc += [lS.item(), lL.item(), lP.item(), lW.item()]
         acc /= nb
         msg = f"ep {ep:4d}  S {acc[0]:.4f}  lin {acc[1]:.2e}  P {acc[2]:.2e}  {(time.time() - te) / ep:.1f}s/ep"
+        if burst:
+            msg = msg.replace("  lin", f"  win {acc[3]:.4f}  lin")
         if ep % a.val_every == 0 or ep == a.epochs:
             ev = evaluate(model, TH, CH, metaH) if metaH else {}
             msg += f"  | eval NRMSE mean {np.mean([v['nrmse'] for v in ev.values()]):.4f}" if ev else ""
-        log(msg); hist.append(dict(ep=ep, S=acc[0], lin=acc[1], P=acc[2]))
+        log(msg); hist.append(dict(ep=ep, S=acc[0], lin=acc[1], P=acc[2], win=acc[3]))
         if a.max_minutes and (time.time() - te) > 60 * a.max_minutes:
             log(f"stopping at epoch {ep}: max_minutes reached"); break
     torch.save(model.state_dict(), os.path.join(run, "model.pt"))
     # final metrics
     M = dict(train=evaluate(model, T, C, meta), eval=evaluate(model, TH, CH, metaH) if metaH else {},
              s_per_epoch=(time.time() - te) / max(1, len(hist)), history=hist)
+    if burst:
+        M["train_window_nrmse"] = evaluate_window(model, W, C, meta)
+        log("window NRMSE (train): " + "  ".join(f"{c} {v:.3f}" for c, v in M["train_window_nrmse"].items()))
     for part, mt, cc, tt in (("train", meta, C, tg), ("eval", metaH, CH, tgH)):
         for j, m in enumerate(mt):
             ki, kr, L, Dg = roots(model, cc, tt, a.sigma, j)

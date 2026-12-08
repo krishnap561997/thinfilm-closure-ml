@@ -187,12 +187,16 @@ trajectory. Two remarks:
 To pin the fast part of S that the window filters out (§4.3), the loss gets a second term from each burst
 profile's own pair (t − dt, t) — the profiles store every field at t and at the previous solver step:
 
-$$\mathcal L_1 = \Big\langle\Big(\tfrac12\big[S_\theta(\mathbf u(t)) + S_\theta(\mathbf u(t-dt))\big] - S^{\text{1-step}}\Big)^2\Big\rangle,$$
+$$\mathcal L_1 = \Big\langle\big(S_\theta(\mathbf u(\tau_k)) - S^{\text{1-step}}_k\big)^2\Big\rangle,\qquad
+  S^{\text{1-step}}_k = G_w * \Big[\tfrac12\big(\mathrm{RHS}_{\mathrm{ROM}}(\tau_k) + \mathrm{RHS}_{\mathrm{ROM}}(\tau_k - dt_k)\big)
+  - \frac{q(\tau_k) - q(\tau_k - dt_k)}{dt_k}\Big],$$
 
-the Δ → dt limit of the same equation. Total loss
+the Δ → dt limit of the same equation. The target is centred at τ_k − dt_k/2 but the network is evaluated at
+u(τ_k) only (not the average over both states): an O(dt) time offset, dt ≈ 0.001–0.003, far below the 0.5 h_N
+filter scale. Total loss
 
-$$\mathcal L = \mathcal L_{\mathrm{int}} + \lambda_1\,\mathcal L_1 + \lambda_{\mathrm{lin}}\,\mathcal L_{\mathrm{OS}},\qquad
-  \lambda_1 \approx 0.1 \text{ (tuned on validation)},\quad \lambda_{\mathrm{lin}} = 10.$$
+$$\mathcal L = \lambda_{\mathrm{win}}\,\mathcal L_{\mathrm{int}} + \lambda_1\,\mathcal L_1 + \lambda_{\mathrm{lin}}\,\mathcal L_{\mathrm{OS}},\qquad
+  \lambda_{\mathrm{win}} = 1,\quad \lambda_1 \in \{0.1, 1\} \text{ (swept; §8.2)},\quad \lambda_{\mathrm{lin}} = 10.$$
 
 We chose the bursts' own pairs over the old 2D-snapshot pairs because they are the same states, the same
 extraction (in-situ column integrals) and the same x points as the window term, so the two terms cannot disagree
@@ -293,16 +297,58 @@ Why these numbers: a burst of 0.2 (the first idea) caps Δ at 0.1, where the raw
 budget keeps improving up to Δ ≈ 0.5–1. T_PROF = 0.002 would be about one file per solver step (5× the storage)
 with no gain for Δ ≥ 0.05.
 
-**Status (7 Dec):** `setup_burst_runs.py` and `run_burst_array.sh` written; smoke test of one burst per case at
-T0 = 1000 submitted (job 54587691). `scripts/burst/check_bursts.py` checks each burst: 100 profiles, t − dt ≠ t
-(the bug fix), inlet forcing continuous with the source run, profiles equal to the 2D snapshot, and the budget at
-1 step and Δ = 0.1, 0.25, 0.45.
+### 8.1 Smoke test (one burst per case at T0 = 1000, job 54587691)
+
+`scripts/burst/check_bursts.py` checks each burst: 100 profiles, t − dt ≠ t (the bug fix), inlet forcing
+continuous with the source run, profiles equal to the 2D snapshot, and the momentum budget (method b, σ 0.5,
+x > 50) at 1 step and Δ = 0.1, 0.25, 0.45. Result:
+
+- All 15 ran in 1.5–4 min on 16 CPUs (~0.5–1 CPU-h), 100 profiles each, t − dt ≠ t, profiles equal to the 2D
+  snapshot to machine precision.
+- **Re080 Ca0.01 β45 failed the inlet check** (relative difference 40.9 against ~1e-6 elsewhere). Its source record
+  after t = 350 is a pre-fix restart without forcing (inlet RMS 0.002–0.004 against 0.025). Dropped from the bursts
+  (decisions.md, 7 Dec): **470 bursts in 14 cases**. Its 2D-record training data is still in use; open.
+- **The in-situ one-step budget already closes:** residual 0.004–0.03 at one step in 13 of 14 cases. Windows help
+  mainly where the one-step value is high: Re200 Ca0.005 β6.4 0.040 → 0.007, Re40 Ca0.02 β6.4 0.026 → 0.012 (by
+  Δ = 0.1). Re10 Ca0.01 stays at 0.135 → 0.111: extraction-limited, not ∂ₜ-limited. The 2D-record one-step noise
+  was therefore largely from extracting the integrals from 2D snapshots after the fact, not from dt itself.
+
+Gate S passed; the remaining 456 bursts run as job 54589198.
+
+### 8.2 Targets and loss as implemented (tasks 3–5)
+
+`pipeline/burst/build_window_targets.py` writes per case `data/burst/w0p5_x50_st8/<case>.npz` (~6 MB per burst):
+inputs h, q, D_G(σ) h_x, q_x, h_xx for σ = 0.5 and 0.25 at every profile and training point (x > 50, x < 0.95 L,
+every 8th DNS cell), the window target Y (§5.1) with its trapezoid weights w_k (Σw_k = 1), and S1_k (§5.3) per profile.
+The capillary variable uses the closure-file h_x (Savitzky–Golay), exactly as the 2D-record lumped target.
+
+Check on the smoke-test bursts — compare Y with the time average of the one-step targets:
+
+$$\frac{\mathrm{rms}\big(Y - \sum_k w_k S^{\text{1-step}}_k\big)}{\mathrm{rms}\,Y} = 0.002\text{–}0.02 \text{ in 13 cases};\quad 1.33 \text{ for Re10 Ca0.01}.$$
+
+Why: Σ_k w_k (q_k − q_{m,k})/dt_k is the trapezoid integral of the one-step ∂ₜq, and it equals q(τ_last) − q(τ_first)
+whenever the one-step ∂ₜq is clean. So **the window term adds information only where the one-step ∂ₜq is noisy**
+(here Re10 Ca0.01, where rms Y = 0.039 against rms S1 = 0.097, i.e. most of S1 is noise); elsewhere the 100 S1
+values per x carry what Y carries and more. S1 at T0 + 0.01 against the 2D-record lumped target at T0: corr ≥ 0.99
+in 11 cases, 0.92 (Re40 Ca0.02 β6.4), 0.70 (Re200 Ca0.005 β6.4), −0.48 (Re10 Ca0.01): the same noisy cases.
+
+`train.py --target burst` (with `data.load_burst`, which applies the zero-sum c0 correction to h_xx):
+
+- **One-step term:** every 10th profile (`--one_every`; neighbours 0.01 apart are nearly identical), mean square
+  error normalised per case by rms(S1)², equal weight per case.
+- **Window term:** each step draws B = 2048 random (case, burst, x) samples, evaluates S_θ at every 2nd profile
+  (`--win_every 2`: 51 points, spacing 0.02, trapezoid weights recomputed), forms Σ_k w_k S_θ and compares with Y,
+  normalised per case by rms(Y)².
+- **Evaluation:** held-out cases have no bursts and are scored against the 2D-record lumped target; the final
+  metrics also give the window NRMSE per training case.
+- **Sweep (`SWEEP=burst`):** σ ∈ {0.5, 0.25} × λ₁ ∈ {0.1, 1}, λ_win = 1, λ_lin = 10, 2 h GPU, 2 at a time. λ₁ = 1 is
+  in the sweep because of the finding above: the in-situ one-step target is clean in most cases.
 
 ## 9. Where this is going
 
-1. Gate S on the smoke test → submit the remaining 456 bursts.
-2. Build the window and one-step targets (`pipeline/burst/build_window_targets.py`).
-3. Train with 𝓛 = 𝓛_int + λ₁𝓛₁ + 10𝓛_OS (σ 0.5 and 0.25, two seeds), evaluate with the dense, oracle and broadband
+1. ~~Gate S~~ (passed) → the remaining 456 bursts are running (job 54589198); check them with `check_bursts.py`.
+2. Rebuild the targets on all 470 bursts (`build_window_targets.py`, ~25 min).
+3. Train with 𝓛 = λ_win𝓛_int + λ₁𝓛₁ + 10𝓛_OS (`SWEEP=burst`, then a second seed), evaluate with the dense, oracle and broadband
    tests, plain and safeguarded, and compare with the 1-step lumped model and the baseline.
 4. **Rollout loss.** A differentiable PyTorch copy of the ROM step (the replica RHS + RK4), run K steps from a DNS
    burst profile, and penalise
