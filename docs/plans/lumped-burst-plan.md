@@ -1,6 +1,6 @@
 # Burst restarts and a window-integrated lumped-residual target
 
-Status: **started 7 Dec 2026: tasks 1 done, task 2 (smoke test, job 54587691) passed Gate S; remaining 456 bursts submitted (job 54589198).** All open decisions are settled (7 Dec): burst length 1.0,
+Status: **closed 9 Dec 2026.** Tasks 1–5 done (bursts, window targets, burst sweep, broadband a posteriori, Δ study): the burst/window targets give no gain over the one-step lumped model (explainer §8.3–8.7). The rollout loss (§9 of the explainer) is not started. Original decisions (7 Dec): burst length 1.0,
 T_PROF 0.01, restarts every 50 time units, a smoke test of one burst per development case and then all bursts,
 all 8 profile fields, Δ = 0.5, the rollout loss after the integral loss is evaluated, and a one-step data term from the bursts' own (t, t−dt) pairs.
 

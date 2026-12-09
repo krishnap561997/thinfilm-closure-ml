@@ -190,7 +190,7 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
     |h_x| 2.6) and blows up where the taper has S = 0, i.e. in plain Lavalle. `mlp_s0.25_L10_seed0_sg` and Lavalle
     survive (min h 0.31–0.52). Conclusion: the safeguard delays but cannot rescue a wrong state; the model is the cause
     in every crash (deep troughs with λ_lin > 0, overgrowth with λ_lin = 0). Keep λ_lin > 0; fix troughs in training.
-- **Burst broadband final (54643510, 55 of 56; task 19 plain s0.25 o0.1 Re120 Ca0.02 β90 still running):** plain
+- **Burst broadband final (54643510, 56 of 56; task 19 plain s0.25 o0.1 Re120 Ca0.02 β90 finished on 9 Dec: survives to t 2000, final h 0.015–2.15):** plain
   12 crashes / 27; `_sg` 27 of 28 survive. Mean PDF distance (7 cases): lumped s0.5 `_sg` **0.080**, lumped s0.25
   `_sg` 0.107, burst `_sg` s0.25 o0.1 0.102, s0.25 o1 0.104, s0.5 o1 0.142 (6), s0.5 o0.1 0.230 (= Lavalle 0.230).
   **Burst targets give no a posteriori gain** (tie at σ 0.25, worse at σ 0.5); s0.25 o1 best on Re120 β45 (0.038)
