@@ -507,8 +507,30 @@ are far off (PDF distance 0.995 on Re40, 1.07 with crests ×1.5 on Re80 β90). *
 **The one `_sg` crash is a new failure: the film drains out.** `mlp_burst_s0.5_o1_sg` on Re120 Ca0.02 β90 follows
 the DNS statistics to t ≈ 1000. A dry spot then forms near the outlet (x ≈ 690), the mean flow rate over
 20 < x < 760 falls from 1.0 and reverses (mean q −2.9 at t ≈ 1330), the film flows out through the inlet, and mean h
-falls from ~1.2 to 0.1; at the crash (t = 1664) 96–98 % of the cells are below the h clamp. What drives the backflow
-is not diagnosed (a candidate: the closure acting in the wet cells with clamped inputs).
+falls from ~1.2 to 0.1; at the crash (t = 1664) 96–98 % of the cells are below the h clamp.
+
+**What drives the drain-out: the safeguard's clamp corner.** `scripts/structured-closure/drain_diag.py` rebuilds the
+safeguarded S exactly as `FlatMLPClosure` applies it and compares −S_sg with Lavalle's q-RHS terms (t = 900–1400):
+
+- Until t ≈ 1000 the domain mean of −S_sg is ~0. While mean q falls (t ≈ 1140–1320) it is −0.013 to −0.12, against
+  +0.007 to +0.046 for gravity minus drag; flux, viscous and capillary terms average ~0.
+- In wet backflowing cells (h > 0.25, q < 0) gravity minus drag gives +0.07 to +0.09 and −S_sg −0.06 to −0.30.
+- These cells are thick, slow pools: median h ≈ 2.85–2.94, q ≈ −3 to −6, so q − h³ ≈ −27 against the clamp
+  −14.59. 58–71 % are clamped in h (> 2.73) and 70–87 % in q − h³. Wet cells above the h clamp grow from 1.5 %
+  (t 1040) to 20 % (1240) and 67 % (1400).
+- At the clamp corner the network's sign flips. Force −S at h = 2.73, zero gradients:
+
+  | q − h³ | 0 | −2 | −5 | −10 | −14.59 (clamp) |
+  |---|---|---|---|---|---|
+  | −S | 0 | +0.08 | +0.26 | +0.48 | **−0.50** |
+
+  Up to −10 the closure pushes a slow film forward, as it should; at the clamp (the 0.1st percentile of the training
+  data) it pushes backward with ~0.5, more than gravity minus drag at h ≈ 2.9 (drag ∝ 1/h²).
+
+The loop: a backflowing pool is clamped to the corner, the corner pushes it backward, it gets faster and thicker and
+stays at the corner, and the film leaves through the inlet. Clamping each input to its own range evaluates the
+network at a combination (h = 2.73, q − h³ = −14.59) at the edge of the data, where it is unreliable. Safer: fade the
+closure to zero whenever any input leaves its range (as the thin-film taper does), or clamp (h, q − h³) jointly.
 
 ### 8.7 How the window half-width Δ changes the targets
 
@@ -542,7 +564,9 @@ and why the burst models do not beat the 1-step lumped model a posteriori (§8.6
    σ 0.25, worse at σ 0.5); the taper keeps the runs alive but not the trough depth. The Δ study (§8.7) explains why:
    with the σ 0.5 filter the one-step target is already clean. Fixing early stopping or training longer will not
    change this, so the window loss on its own is not pursued further.
-3. Open: diagnose the drain-out crash (§8.6), and the trough depth (a trough term in training).
+3. ~~Diagnose the drain-out crash~~ (done, §8.6: the per-input clamp evaluates the network at a corner where it
+   pushes backward; fix: fade the closure out-of-range, or a joint clamp). Open: the trough depth (a trough term in
+   training).
 4. **Rollout loss.** A differentiable PyTorch copy of the ROM step (the replica RHS + RK4), run K steps from a DNS
    burst profile, and penalise
    $$\mathcal L_{\mathrm{roll}} = \sum_{k=1}^{K}\big\|\mathbf u_{\mathrm{ROM}}(t_0 + k\,\Delta t) - \mathbf u_{\mathrm{DNS}}(t_0 + k\,\Delta t)\big\|^2 ,$$

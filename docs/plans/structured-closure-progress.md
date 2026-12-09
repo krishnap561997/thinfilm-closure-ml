@@ -197,7 +197,11 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   and Re120 Ca0.02 β90 (0.061). Troughs (h p0.1, t ≥ 1000): lumped and burst σ 0.25 `_sg` 0.19–0.45 (DNS 0.23–0.44);
   burst σ 0.5 `_sg` still 0.06–0.08 on Re40 (9–16 % of cells < 0.2). The one `_sg` crash (s0.5 o1 `_sg`, Re120 Ca0.02
   β90, t 1664) is a **drain-out**: dry spot at x ≈ 690 from t ≈ 1030, mean q reverses to −2.9, film leaves through
-  the inlet (mean h → 0.1). Cause not diagnosed. Explainer §8.6.
+  the inlet (mean h → 0.1). **Cause: the safeguard's clamp corner** (`scripts/structured-closure/drain_diag.py`):
+  thick backflowing pools (h ≈ 2.9, q − h³ ≈ −27) are clamped to (h 2.73, q − h³ −14.59), where −S = −0.50
+  (backward; +0.48 at −10), larger than gravity minus drag; in wet q < 0 cells −S_sg −0.06 to −0.30 vs src +0.07 to
+  +0.09; wet cells above the h clamp 1.5 % → 67 % (t 1040 → 1400). Positive feedback. Fix candidates: fade the
+  closure to zero out of range, or clamp (h, q − h³) jointly. Explainer §8.6.
 - **Δ study** (`scripts/burst/delta_qoi.py`, job 54679534; `build_window_targets.build_runs(rhs=True)`; figures
   `docs/meetings/2026-12-08/delta_fig*.png`, not in git; explainer §8.7): raw budget residual 0.012–0.12 (1 step) →
   0.004–0.03 (Δ 0.49), filtered nearly flat in Δ; the window keeps 78 % (median; 30–93 %) of var(S1) at Δ 0.49;
