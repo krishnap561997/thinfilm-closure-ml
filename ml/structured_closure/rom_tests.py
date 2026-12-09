@@ -32,8 +32,8 @@ def make(runs):
     for run in runs:
         base = os.path.join(OUT, run)
         import json
-        from safeguard import base_run, config
-        if run.endswith("_sg"):   # flat MLP + safeguard (safeguard.py)
+        from safeguard import base_run, config, sg_suffix
+        if sg_suffix(run):   # flat MLP + safeguard (safeguard.py)
             cf = config(run)
             sc = lambda c: cf
         elif json.load(open(os.path.join(D.BASE, "runs", run, "config.json"))).get("model", "v1") == "mlp":

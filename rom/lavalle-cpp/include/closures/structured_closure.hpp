@@ -64,6 +64,13 @@ private:
     enum { CH = 0, CDQ, CHX, CQX, CHXX, NCLIP };
     double clo_[NCLIP], chi_[NCLIP]; bool clip_[NCLIP] = {false, false, false, false, false};
     double taper0_ = 0, taper1_ = 0; bool taper_ = false;
+    // In-distribution fade (9 Dec, `_sg2`): env_h = nodes, env_qlo / env_qhi = training envelope of q at the nodes
+    // (linear interpolation, constant beyond the ends), env_dq = fade width in q: S is multiplied by
+    // smoothstep(1 - d/env_dq), d = distance of q outside [qlo(h), qhi(h)]. fade_h = h1 h2: weight 1 below h1, 0 above
+    // h2. Cells outside the data fall back to Lavalle instead of being clamped to the edge of the data.
+    std::vector<double> env_h_, env_qlo_, env_qhi_; double env_dq_ = 0.5; bool env_ = false;
+    double fadeh1_ = 0, fadeh2_ = 0; bool fadeh_ = false;
+    double env_weight(double h, double q) const;
     double n0_of(double h, const Parameters& p) const;
     static inline const FlatMLPClosure* active_ = nullptr;
 };

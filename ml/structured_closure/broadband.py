@@ -55,8 +55,8 @@ def closure_file(name, case):
         return None
     if name == "ml_sum_hhx":
         return ML_SUM
-    if name.endswith("_sg"):   # flat MLP + training-range clamp and thin-film taper (safeguard.py)
-        from safeguard import config
+    from safeguard import config, sg_suffix
+    if sg_suffix(name):   # flat MLP + safeguard (_sg: clamp and thin-film taper; _sg2: plus in-distribution fade)
         return config(name)
     cfg = json.load(open(os.path.join(D.BASE, "runs", name, "config.json")))
     if cfg.get("model", "v1") == "mlp":

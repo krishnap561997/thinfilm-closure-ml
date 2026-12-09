@@ -129,6 +129,21 @@ FlatMLPClosure::FlatMLPClosure(const std::string& config_file, const Parameters&
         if (!(ss >> taper0_ >> taper1_) || !(taper0_ < taper1_)) throw std::runtime_error("FlatMLPClosure: bad taper_h");
         taper_ = true; sg += " taper_h " + std::to_string(taper0_) + "-" + std::to_string(taper1_);
     }
+    auto vec = [&](const char* k) { std::vector<double> v; std::istringstream ss(kv.at(k)); double x; while (ss >> x) v.push_back(x); return v; };
+    if (kv.count("env_h")) {
+        env_h_ = vec("env_h"); env_qlo_ = vec("env_qlo"); env_qhi_ = vec("env_qhi");
+        if (kv.count("env_dq")) env_dq_ = std::stod(kv["env_dq"]);
+        if (env_h_.size() < 2 || env_qlo_.size() != env_h_.size() || env_qhi_.size() != env_h_.size() || !(env_dq_ > 0))
+            throw std::runtime_error("FlatMLPClosure: bad env_h / env_qlo / env_qhi / env_dq");
+        for (size_t j = 1; j < env_h_.size(); ++j)
+            if (!(env_h_[j] > env_h_[j - 1])) throw std::runtime_error("FlatMLPClosure: env_h not increasing");
+        env_ = true; sg += " envelope(" + std::to_string(env_h_.size()) + " nodes, dq " + std::to_string(env_dq_) + ")";
+    }
+    if (kv.count("fade_h")) {
+        std::istringstream ss(kv["fade_h"]);
+        if (!(ss >> fadeh1_ >> fadeh2_) || !(fadeh1_ < fadeh2_)) throw std::runtime_error("FlatMLPClosure: bad fade_h");
+        fadeh_ = true; sg += " fade_h " + std::to_string(fadeh1_) + "-" + std::to_string(fadeh2_);
+    }
     desc_ = "Flat-film-exact source MLP: " + kv.at("flat_mlp") + ", sigma " + std::to_string(sigma_) +
             " (S = N(state) - N(h, h^3, 0, 0, 0))" +
             (tab ? ", N0 tabulated h " + std::to_string(t0_) + "-" + std::to_string(t0_ + (nt_ - 1) * tdh_) : ", N0 direct") +
@@ -148,6 +163,25 @@ double FlatMLPClosure::n0_of(double h, const Parameters& p) const {
     return mlp_->eval(c0, 0, p);
 }
 
+double FlatMLPClosure::env_weight(double h, double q) const {
+    auto ss = [](double s) { s = std::min(std::max(s, 0.0), 1.0); return s * s * (3.0 - 2.0 * s); };
+    double w = 1.0;
+    if (fadeh_) w *= ss((fadeh2_ - h) / (fadeh2_ - fadeh1_));
+    if (env_ && w > 0.0) {
+        const size_t n = env_h_.size(); double lo, hi;
+        if (h <= env_h_[0]) { lo = env_qlo_[0]; hi = env_qhi_[0]; }
+        else if (h >= env_h_[n - 1]) { lo = env_qlo_[n - 1]; hi = env_qhi_[n - 1]; }
+        else {
+            const size_t j = size_t(std::upper_bound(env_h_.begin(), env_h_.end(), h) - env_h_.begin()) - 1;
+            const double a = (h - env_h_[j]) / (env_h_[j + 1] - env_h_[j]);
+            lo = (1 - a) * env_qlo_[j] + a * env_qlo_[j + 1]; hi = (1 - a) * env_qhi_[j] + a * env_qhi_[j + 1];
+        }
+        const double d = std::max({0.0, lo - q, q - hi});
+        w *= ss(1.0 - d / env_dq_);
+    }
+    return w;
+}
+
 FlatMLPClosure::~FlatMLPClosure() = default;
 
 void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, const Parameters& p) const {
@@ -155,7 +189,7 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
                 hxx = gauss_deriv_hN(h, sigma_, p.dx, 2);
     const int nx = int(h.size());
     const bool any_clip = clip_[CH] || clip_[CDQ] || clip_[CHX] || clip_[CQX] || clip_[CHXX];
-    if (any_clip || taper_) {   // safeguarded path; the plain path below is unchanged (bit for bit)
+    if (any_clip || taper_ || env_ || fadeh_) {   // safeguarded path; the plain path below is unchanged (bit for bit)
         auto cl = [&](int k, double v) { return clip_[k] ? std::min(std::max(v, clo_[k]), chi_[k]) : v; };
         Field hc(nx), qc(nx), hxc(nx), qxc(nx), hxxc(nx);
         for (int i = 0; i < nx; ++i) {
@@ -174,6 +208,7 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
                 const double s = std::min(std::max((h[i] - taper0_) / (taper1_ - taper0_), 0.0), 1.0);
                 w = s * s * (3.0 - 2.0 * s);
             }
+            if ((env_ || fadeh_) && w > 0.0) w *= env_weight(h[i], q[i]);
             if (w > 0.0) rhs_q[i] -= w * (mlp_->eval(c1, i, p) - n0_of(hc[i], p));
         }
         return;

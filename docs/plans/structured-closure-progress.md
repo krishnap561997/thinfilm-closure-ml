@@ -212,3 +212,17 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   Re120 Ca0.02 β90, Re200 β6.4; s0.25: Re120 Ca0.02 β90); all 14 `_sg` runs completed. Seed-0 `_sg` (54585100),
   seed-1 ROM tests (54585352) and dense (54585365) all exit 0. Not analysed yet.
 
+### Safeguard fix `_sg2` (9 Dec)
+
+- **Cause addressed:** the per-input clamp maps thick backflowing pools to the data corner (drain-out, explainer §8.6).
+- **Fix:** keep the clamps and thin taper; multiply S by a smooth in-distribution weight: fade to 0 when q leaves the
+  training band q_lo(h) ≤ q ≤ q_hi(h) (0.1/99.9 percentiles of q in 0.1-wide h bins with ≥ 100 points; width 0.5 in
+  q) or h rises from 2.73 to 2.98. `FlatMLPClosure` keys `env_h`, `env_qlo`, `env_qhi`, `env_dq`, `fade_h` (absent =
+  old path); `safeguard.py` (`envelope`, names ending `_sg2`); band cached in `data/q_envelope_s0p5.json`.
+- **Offline checks:** fade active in 0.09 % of training and 0.08 % of held-out DNS cells, ≤ 1.2 % of wet cells in the
+  broadband runs that worked, 11 % in the drain-out run. Drain-out replay: −S in wet q < 0 cells −0.14 to −0.86 → ~0;
+  domain mean −0.07 → +0.003. 3-time-unit ROM run: keys parsed, bit-identical to `_sg` while inactive.
+- **Broadband job 54844092** (21 runs, list `rom/broadband/runs_sg2.txt`, installed `thinfilm` rebuilt 9 Dec with
+  `_sg2` and `NANSTOP`): `mlp_lumped_s0.5_L10_seed0_sg2`, `mlp_burst_s0.5_o1_L10_seed0_sg2`,
+  `mlp_s0.5_L10_seed0_sg2` × 7 held-out cases. Questions: does lumped stay at 0.080; does the drain-out case survive.
+
