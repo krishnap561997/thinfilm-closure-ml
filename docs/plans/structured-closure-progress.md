@@ -317,3 +317,21 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   - No-OS is worse (lumped 0.164 vs 0.081; ΔC 0.171 vs 0.120), but this is seed 0 only and the gap is comparable to
     the seed spread; no-OS seeds are needed before claiming the OS constraint helps a posteriori.
   - Re40 is the weak case without OS (ΔC 0.70, lumped 0.33).
+
+### Extended training split: +10 DNS cases (10 Dec)
+
+- Data inventory (`param_space`): 84 case folders, 36 with DNS output (48 set up, never run); all 36 have closure
+  files. 15 development + 7 held-out in use, 3 excluded (17 Nov), 1 partial (Re010_Ca0_005_θ45, t 1420), and
+  **10 complete (t = 2000) cases in neither split**: Re010_Ca0_040_θ90, Re020_Ca0_002_θ90, Re020_Ca0_005_θ6.4,
+  Re020_Ca0_020_θ6.4, Re040_Ca0_002_θ45, Re040_Ca0_002_θ6.4, Re040_Ca0_005_θ45, Re080_Ca0_005_θ45, Re080_Ca0_060_θ45,
+  Re120_Ca0_005_θ45 (2010 snapshots, +51% on the 3947 development snapshots).
+- Code: `extra_development_cases` in `ml/functional_mlp/data_config.json` (original split untouched);
+  `data.split(extended=True)`, `train.py --extended`; `safeguard.py` takes clip ranges and q envelope from each run's
+  `config.json` train_cases (15-case runs keep `clip_ranges_s0p5.json`; the 25-case split caches
+  `*_s0p5_n25_7f3e42eb.json`); `run_sweep.sh SWEEP=lumpext`; `prep_extended.sh` (builds the new npz once, so the
+  parallel GPU tasks do not race).
+- Jobs: prep **55014696** → training **55014697** (lumped σ 0.5, L10, seeds 0–4, `mlp_lumped_s0.5_L10_ext25_seed*`,
+  array %2) → chain **55014698** (ROM tests, broadband `_sg2`, `runs_lumpext.txt`). Compare with the 15-case seeds
+  0–4 (mean 0.121 ± 0.05): `broadband_table.py --update <ext25 _sg2> --closure 'mlp_lumped_s0.5_L10_*seed*_sg2'`.
+- Watch: Re020_Ca0_002_θ90 (We 0.04) and Re040_Ca0_002_θ45/θ6.4 (We 0.08) are in the low-We regime where one-step ∂ₜ
+  and the budget are unreliable; check target rms/NaN in the prep log; first to drop if the 25-case models are worse.

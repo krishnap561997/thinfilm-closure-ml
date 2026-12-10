@@ -8,6 +8,7 @@
 #   SWEEP=all sbatch --export=ALL --array=0-4%1 ml/structured_closure/run_sweep.sh # flat MLP on all four terms (data.TARGETS)
 #   SWEEP=lumped sbatch --export=ALL --array=0-1%2 ml/structured_closure/run_sweep.sh # flat MLP on the lumped Lavalle residual
 #   SWEEP=lumpseed sbatch --export=ALL --array=0-2%2 ml/structured_closure/run_sweep.sh # lumped sigma 0.5, seeds 2-4
+#   SWEEP=lumpext sbatch --export=ALL --array=0-4%2 ml/structured_closure/run_sweep.sh # lumped sigma 0.5, 25-case extended split, seeds 0-4 (after prep_extended.sh)
 #   SWEEP=noos sbatch --export=ALL --array=0-1%2 ml/structured_closure/run_sweep.sh   # sigma 0.5, no OS constraint: dC, lumped
 #   SWEEP=burst sbatch --export=ALL --time=02:00:00 --array=0-3%2 ml/structured_closure/run_sweep.sh # burst window + one-step loss
 #   SWEEP=burst EPOCHS=400 ES=1 sbatch --export=ALL --time=02:00:00 --array=0-3%2 ml/structured_closure/run_sweep.sh  # longer, early stop
@@ -35,6 +36,9 @@ elif [ "${SWEEP:-base}" = lumped ]; then        # SWEEP=lumped: flat MLP, lam_li
 elif [ "${SWEEP:-base}" = lumpseed ]; then      # SWEEP=lumpseed (9 Dec): lumped sigma 0.5, lam_lin 10; task i = seed SEED0+i (default 2)
   sigma=0.5; lam_lin=10; lam_F=0; lam_P=0; SEED=$(( ${SEED0:-2} + i )); EXTRA="--model mlp --lr 1e-2 --target lumped"
   name="mlp_lumped_s${sigma}_L${lam_lin}_seed${SEED}"
+elif [ "${SWEEP:-base}" = lumpext ]; then       # SWEEP=lumpext (10 Dec): lumpseed on the extended split (+10 cases, data.split(extended=True)); task i = seed SEED0+i (default 0)
+  sigma=0.5; lam_lin=10; lam_F=0; lam_P=0; SEED=$(( ${SEED0:-0} + i )); EXTRA="--model mlp --lr 1e-2 --target lumped --extended"
+  name="mlp_lumped_s${sigma}_L${lam_lin}_ext25_seed${SEED}"
 elif [ "${SWEEP:-base}" = noos ]; then          # SWEEP=noos (9 Dec): flat MLP, sigma 0.5, lam_lin 0 (flat-film constraint only); task 0 = dC target, 1 = lumped
   sigma=0.5; lam_lin=0; lam_F=0; lam_P=0
   if [ "$i" = 0 ]; then EXTRA="--model mlp --lr 1e-2"; name="mlp_s${sigma}_L0_seed${SEED}"

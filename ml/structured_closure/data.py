@@ -41,9 +41,10 @@ LUMPED_W = 0.5
 TAPER_A0, TAPER_A1 = 0.05, 0.10
 
 
-def split():
+def split(extended=False):
+    """(development, held-out). extended: development plus extra_development_cases (10 Dec, 25 cases)."""
     cfg = json.load(open(os.path.join(ROOT, "ml/functional_mlp/data_config.json")))
-    dev = [c for c in cfg["development_cases"] if c not in EXCLUDE]
+    dev = [c for c in cfg["development_cases"] + (cfg["extra_development_cases"] if extended else []) if c not in EXCLUDE]
     held = [c for c in cfg["heldout_cases"] if c not in EXCLUDE]
     return dev, held
 

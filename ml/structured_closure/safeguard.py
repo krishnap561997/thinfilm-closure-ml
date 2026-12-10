@@ -41,12 +41,25 @@ def base_run(name):
     return name[:-len(x)] if x else name
 
 
-def envelope(sigma):
+def _cache(stem, sigma, cases):
+    """Cache file of a range/envelope; the default development split keeps the original name, any other case list
+    (e.g. the extended split, 10 Dec) gets _n<count>_<hash>."""
+    fn = f"{stem}_s{sigma:g}".replace(".", "p", 1)
+    dev = D.split()[0]
+    if cases is not None and sorted(cases) != sorted(dev):
+        import hashlib
+        fn += f"_n{len(cases)}_" + hashlib.md5(",".join(sorted(cases)).encode()).hexdigest()[:8]
+    else:
+        cases = dev
+    return os.path.join(D.BASE, "data", fn + ".json"), cases
+
+
+def envelope(sigma, cases=None):
     """Nodes h and the q envelope (q_lo, q_hi) of the training data, cached next to the clip ranges."""
-    fn = os.path.join(D.BASE, "data", f"q_envelope_s{sigma:g}.json".replace(".", "p", 1))
+    fn, dev = _cache("q_envelope", sigma, cases)
     if os.path.exists(fn):
         return json.load(open(fn))
-    dev, _ = D.split(); H, Q = [], []
+    H, Q = [], []
     for c in dev:
         d = D.load_case(c, sigma=sigma)
         H.append(d["h"].ravel()[::7].astype(float)); Q.append(d["q"].ravel()[::7].astype(float))
@@ -62,11 +75,11 @@ def envelope(sigma):
     return out
 
 
-def ranges(sigma):
-    fn = os.path.join(D.BASE, "data", f"clip_ranges_s{sigma:g}.json".replace(".", "p", 1))
+def ranges(sigma, cases=None):
+    fn, dev = _cache("clip_ranges", sigma, cases)
     if os.path.exists(fn):
         return json.load(open(fn))
-    dev, _ = D.split(); cols = {k: [] for k in VARS}
+    cols = {k: [] for k in VARS}
     for c in dev:
         d = D.load_case(c, sigma=sigma)
         h, q = d["h"].ravel()[::7].astype(float), d["q"].ravel()[::7].astype(float)
@@ -86,12 +99,14 @@ def config(run):
     cf = export_mlp(run)
     txt = open(cf).read()
     sigma = float([l for l in txt.splitlines() if l.startswith("sigma")][0].split("=")[1])
-    R = ranges(sigma)
+    cj = os.path.join(D.BASE, "runs", run, "config.json")     # ranges and envelope from the run's own training cases
+    cases = json.load(open(cj)).get("train_cases") if os.path.exists(cj) else None
+    R = ranges(sigma, cases)
     out = os.path.join(os.path.dirname(cf), "sc_flatmlp_sg2.txt" if v2 else "sc_flatmlp_sg.txt")
     body = (txt.rstrip("\n") + "\n# safeguard (safeguard.py): training-range clamp and thin-film taper\n"
             + "".join(f"clip_{k} = {R[k][0]:.6g} {R[k][1]:.6g}\n" for k in VARS) + f"taper_h = {TAPER[0]:g} {TAPER[1]:g}\n")
     if v2:
-        E = envelope(sigma); f = lambda v: " ".join(f"{x:.6g}" for x in v)
+        E = envelope(sigma, cases); f = lambda v: " ".join(f"{x:.6g}" for x in v)
         body += ("# in-distribution fade (_sg2): q envelope of the training data in h bins, fade above the clip_h top\n"
                  f"env_h = {f(E['h'])}\nenv_qlo = {f(E['qlo'])}\nenv_qhi = {f(E['qhi'])}\nenv_dq = {ENV_DQ:g}\n"
                  f"fade_h = {R['h'][1]:.6g} {R['h'][1] + FADE_H:.6g}\n")
@@ -102,10 +117,10 @@ def config(run):
 if __name__ == "__main__":
     if sys.argv[1] == "ranges":
         s = float(sys.argv[sys.argv.index("--sigma") + 1]) if "--sigma" in sys.argv else 0.5
-        for k, v in ranges(s).items(): print(f"{k:5s} {v[0]:.4g} {v[1]:.4g}")
+        for k, v in ranges(s, D.split(extended="--extended" in sys.argv)[0]).items(): print(f"{k:5s} {v[0]:.4g} {v[1]:.4g}")
     elif sys.argv[1] == "envelope":
         s = float(sys.argv[sys.argv.index("--sigma") + 1]) if "--sigma" in sys.argv else 0.5
-        E = envelope(s)
+        E = envelope(s, D.split(extended="--extended" in sys.argv)[0])
         for h, lo, hi, n in zip(E["h"], E["qlo"], E["qhi"], E["n"]): print(f"h {h:5.2f}  q [{lo:7.3f}, {hi:7.3f}]  n {n}")
     elif sys.argv[1] == "config":
         for r in sys.argv[2:]: print(config(r))
