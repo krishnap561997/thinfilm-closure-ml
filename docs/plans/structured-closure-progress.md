@@ -274,3 +274,18 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   - C6: Re 77.0, Ca 0.03623 (h_N 1.318 mm, f* 0.0274, x_m 194 h_N), job 54954119.
   - We and Ka match Denner's Table 1. To do: h, u_s, c, h_max, h_min at x_m; experimental values from the figure
     bitmaps (no PDF renderer on HiPerGator; stdlib conversion).
+
+### Status check (9 Dec, ~23:00)
+
+- **Seeds 2–4 trained** (54951158, 60 s each); chain 54951160 submitted ROM tests **54951569** (15 tasks; 7 done) and
+  broadband **54951583** (21 runs, `runs_lumpseed.txt`; t ≈ 270–354 after 36 min, ~3.5 h to go).
+- Broadband 54936883 (seed-1 lumped `_sg2`): t ≈ 1126–1159, ~1.7 h to go. Broadband 54947764 (no-OS σ 0.5, ΔC and
+  lumped): t ≈ 470–554, ~3 h. No crashes so far. ROM tests 54947763 (no-OS): 6 of 10 done.
+- Oracle flat start 54936498: Lavalle done; ML runs at t ≈ 1026–1312 of 1900, ~1–2 h.
+- DNS (bala1s-b), all running without errors; finish times from current speed:
+  Liu & Gollub 1.5 Hz 54952599 t 21/1000 (~23 h), 3 Hz 54952600 t 19/1000 (~26 h); Denner C3 54954092 t 14/600 (~13 h),
+  C6 54954119 t 17/600 (~9 h); mesh L14 54953560 t 661/750 (~3 h, profiles being written), L15 54953561 t 651.3/750
+  (~28 h; dt 0.0017 CFL-limited vs 0.0025 at L14), L13 flat start 54953562 t 52/650 (~4.5 h), then L13 restart
+  54953563 (pending on dependency, ~1 h).
+- Digitised validation data: `BasC/DNS/validation/{denner2018,liu_gollub}/digitized/` (scripts `scripts/validation/`,
+  explainer `docs/explainers/2026-12-09-dns-validation-explainer.md`).
