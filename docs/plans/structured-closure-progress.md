@@ -289,3 +289,31 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   54953563 (pending on dependency, ~1 h).
 - Digitised validation data: `BasC/DNS/validation/{denner2018,liu_gollub}/digitized/` (scripts `scripts/validation/`,
   explainer `docs/explainers/2026-12-09-dns-validation-explainer.md`).
+
+### Status check and broadband results (10 Dec, morning)
+
+- **Finished (all exit 0):** broadband 54936883 (seed-1 `_sg2`), 54947764 (no-OS), 54951583 (seeds 2–4); ROM tests
+  54947763, 54951569; oracle flat start 54936498; mesh L14 restart 54953560 and L13 (54953562 spin-up, 54953563 restart),
+  10000 profiles each.
+- **DNS still running (bala1s-b, 4-day limit), estimates from mean speed:** Denner C6 54954119 t 520/600 (~1.5 h),
+  C3 54954092 t 350/600 (~7 h); Liu & Gollub 1.5 Hz 54952599 t 372/1000 (~17 h), 3 Hz 54952600 t 343/1000 (~19 h);
+  mesh L15 54953561 t 687/750 (~17 h).
+- **Broadband (h-PDF Wasserstein / DNS std, 7 held-out cases, all 7/7 finished, no crashes)**, from
+  `broadband_table.py --update`:
+
+  | closure | Re20 | Re40 | Re80b6 | Re80b90 | Re120b45 | Re120b90 | Re200b6 | mean | crest |
+  |---|---|---|---|---|---|---|---|---|---|
+  | lumped L10 seed0 `_sg2` | 0.015 | 0.043 | 0.070 | 0.098 | 0.048 | 0.115 | 0.179 | 0.081 | 0.97 |
+  | lumped L10 seed1 `_sg2` | 0.043 | 0.127 | 0.250 | 0.060 | 0.135 | 0.651 | 0.154 | 0.203 | 1.03 |
+  | lumped L10 seed2 `_sg2` | 0.042 | 0.080 | 0.202 | 0.265 | 0.067 | 0.117 | 0.089 | 0.123 | 0.97 |
+  | lumped L10 seed3 `_sg2` | 0.034 | 0.139 | 0.184 | 0.085 | 0.138 | 0.067 | 0.134 | 0.112 | 1.00 |
+  | lumped L10 seed4 `_sg2` | 0.039 | 0.076 | 0.087 | 0.065 | 0.054 | 0.131 | 0.164 | 0.088 | 0.95 |
+  | lumped L0 (no OS) seed0 `_sg2` | 0.119 | 0.325 | 0.255 | 0.127 | 0.159 | 0.083 | 0.084 | 0.164 | 1.03 |
+  | ΔC L0 (no OS) seed0 `_sg2` | 0.039 | 0.698 | 0.070 | 0.097 | 0.102 | 0.108 | 0.083 | 0.171 | 0.99 |
+  | ΔC L10 seed0 `_sg2` | 0.052 | 0.298 | 0.042 | 0.057 | 0.063 | 0.064 | 0.264 | 0.120 | 1.03 |
+
+  - Seed spread of the lumped model (seeds 0–4): mean 0.121 ± 0.05. Seed 0 is the best of five; report the seed
+    mean (or median) in the paper, not seed 0 alone.
+  - No-OS is worse (lumped 0.164 vs 0.081; ΔC 0.171 vs 0.120), but this is seed 0 only and the gap is comparable to
+    the seed spread; no-OS seeds are needed before claiming the OS constraint helps a posteriori.
+  - Re40 is the weak case without OS (ΔC 0.70, lumped 0.33).
