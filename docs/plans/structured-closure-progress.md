@@ -232,3 +232,33 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   thin trough: burst Re120 β90 p0.1 0.09. **`_sg2` replaces `_sg` as the reported safeguard.**
 
 
+
+### Seeds, flat-start check, broadband table (9 Dec, evening)
+
+- **Lumped σ 0.5 seeds 2–4:** `SWEEP=lumpseed` in `run_sweep.sh` (task i = seed `SEED0`+i, default 2). Training
+  54951158 (array 0-2%2, 1 CPU); chain 54951160 (afterok): ROM tests (bala1s, throttle 10) and broadband `_sg2`
+  (bala1s-b, list `runs_lumpseed.txt`). Purpose: the lumped result (0.080) rests on seed 0; seed 1 `_sg` is 0.216.
+- **Oracle flat start, Lavalle (`rom/oracle_t0/lavalle`):** periodic with the forcing (t vs t+T rms 3 %), but its own
+  state: wavelength 69 vs DNS 90, crest max 0.65 of DNS, shifted error ≈ 1.1 over 1800–1900 (restart from DNS:
+  0.47–0.65). The shift/shifted-error metric is not meaningful when wavelengths differ; compare wavelength, crest
+  height and h PDF for the t = 0 ML runs. Figures `docs/meetings/2026-12-09/oracle_t0_lavalle_{phase,snapshots}.png`.
+- **`scripts/structured-closure/broadband_table.py`:** one table from all `broadband_*.csv` (latest t_last wins), run
+  status from the run dirs (ok / crash / partial), `--update <runs>` analyses new runs, `--md` writes markdown.
+
+### DNS validation runs for the paper (9 Dec, bala1s-b)
+
+- **Liu & Gollub (1994), Re 19.33, Ca 0.009534, β 6.4°, monochromatic, from a flat film** (`dns/oracle/filmflow0_mono.c`,
+  LX 800, MAXLEVEL 14, AMP 0.03, T_END 1000, 16 CPUs, 4 days): 1.5 Hz job 54952599, 3 Hz job 54952600, in
+  `BasC/DNS/oracle/Re019_33_Ca0_00953_theta6_4_f{1_5,3}Hz/run_t0/`. 1.5 Hz is their Fig. 5 (measured profile); with
+  the earlier 4.5 and 7 Hz runs (timed out at t ≈ 1613 / 1810) this covers their Fig. 6 set.
+- **Mesh study, oracle case (Re120 Ca0.01 β45, 10 Hz), levels 13/14/15 over t 650–750** (2.14 forcing periods; the
+  initial transient has left by t ≈ 410, so this is the periodic state, as 1800–1900). A level-14 dump cannot restart
+  at level 15: on the multigrid `restore()` resets the depth from the dump. Hence each level restarts from its own
+  t = 650 dump, all with `filmflow_restart_mono.c`, CFL 0.05, DT 0.003, profiles every 0.01, snapshots/dumps every 50.
+  Dirs `codes/basilisk/physics-tests/bc-blowup-fix/length-check/mesh_restart_t650/{L13,L14,L15}`:
+  - L14 restart 54953560 (from `L800/dump-000650`, 16 CPUs); L15 restart 54953561 (from `L800_Level15/dump-000650`,
+    32 CPUs);
+  - L13 from a flat film to t 650 54953562 (`filmflow0_mono.c`, output every 50), then L13 restart 54953563 (afterok).
+  - Storage ≈ 73 GB. The October L15 source is not in its directory; its waves match L14 (crest 1.833 vs 1.834), so
+    the forcing is taken to be the same 10 Hz, AMP 0.03. Check for a jump in the profiles at t = 650 before use.
+  - Side check: L14 650–750 profiles vs the 1800–1900 oracle profiles (crest height, wavelength, speed).
