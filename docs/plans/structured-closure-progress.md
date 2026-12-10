@@ -342,3 +342,6 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   - A priori held-out NRMSE (lumped target, 7 cases), 15 → 25 training cases: mean 0.280–0.293 → 0.269–0.275 over
     seeds 0–4, worst case 0.80–0.90 → ~0.75. Small, consistent gain in every seed; seed spread narrower.
     A posteriori (broadband) pending.
+- **Status (10 Dec, later):** ROM tests 55015266 all 25 done (exit 0). Broadband 55015303: 35 runs running, no crashes,
+  t ≈ 645–765 of 2000 after 1.5 h (~2.5–3 h to go). Next: `broadband_table.py --update` on the five `ext25 _sg2`
+  closures vs the 15-case seeds 0–4 (0.121 ± 0.05).
