@@ -557,6 +557,42 @@ Figures: `docs/meetings/2026-12-08/delta_fig*.png` (not in git).
 cases, and the window throws away 20–70 % of the S variance. That explains why the window loss adds little (§8.3)
 and why the burst models do not beat the 1-step lumped model a posteriori (§8.6).
 
+### 8.8 The safeguard fix (`_sg2`): fade out of the training data instead of clamping
+
+**Why the clamp fails.** In the training data the flow rate is tied to the thickness: for h > 1, q never falls below
+~0.7 and grows with h (q ≈ 0.8–1.7 at h ≈ 1, 3.5–8.3 at h ≈ 2.55). A clamp on each input separately cannot see this
+band, so a state far outside it (h 2.9, q −3) is moved to a point inside the per-input ranges but outside the data.
+
+**The fix.** Keep the clamps and the thin-film taper, and multiply S by a smooth weight that is 1 inside the data
+and 0 outside, so those cells run plain Lavalle:
+- q band: q_lo(h) ≤ q ≤ q_hi(h), the 0.1 / 99.9 percentiles of q in h bins of 0.1 with ≥ 100 training points
+  (0.25 ≤ h ≤ 2.55); the weight is smoothstep(1 − d/0.5), d = distance of q outside the band;
+- thick film: the weight falls from 1 at h = 2.73 (top of the h clamp) to 0 at 2.98.
+
+Code: `FlatMLPClosure` keys `env_h`, `env_qlo`, `env_qhi`, `env_dq`, `fade_h`; `safeguard.py` writes them for closure
+names ending in `_sg2`. Offline: the weight is below 1 in 0.09 % of the training and 0.08 % of the held-out DNS
+cells. Replaying the drain-out snapshots, the closure force in wet backflowing cells goes from −0.14 to −0.86 to ~0.
+
+**Broadband (jobs 54844092 and 54867823, 21 runs; `rom/broadband/broadband_sg2.csv`).** PDF distance:
+
+| closure | Re20 | Re40 c0.04 | Re80 β6.4 | Re80 β90 | Re120 β45 | Re120 β90 | Re200 | mean |
+|---|---|---|---|---|---|---|---|---|
+| Lavalle | 0.136 | 0.195 | 0.106 | 0.316 | 0.293 | 0.277 | 0.291 | 0.230 |
+| lumped σ 0.5 `_sg` | 0.016 | 0.042 | 0.070 | 0.099 | 0.048 | 0.111 | 0.173 | 0.080 |
+| lumped σ 0.5 `_sg2` | 0.015 | 0.043 | 0.070 | 0.098 | 0.048 | 0.115 | 0.179 | **0.081** |
+| ΔC MLP σ 0.5 `_sg` | 0.052 | 0.307 | 0.042 | 0.077 | 0.063 | 0.064 | 0.264 | 0.124 |
+| ΔC MLP σ 0.5 `_sg2` | 0.052 | 0.298 | 0.042 | 0.057 | 0.063 | 0.064 | 0.264 | 0.120 |
+| burst σ 0.5 λ₁ 1 `_sg` | 0.039 | 0.315 | 0.117 | 0.164 | 0.081 | crash | 0.137 | 0.142 (6) |
+| burst σ 0.5 λ₁ 1 `_sg2` | 0.038 | 0.042 | 0.117 | 0.163 | 0.081 | 0.067 | 0.134 | 0.092 |
+
+- No crashes. The drain-out case runs to t = 2000 (0.067, crest ratio 0.91).
+- Where the old safeguard already worked, the results move by ≤ 0.01 (largest: lumped Re200 0.173 → 0.179).
+- The burst model's too-deep troughs on Re40 are gone: h p0.1 (t ≥ 1000) 0.06 → 0.38, wet cells below 0.2:
+  16 % → 0; PDF distance 0.315 → 0.042. Its Re120 β90 trough is still thin (p0.1 0.09, 0.1 % of cells below 0.2).
+  The lumped and ΔC models keep p0.1 at 0.22–0.43 on all cases (DNS 0.23–0.44).
+- The lumped σ 0.5 model stays the best closure (0.081). `_sg2` replaces `_sg` as the safeguard of the reported
+  model.
+
 ## 9. Where this is going
 
 1. ~~Gate S~~ (passed), ~~all 470 bursts~~ (done), ~~targets~~ (done), ~~first sweep~~ (done, a priori no gain).
@@ -565,8 +601,9 @@ and why the burst models do not beat the 1-step lumped model a posteriori (§8.6
    with the σ 0.5 filter the one-step target is already clean. Fixing early stopping or training longer will not
    change this, so the window loss on its own is not pursued further.
 3. ~~Diagnose the drain-out crash~~ (done, §8.6: the per-input clamp evaluates the network at a corner where it
-   pushes backward; fix: fade the closure out-of-range, or a joint clamp). Open: the trough depth (a trough term in
-   training).
+   pushes backward). ~~Fix the safeguard~~ (done, §8.8: `_sg2` fades the closure outside the training band in (h, q);
+   no crashes, no loss where `_sg` worked). Open: seeds of the lumped model with `_sg2`; the trough depth of the
+   burst models (a trough term in training) is now a minor issue.
 4. **Rollout loss.** A differentiable PyTorch copy of the ROM step (the replica RHS + RK4), run K steps from a DNS
    burst profile, and penalise
    $$\mathcal L_{\mathrm{roll}} = \sum_{k=1}^{K}\big\|\mathbf u_{\mathrm{ROM}}(t_0 + k\,\Delta t) - \mathbf u_{\mathrm{DNS}}(t_0 + k\,\Delta t)\big\|^2 ,$$

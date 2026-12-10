@@ -183,7 +183,7 @@ Update this file in the same commit as any change that moves the science forward
 
 ## Next steps
 
-**Now (9 Dec):** fix the safeguard (fade the closure to zero out of the training range), rerun broadband for the lumped σ 0.5 model; then the trough depth.
+**Now (9 Dec):** safeguard fixed (`_sg2`: fade the closure to zero outside the training band in (h, q); 21 of 21 broadband runs finish, lumped σ 0.5 0.081, burst drain-out case survives; explainer §8.8). `_sg2` is the reported safeguard.
 
 **Priority (18 Nov 2026, Krishna):** first draft of Paper 1 by mid-December. Make the most accurate ML closure work, judged a posteriori (closed-loop ROM against the DNS and the exact closure); minimise work on functional forms and symbolic regression (plan Phase E). Slides on hold.
 

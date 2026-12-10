@@ -224,5 +224,11 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   domain mean −0.07 → +0.003. 3-time-unit ROM run: keys parsed, bit-identical to `_sg` while inactive.
 - **Broadband job 54844092** (21 runs, list `rom/broadband/runs_sg2.txt`, installed `thinfilm` rebuilt 9 Dec with
   `_sg2` and `NANSTOP`): `mlp_lumped_s0.5_L10_seed0_sg2`, `mlp_burst_s0.5_o1_L10_seed0_sg2`,
-  `mlp_s0.5_L10_seed0_sg2` × 7 held-out cases. Questions: does lumped stay at 0.080; does the drain-out case survive.
+  `mlp_s0.5_L10_seed0_sg2` × 7 held-out cases. Tasks 1, 5, 10, 17 stalled (~1.5 h, then 7× slower,
+  node/I/O, not the model) and were rerun as 54867823 on qos bala1s (list `runs_sg2_redo.txt`).
+- **Result (`rom/broadband/broadband_sg2.csv`; explainer §8.8):** 21 of 21 finish. Mean PDF distance: lumped σ 0.5
+  `_sg` 0.080 → `_sg2` **0.081** (all cases ±0.01); ΔC MLP 0.124 → 0.120 (Re80 β90 0.077 → 0.057); burst σ 0.5 λ₁ 1
+  0.142 (6) → 0.092 (7): drain-out case survives (0.067), Re40 0.315 → 0.042 (trough p0.1 0.06 → 0.38). Remaining
+  thin trough: burst Re120 β90 p0.1 0.09. **`_sg2` replaces `_sg` as the reported safeguard.**
+
 
