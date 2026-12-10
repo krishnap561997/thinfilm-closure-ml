@@ -345,3 +345,4 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
 - **Status (10 Dec, later):** ROM tests 55015266 all 25 done (exit 0). Broadband 55015303: 35 runs running, no crashes,
   t ≈ 645–765 of 2000 after 1.5 h (~2.5–3 h to go). Next: `broadband_table.py --update` on the five `ext25 _sg2`
   closures vs the 15-case seeds 0–4 (0.121 ± 0.05).
+- **Status (10 Dec, +1 h 44 min):** broadband 55015303 all 35 running, no crashes, t ≈ 750–890 of 2000 (~2.5 h to go).
