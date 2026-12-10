@@ -364,3 +364,4 @@ h-PDF distance (Wasserstein / DNS std, t ≥ 1000), mean over seeds 0–4:
 - **Re120 β90 regresses in every ext25 seed** (0.28–0.48): waves too large (h std 0.52 vs DNS 0.33, crest ratio 1.11–1.22). The 15-case models had this only in seed 1. Likely the added (mostly low-Re/low-Ca) cases pull the fit away from the high-Re, high-Ca corner.
 - Re200 β6: skewness goes positive in several ext25 seeds (DNS −0.47).
 - Open: diagnose Re120 β90 (drop the three low-We cases Re020_Ca0_002_θ90, Re040_Ca0_002_θ45/θ6.4 and retrain; or compare the closure at this case between the two training sets).
+- **DNS status (10 Dec, evening):** no NaN/errors in logs. Denner C3 54954092 t 582/600 (~30 min); Liu & Gollub 1.5 Hz 54952599 t 628/1000 (~10 h); 3 Hz 54952600 t 598/1000 (~11.5 h); mesh L15 54953561 t 718/750 (~8 h). Denner C6 already done; C3+C6 comparison against digitised data once C3 finishes.
