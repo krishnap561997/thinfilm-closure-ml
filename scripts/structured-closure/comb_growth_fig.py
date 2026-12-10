@@ -6,6 +6,8 @@ rom_tests.py (comb_<case>/ directories; modes from analysis/orr_sommerfeld/b6_ro
 
     python scripts/structured-closure/comb_growth_fig.py --run "MLP + OS constraint=mlp_s0.5_L10_seed0" \
         --run "MLP, no constraint=mlp_s0.25_L0_seed0" --out fig.png
+    --layout both          growth (top) and phase speed c = omega / k_r (bottom) against frequency
+    --layout c_vs_growth   growth against phase speed, one point per mode (OS: a curve parametrised by omega)
 """
 import argparse, csv, os, sys
 import numpy as np
@@ -37,29 +39,48 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--run", action="append", default=[], help="LABEL=structured_closure run name")
     ap.add_argument("--out", required=True)
+    ap.add_argument("--layout", choices=["growth", "both", "c_vs_growth"], default="growth")
     a = ap.parse_args()
     plt.rcParams.update({"font.size": 13, "axes.spines.top": False, "axes.spines.right": False, "legend.frameon": False,
                          "savefig.dpi": 220, "savefig.bbox": "tight"})
-    fig, axs = plt.subplots(1, 3, figsize=(14, 4.3))
-    for ax, (case, title) in zip(axs, CASES):
+    nr = 2 if a.layout == "both" else 1
+    fig, axs = plt.subplots(nr, 3, figsize=(14, 4.3 * nr), squeeze=False, sharex="col" if nr == 2 else False)
+    for j, (case, title) in enumerate(CASES):
         R = [{k: float(v) for k, v in r.items()} for r in csv.DictReader(open(os.path.join(STORE, f"analysis/orr_sommerfeld/comb_dns/comb_modes_{case}.csv")))]
         w = np.array([r["omega"] for r in R]); rel = np.array([r["reliable"] for r in R]) > 0
-        ax.plot(w, [r["os_mki"] for r in R], color=NAVY, lw=2.6, label="Orr–Sommerfeld (exact)", zorder=1)
-        d = np.array([r["dns_mki"] for r in R])
-        ax.plot(w[rel], d[rel], "o", mfc="none", mec=CORAL, mew=1.6, ms=9, label="DNS (comb forcing)", zorder=2)
+        os_g, os_c = np.array([r["os_mki"] for r in R]), np.array([r["os_cph"] for r in R])
+        d_g, d_c = np.array([r["dns_mki"] for r in R]), np.array([r["dns_cph"] for r in R])
+        series = [("Orr–Sommerfeld (exact)", None, None)]
         M = modes(os.path.join(STORE, "analysis/orr_sommerfeld/b6_rom", case, "lavalle"))
-        if M is not None:
-            ax.plot(M[:, 0], M[:, 1], "s", color=GRAY, ms=6.5, mec="white", mew=0.6, label="ROM: Lavalle", zorder=3)
-        for (spec, (c, mk)) in zip(a.run, STYLE):
+        roms = [("ROM: Lavalle", M, (GRAY, "s"))]
+        for (spec, st) in zip(a.run, STYLE):
             lab, run = spec.split("=", 1)
-            M = modes(os.path.join(SC, "rom", run, f"comb_{case}"))
-            if M is not None:
-                ax.plot(M[:, 0], M[:, 1], mk, color=c, ms=7, mec="white", mew=0.6, label=f"ROM: {lab}", zorder=4)
-        ax.set_title(title, loc="left", fontweight="bold"); ax.set_xlabel("frequency ω")
-        ax.set_xlim(0, (w[rel].max() if rel.any() else w.max()) * 1.1); ax.set_ylim(0, None)
-    axs[0].set_ylabel("spatial growth rate −k$_i$")
-    h, l = axs[1].get_legend_handles_labels()
-    fig.legend(h, l, loc="lower center", ncol=len(l), bbox_to_anchor=(0.5, -0.08), fontsize=12)
+            roms.append((f"ROM: {lab}", modes(os.path.join(SC, "rom", run, f"comb_{case}")), st))
+        wmax = (w[rel].max() if rel.any() else w.max()) * 1.1
+        panels = [("growth", axs[0, j])] if a.layout == "growth" else \
+                 [("growth", axs[0, j]), ("c", axs[1, j])] if a.layout == "both" else [("cg", axs[0, j])]
+        for kind, ax in panels:
+            def xy(om, g, c):
+                return (om, g) if kind == "growth" else (om, c) if kind == "c" else (c, g)
+            ax.plot(*xy(w, os_g, os_c), color=NAVY, lw=2.6, label="Orr–Sommerfeld (exact)", zorder=1)
+            ax.plot(*xy(w[rel], d_g[rel], d_c[rel]), "o", mfc="none", mec=CORAL, mew=1.6, ms=9, label="DNS (comb forcing)", zorder=2)
+            for lab, M, (c, mk) in roms:
+                if M is None: continue
+                M = M[M[:, 0] <= wmax]
+                ax.plot(*xy(M[:, 0], M[:, 1], M[:, 0] / M[:, 2]), mk, color=c, ms=7 if lab != "ROM: Lavalle" else 6.5,
+                        mec="white", mew=0.6, label=lab, zorder=3 if lab == "ROM: Lavalle" else 4)
+            if kind in ("growth", "c"): ax.set_xlim(0, wmax)
+            if kind == "growth": ax.set_ylim(0, None)
+            if kind == "cg":
+                cs = d_c[rel] if rel.any() else os_c
+                ax.set_xlim(cs.min() - 0.15 * np.ptp(cs) - 0.02, os_c[w <= wmax].max() + 0.1 * np.ptp(cs) + 0.02); ax.set_ylim(0, None)
+                ax.set_xlabel("phase speed c = ω / k$_r$")
+            elif kind == "c" or nr == 1: ax.set_xlabel("frequency ω")
+        axs[0, j].set_title(title, loc="left", fontweight="bold")
+    axs[0, 0].set_ylabel("spatial growth rate −k$_i$")
+    if a.layout == "both": axs[1, 0].set_ylabel("phase speed c = ω / k$_r$")
+    h, l = axs[0, 1].get_legend_handles_labels()
+    fig.legend(h, l, loc="lower center", ncol=min(len(l), 4), bbox_to_anchor=(0.5, -0.1 if nr == 1 else -0.05), fontsize=12)
     fig.tight_layout(); os.makedirs(os.path.dirname(os.path.abspath(a.out)), exist_ok=True); fig.savefig(a.out)
     print("wrote", a.out)
 

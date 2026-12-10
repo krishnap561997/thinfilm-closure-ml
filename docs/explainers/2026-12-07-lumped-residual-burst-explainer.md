@@ -593,6 +593,60 @@ cells. Replaying the drain-out snapshots, the closure force in wet backflowing c
 - The lumped σ 0.5 model stays the best closure (0.081). `_sg2` replaces `_sg` as the safeguard of the reported
   model.
 
+### 8.9 Oracle case, linear waves, seed 1, and models without the OS constraint (9 Dec)
+
+Figures: `docs/meetings/2026-12-09/` (not in git): `oracle_snapshots(_noOS).png` (h(x) at t = 5, 20, 50, 100 after
+the restart, one column per model over the DNS), `oracle_phase(_noOS).png` (x-shift, shifted h error, crest ratio over
+time), `comb_both(_noOS).png` (growth −k_i and phase speed c = ω/k_r against ω at Re 20, 120, 200),
+`comb_c_vs_growth.png` (growth against c). `comb_growth_fig.py --layout {growth,both,c_vs_growth}`.
+
+**Oracle (Re120 Ca0.01 β45, 10 Hz, restart at t = 1800, 100 time units; plain models, no safeguard).**
+
+| run | shift t 100 | shifted error t 20 / 50 / 100 | crest ratio | drift / c |
+|---|---|---|---|---|
+| Lavalle | −10.9 | 0.58 / 0.56 / 0.65 | 0.69 | −7.7 % |
+| exact ΔM_x + ΔT_w | −1.9 | 0.21 / 0.17 / 0.44 | ~1.00 | −0.7 % |
+| ΔC MLP σ 0.5 seed 0 | +3.1 | 0.35 / 0.40 / 0.53 | 1.00–1.11 | +1.4 % |
+| ΔC MLP σ 0.5 seed 1 | +3.1 | 0.33 / 0.39 / 0.55 | 0.96–1.05 | +1.9 % |
+| lumped σ 0.5 seed 0 | +3.2 | 0.42 / 0.41 / 0.57 | 0.89–1.01 | +2.5 % |
+| lumped σ 0.5 seed 1 | **+16.7** | 0.34 / 0.55 / 0.71 | **0.77–0.95** | **+9.4 %** |
+| lumped σ 0.25 seed 0 | +14.2 | 0.32 / 0.47 / 0.67 | 0.91–0.96 | +7.3 % |
+| ΔC MLP σ 0.25 (OS) | −0.9 | 0.30 / 0.47 / 0.64 | 0.99–1.11 | −1.2 % |
+| ΔC MLP σ 0.25, no OS | +1.5 | 0.37 / 0.49 / 0.47 | 1.03–1.12 | +0.5 % |
+
+The lumped seed-0 model and the ΔC MLP are level on the oracle (lumped better at t = 5, 0.12 vs 0.17; ΔC slightly
+better from t = 20; lumped crests a little low). Lumped seed 1 runs 9 % fast with crests 20 % low and is no better
+than Lavalle by t = 100; the two ΔC seeds agree.
+
+**Linear waves (comb).** All OS-constrained models (ΔC and lumped, both seeds) give the same linear waves: the
+markers overlap, so the seed-1 drift on the oracle is nonlinear. They match OS growth and phase speed for ω ≲ 0.8 at
+all three Re; at Re 120 and 200 above ω ≈ 0.8 the growth is too high (0.0125 vs OS 0.007 at ω 1.25, Re 120) and the
+waves 3–5 % too fast. Lavalle has about half the OS growth at Re 120 and 200. The ΔC σ 0.25 model **without** the OS
+constraint under-predicts growth at Re 20 above ω 0.5 and at Re 200 (≈ Lavalle, half of OS), overshoots the Re 120
+peak slightly, but follows OS and the DNS better than the constrained models at high ω (growth and c).
+
+**Broadband, seed 1 and no-OS** (`rom/broadband/broadband_lumped_seed1.csv`, `broadband_L0.csv`). Mean PDF distance:
+
+| closure | mean |
+|---|---|
+| lumped σ 0.5 seed 0 `_sg` / `_sg2` | 0.080 / 0.081 (7) |
+| lumped σ 0.5 seed 1 `_sg` | 0.216 (7); plain: 4 of 7 crash |
+| lumped σ 0.25 seed 0 / seed 1 `_sg` | 0.107 / 0.182 (7) |
+| ΔC σ 0.25 (OS) | 0.145 (6, without Re40) |
+| ΔC σ 0.25, no OS | 0.093 (6); Re40 Ca0.04 crashes (t 98 plain, 611 `_sg`) |
+
+Seed 1 of the lumped σ 0.5 model is much worse than seed 0: Re120 Ca0.02 β90 0.719 (crests 1.40), Re120 β45 0.134
+(seed 0 0.048), Re80 β6.4 0.25 (0.07). **The lumped σ 0.5 result rests on one seed;** the paper needs a seed mean or
+an ensemble.
+
+**Running (9 Dec).**
+- Seed 1 with `_sg2` on broadband (job 54936883): does the fixed safeguard recover Re120 β90?
+- Oracle from t = 0 (job 54936498): flat film at t = 0, DNS inlet extended periodically (the 10 Hz inlet is periodic
+  with T = 46.753 to 0.02 %), output only for 1800 ≤ t ≤ 1900; Lavalle, ΔC seeds 0/1, lumped seeds 0/1 (`_sg2`).
+  New oracle keys `t_begin`, `inlet_period`, `save_from` (`oracle_forcing.hpp`); without them the old path runs.
+- σ 0.5 models without the OS constraint (`run_sweep.sh SWEEP=noos`): `mlp_s0.5_L0_seed0` (trained),
+  `mlp_lumped_s0.5_L0_seed0` (job 54938573), then ROM tests and `_sg2` broadband (chain 54938574, qos bala1s-b).
+
 ## 9. Where this is going
 
 1. ~~Gate S~~ (passed), ~~all 470 bursts~~ (done), ~~targets~~ (done), ~~first sweep~~ (done, a priori no gain).
@@ -602,8 +656,10 @@ cells. Replaying the drain-out snapshots, the closure force in wet backflowing c
    change this, so the window loss on its own is not pursued further.
 3. ~~Diagnose the drain-out crash~~ (done, §8.6: the per-input clamp evaluates the network at a corner where it
    pushes backward). ~~Fix the safeguard~~ (done, §8.8: `_sg2` fades the closure outside the training band in (h, q);
-   no crashes, no loss where `_sg` worked). Open: seeds of the lumped model with `_sg2`; the trough depth of the
-   burst models (a trough term in training) is now a minor issue.
+   no crashes, no loss where `_sg` worked). Open: seeds of the lumped model with `_sg2` (§8.9: seed 1 much worse
+   with `_sg`, rerun running); the trough depth of the burst models (a trough term in training) is now a minor issue.
+   Also open (§8.9): whether the OS constraint helps the σ 0.5 models a posteriori (no-OS σ 0.25 model: better
+   broadband on 6 cases, but crashes on Re40 and has wrong growth at Re 200).
 4. **Rollout loss.** A differentiable PyTorch copy of the ROM step (the replica RHS + RK4), run K steps from a DNS
    burst profile, and penalise
    $$\mathcal L_{\mathrm{roll}} = \sum_{k=1}^{K}\big\|\mathbf u_{\mathrm{ROM}}(t_0 + k\,\Delta t) - \mathbf u_{\mathrm{DNS}}(t_0 + k\,\Delta t)\big\|^2 ,$$

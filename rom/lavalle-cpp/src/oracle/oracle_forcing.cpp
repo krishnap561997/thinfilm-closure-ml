@@ -85,6 +85,15 @@ OracleForcing::OracleForcing(const std::string& config_file, const Parameters& p
             px_sigma_ = sig;
         }
     }
+    if (kv.count("inlet_period")) period_ = std::stod(kv["inlet_period"]);
+    if (kv.count("save_from")) save_from_ = std::stod(kv["save_from"]);
+    if (kv.count("t_begin")) {  // ORACLE flat start before the forcing window (9 Dec 2026)
+        t_begin_ = std::stod(kv["t_begin"]); flat_start_ = true;
+        if (!(t_begin_ < t_.front())) throw std::runtime_error("oracle: t_begin must be before the forcing start");
+        if (!(period_ > 0)) throw std::runtime_error("oracle: t_begin needs inlet_period > 0");
+        if (std::any_of(use_.begin(), use_.end(), [](bool b) { return b; }))
+            throw std::runtime_error("oracle: t_begin needs terms = none (no corrections before the forcing window)");
+    }
     for (auto& f : lo_) f.resize(n_);
     for (auto& f : hi_) f.resize(n_);
 }
@@ -97,11 +106,17 @@ std::string OracleForcing::summary() const {
     if (std::none_of(use_.begin(), use_.end(), [](bool b) { return b; })) o << " none";
     if (!taper_.empty()) o << "\ntaper_x     = " << taper_x0_ << " " << taper_x1_;
     if (!px_kernel_.empty()) o << "\npx_sigma    = " << px_sigma_;
+    if (flat_start_) o << "\nflat start  = t " << t_begin_ << ", inlet periodic with T = " << period_;
+    if (save_from_ > -1e299) o << "\nsave_from   = " << save_from_;
     o << "\n\n";
     return o.str();
 }
 
 void OracleForcing::set_initial_state(State& s, const Parameters& p) const {
+    if (flat_start_) {
+        for (std::size_t i = 0; i < s.h.size(); ++i) { s.h[i] = 1.0; s.q[i] = 1.0; s.r[i] = 0.0; }
+        return;
+    }
     for (std::size_t i = 0; i < n_; ++i) {
         const std::size_t I = p.ng + i;
         s.h[I] = h0_[i]; s.q[I] = q0_[i]; s.r[I] = std::sqrt(h0_[i] / p.We) * hx0_[i];
@@ -125,6 +140,7 @@ std::size_t OracleForcing::bracket(double t, double& w) const {
 
 void OracleForcing::apply_inlet(State& s, double t, const Parameters& p) const {
     double w = 0.0;
+    if (period_ > 0 && t < t_.front()) t += std::ceil((t_.front() - t) / period_) * period_;   // periodic extension
     const std::size_t k = bracket(t, w);
     const double h = (1 - w) * h_in_[k] + w * h_in_[k + 1];
     const double q = (1 - w) * q_in_[k] + w * q_in_[k + 1];
@@ -155,6 +171,7 @@ void OracleForcing::load(std::size_t k) const {
 }
 
 void OracleForcing::add_source(Field& rhs_q, double t, const Parameters& p) const {
+    if (std::none_of(use_.begin(), use_.end(), [](bool b) { return b; })) return;   // terms = none
     double w = 0.0;
     const std::size_t k = bracket(t, w);
     load(k);

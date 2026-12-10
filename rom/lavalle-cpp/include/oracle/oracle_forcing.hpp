@@ -10,6 +10,10 @@
 //   terms        = Tw,Mx,Px,Dx           any subset, or none
 //   taper_x      = x0 x1                 optional: corrections x cos^2 taper, 1 for x <= x0, 0 for x >= x1
 //   px_sigma     = s                     optional: Gaussian-smooth dPx in x (sigma s, in h_N, truncated at 4s)
+//   t_begin      = t0                    optional (9 Dec 2026): start the run at t0 < t_start with a flat film
+//                                        (h = q = 1); needs terms = none and inlet_period
+//   inlet_period = T                     the DNS inlet is extended to t < t_start periodically with period T
+//   save_from    = ts                    optional: write thinfilm_training_data.h5 only for t >= ts
 // The q-equation gets  -dMx - dTw + dPx + dDx  (cell averages, linear in time).
 #include "core/state.hpp"
 #include "config/parameters.hpp"
@@ -24,6 +28,8 @@ public:
     OracleForcing(const std::string& config_file, const Parameters& p);
 
     double t_start() const { return t_.front(); }
+    double t_begin() const { return flat_start_ ? t_begin_ : t_.front(); }   // run start time
+    double save_from() const { return save_from_; }
     double t_end() const { return t_.back(); }
     std::string summary() const;
 
@@ -48,6 +54,7 @@ private:
     std::vector<double> t_;
     std::array<bool, kTerms> use_{};
     std::size_t n_ = 0;
+    bool flat_start_ = false; double t_begin_ = 0.0, period_ = 0.0, save_from_ = -1e300;
     Field h0_, q0_, hx0_;
     Field h_in_, q_in_, hx_in_;
     Field taper_;                 // per-cell weight (empty: none)

@@ -61,7 +61,7 @@ int main(int argc,char** argv){      //Arguments let you run either ./thinfilm o
         double t0=0.0;  // start time of the run
 
         std::unique_ptr<OracleForcing> oracle;  // ORACLE (argv[2] = "none": flat start, Chang inlet; ML via argv[3])
-        if(argc>2 && std::string(argv[2])!="none"){ oracle=std::make_unique<OracleForcing>(argv[2],p); OracleForcing::set_active(oracle.get()); oracle->set_initial_state(state,p); t0=oracle->t_start(); std::cout<<oracle->summary(); }  // ORACLE
+        if(argc>2 && std::string(argv[2])!="none"){ oracle=std::make_unique<OracleForcing>(argv[2],p); OracleForcing::set_active(oracle.get()); oracle->set_initial_state(state,p); t0=oracle->t_begin(); std::cout<<oracle->summary(); }  // ORACLE
 
         std::unique_ptr<MLClosure> mlc;  // MLCLOSURE
         std::unique_ptr<StructuredClosure> scl;  // STRUCTCLOSURE (argv[3] with a structured_table key)
@@ -117,7 +117,7 @@ int main(int argc,char** argv){      //Arguments let you run either ./thinfilm o
             }
             const State& old=last;
             const double F0=noise.value(t);
-            inlet<<std::setprecision(17)<<t<<','<<t*p.TN<<','<<F0<<','<<1.0+F0<<'\n';
+            if(!oracle || t+p.dt>=oracle->save_from()-1e-9) inlet<<std::setprecision(17)<<t<<','<<t*p.TN<<','<<F0<<','<<1.0+F0<<'\n';
 
             const auto step_start=std::chrono::steady_clock::now();
             rk4_step(state,t,p.dt,p,closure,noise);  //RK4 step has the numerical pipeline
@@ -161,7 +161,7 @@ int main(int argc,char** argv){      //Arguments let you run either ./thinfilm o
             }
 
             // Saves h5 files every save_every timesteps
-            if((n+1)%p.save_every==0){
+            if((n+1)%p.save_every==0 && (!oracle || t+p.dt>=oracle->save_from()-1e-9)){  // ORACLE save_from
                 Field h(p.in.N),q(p.in.N),r(p.in.N),dhdt(p.in.N),dqdt(p.in.N);
                 for(int i=0;i<p.in.N;++i){
                     const int I=p.ng+i;

@@ -7,6 +7,7 @@
 #   SWEEP=mlp sbatch --export=ALL --array=0-3 ml/structured_closure/run_sweep.sh   # flat-film-exact MLP runs
 #   SWEEP=all sbatch --export=ALL --array=0-4%1 ml/structured_closure/run_sweep.sh # flat MLP on all four terms (data.TARGETS)
 #   SWEEP=lumped sbatch --export=ALL --array=0-1%2 ml/structured_closure/run_sweep.sh # flat MLP on the lumped Lavalle residual
+#   SWEEP=noos sbatch --export=ALL --array=0-1%2 ml/structured_closure/run_sweep.sh   # sigma 0.5, no OS constraint: dC, lumped
 #   SWEEP=burst sbatch --export=ALL --time=02:00:00 --array=0-3%2 ml/structured_closure/run_sweep.sh # burst window + one-step loss
 #   SWEEP=burst EPOCHS=400 ES=1 sbatch --export=ALL --time=02:00:00 --array=0-3%2 ml/structured_closure/run_sweep.sh  # longer, early stop
 #SBATCH --job-name=sc_sweep
@@ -30,6 +31,10 @@ if [ "${SWEEP:-base}" = all ]; then           # SWEEP=all: flat MLP, lam_lin 10,
 elif [ "${SWEEP:-base}" = lumped ]; then        # SWEEP=lumped: flat MLP, lam_lin 10, S = RHS_ROM - d_t q (data.lumped_target); tasks 0-1 = sigma 0.5, 0.25
   AS=(0.5 0.25); sigma=${AS[$i]}; lam_lin=10; lam_F=0; lam_P=0; EXTRA="--model mlp --lr 1e-2 --target lumped"
   name="mlp_lumped_s${sigma}_L${lam_lin}_seed${SEED}"
+elif [ "${SWEEP:-base}" = noos ]; then          # SWEEP=noos (9 Dec): flat MLP, sigma 0.5, lam_lin 0 (flat-film constraint only); task 0 = dC target, 1 = lumped
+  sigma=0.5; lam_lin=0; lam_F=0; lam_P=0
+  if [ "$i" = 0 ]; then EXTRA="--model mlp --lr 1e-2"; name="mlp_s${sigma}_L0_seed${SEED}"
+  else EXTRA="--model mlp --lr 1e-2 --target lumped"; name="mlp_lumped_s${sigma}_L0_seed${SEED}"; fi
 elif [ "${SWEEP:-base}" = burst ]; then         # SWEEP=burst: flat MLP, lam_lin 10, window + one-step burst loss (lumped-burst-plan.md task 5);
   BS=(0.5 0.5 0.25 0.25); BO=(0.1 1 0.1 1)     # tasks 0-3 = (sigma, lam_one) (0.5,0.1) (0.5,1) (0.25,0.1) (0.25,1); lam_win 1
   sigma=${BS[$i]}; lam_lin=10; lam_F=0; lam_P=0
