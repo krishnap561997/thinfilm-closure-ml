@@ -347,3 +347,20 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   closures vs the 15-case seeds 0–4 (0.121 ± 0.05).
 - **Status (10 Dec, +1 h 44 min):** broadband 55015303 all 35 running, no crashes, t ≈ 750–890 of 2000 (~2.5 h to go).
 - **Status (10 Dec, +4 h 27 min):** broadband 55015303: 33/35 COMPLETED, tasks 2 and 14 still running, no crash_states.h5. DNS: Denner C6 54954119 COMPLETED (t 600, 11 h 04 min, exit 0); Denner C3 54954092 t 511/600 (~2.5 h); Liu & Gollub 1.5 Hz 54952599 t 547/1000 (~12 h); 3 Hz 54952600 t 517/1000 (~13 h); mesh L15 54953561 t 709/750 (~10 h, ~4 time units/h).
+
+### Broadband result: ext25 vs 15-case (10 Dec)
+
+Broadband 55015303 finished: 35/35 COMPLETED, exit 0, no crash_states.h5, all to t = 2000. Table from `broadband_table.py --update mlp_lumped_s0.5_L10_ext25_seed{0..4}_sg2 --closure 'mlp_lumped_s0.5_L10_*seed*_sg2'` (per-case CSVs `rom/broadband/broadband_upd_mlp_lumped_s0.5_L10_ext25_seed*_sg2.csv`).
+
+h-PDF distance (Wasserstein / DNS std, t ≥ 1000), mean over seeds 0–4:
+
+| Training | Re20 | Re40 | Re80 β6 | Re80 β90 | Re120 β45 | Re120 β90 | Re200 β6 | Seed mean | Excl. Re120 β90 |
+|---|---|---|---|---|---|---|---|---|---|
+| 15 cases | 0.035 | 0.093 | 0.159 | 0.115 | 0.088 | 0.216 | 0.144 | 0.121 ± 0.049 | 0.106 |
+| 25 cases | 0.048 | 0.089 | 0.076 | 0.074 | 0.056 | 0.398 | 0.170 | 0.130 ± 0.015 | 0.085 |
+
+- Per-seed means, 25 cases: 0.122, 0.108, 0.136, 0.136, 0.148 (15 cases: 0.081, 0.203, 0.123, 0.112, 0.088). Seed spread drops by ~3×; best single seed is still 15-case seed 0.
+- Five of seven cases improve (Re80 β6 halves); Re20 and Re200 β6 slightly worse.
+- **Re120 β90 regresses in every ext25 seed** (0.28–0.48): waves too large (h std 0.52 vs DNS 0.33, crest ratio 1.11–1.22). The 15-case models had this only in seed 1. Likely the added (mostly low-Re/low-Ca) cases pull the fit away from the high-Re, high-Ca corner.
+- Re200 β6: skewness goes positive in several ext25 seeds (DNS −0.47).
+- Open: diagnose Re120 β90 (drop the three low-We cases Re020_Ca0_002_θ90, Re040_Ca0_002_θ45/θ6.4 and retrain; or compare the closure at this case between the two training sets).
