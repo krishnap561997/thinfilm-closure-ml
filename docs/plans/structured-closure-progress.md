@@ -262,3 +262,15 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   - Storage ≈ 73 GB. The October L15 source is not in its directory; its waves match L14 (crest 1.833 vs 1.834), so
     the forcing is taken to be the same 10 Hz, AMP 0.03. Check for a jump in the profiles at t = 650 before use.
   - Side check: L14 650–750 profiles vs the 1800–1900 oracle profiles (crest height, wavelength, speed).
+- **Denner et al. (2018, JFM 837) experiment validation** (the comparison Dhopeshwar et al. 2025, Phys. Fluids 37
+  092121, use in their Fig. 4; PDFs in `docs/plans/`, not committed). Experiment: glass plate at β = 20°, valve-
+  modulated monochromatic flow-rate forcing, PLIF film height + PTV velocity at x_m = 0.256 m; fluid C (45 % aq.
+  glycerol, ρ 1113, μ 6.42e-3, σ 0.0597, Ka 346). Compared quantities: h(x) and interface velocity u_s(x) near x_m
+  (their Figs. 9–10, with c_Exp, c_DNS), h_max, h_min, c vs Re at 7 Hz (Fig. 11). Forcing amplitude not given in the
+  text; AMP 0.05 taken from Dhopeshwar. Runs (`dns/oracle/filmflow0_mono.c`, production mesh LX 800, MAXLEVEL 14,
+  CFL 0.1, T_END 600, snapshots every 5, gas properties = code defaults; bala1s-b, 16 CPUs), in
+  `BasC/DNS/validation/denner2018/<case>/run_t0/`:
+  - C3: Re 45.1, Ca 0.02536 (h_N 1.103 mm, f* 0.0327, x_m 232 h_N), job 54954092;
+  - C6: Re 77.0, Ca 0.03623 (h_N 1.318 mm, f* 0.0274, x_m 194 h_N), job 54954119.
+  - We and Ka match Denner's Table 1. To do: h, u_s, c, h_max, h_min at x_m; experimental values from the figure
+    bitmaps (no PDF renderer on HiPerGator; stdlib conversion).
