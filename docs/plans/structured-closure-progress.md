@@ -346,3 +346,4 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   t ≈ 645–765 of 2000 after 1.5 h (~2.5–3 h to go). Next: `broadband_table.py --update` on the five `ext25 _sg2`
   closures vs the 15-case seeds 0–4 (0.121 ± 0.05).
 - **Status (10 Dec, +1 h 44 min):** broadband 55015303 all 35 running, no crashes, t ≈ 750–890 of 2000 (~2.5 h to go).
+- **Status (10 Dec, +4 h 27 min):** broadband 55015303: 33/35 COMPLETED, tasks 2 and 14 still running, no crash_states.h5. DNS: Denner C6 54954119 COMPLETED (t 600, 11 h 04 min, exit 0); Denner C3 54954092 t 511/600 (~2.5 h); Liu & Gollub 1.5 Hz 54952599 t 547/1000 (~12 h); 3 Hz 54952600 t 517/1000 (~13 h); mesh L15 54953561 t 709/750 (~10 h, ~4 time units/h).
