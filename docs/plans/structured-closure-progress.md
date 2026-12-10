@@ -335,3 +335,10 @@ All use the same training code (`ml/structured_closure/train.py`, L2 at the 85 O
   0–4 (mean 0.121 ± 0.05): `broadband_table.py --update <ext25 _sg2> --closure 'mlp_lumped_s0.5_L10_*seed*_sg2'`.
 - Watch: Re020_Ca0_002_θ90 (We 0.04) and Re040_Ca0_002_θ45/θ6.4 (We 0.08) are in the low-We regime where one-step ∂ₜ
   and the budget are unreliable; check target rms/NaN in the prep log; first to drop if the 25-case models are worse.
+- **Status (10 Dec):** prep 55014696 done (37 s; all 25 cases loaded, no NaN in the lumped target; low-We cases have
+  ordinary target rms 0.11–0.29). Training 55014697 done (seeds 0–4, ~1.5–2 min each). Chain 55014698 submitted ROM
+  tests **55015266** (25 tasks; 20 done) and broadband **55015303** (35 runs, running, ~4 h).
+  - Safeguard ranges barely change: clip_h [0.209, 2.731] → [0.215, 2.695]; clip_dq [−14.6, 0.48] → [−13.7, 0.55].
+  - A priori held-out NRMSE (lumped target, 7 cases), 15 → 25 training cases: mean 0.280–0.293 → 0.269–0.275 over
+    seeds 0–4, worst case 0.80–0.90 → ~0.75. Small, consistent gain in every seed; seed spread narrower.
+    A posteriori (broadband) pending.
