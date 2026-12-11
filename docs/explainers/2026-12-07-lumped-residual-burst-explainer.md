@@ -651,8 +651,8 @@ an ensemble.
 
 §8.9 ended with "the lumped σ 0.5 result rests on one seed". Between 9 and 11 Dec every model in the comparison got
 five seeds, all with the `_sg2` safeguard, on the same seven held-out broadband cases (ROM from a flat film to
-t = 2000, h-PDF Wasserstein distance over t ≥ 1000 divided by the DNS std; lower is better). All 161 broadband runs
-(5 seeds × 5 models, minus the seed-0 runs already done, × 7 cases) finished; none crashed.
+t = 2000, h-PDF Wasserstein distance over t ≥ 1000 divided by the DNS std; lower is better). All 175 broadband runs
+(5 models × 5 seeds × 7 cases) finished; none crashed.
 
 **What changed in the data.** The DNS store holds 36 complete cases; training used 15 (plus 7 held-out and 3
 excluded). The 10 unused complete cases were added as `extra_development_cases` (`data.split(extended=True)`, 25
