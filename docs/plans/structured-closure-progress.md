@@ -464,3 +464,27 @@ h-PDF distance (Wasserstein / DNS std, t ≥ 1000), seed means over seeds 0–4:
   spread: claim "at least as good, with more data".
 - **Proposed final model:** lumped + OS + `_sg2` safeguard, 22-case split; ΔC and no-OS as ablations. Caveat: the split
   was chosen on held-out results (weak point 3); the validation-protocol selection (item D) is needed to defend it.
+
+### Liu & Gollub (1994) validation: 1.5 / 3 / 4.5 / 7 Hz (11 Dec)
+
+`scripts/validation/liu_gollub_compare.py` (last 200 time units of each run, snapshots every 10; λ from the spatial
+autocorrelation, c = λ f* because crest tracking aliases at 7 Hz; one main crest / deepest trough per experimental
+wavelength; profiles: best snapshot and x shift vs each digitised figure). Their figures at 120–170 cm lie beyond the
+domain (102 cm): compared with our saturated waves at 75–100 cm. Figure
+`BasC/DNS/validation/liu_gollub/comparison/liu_gollub_profiles.png`.
+
+| f | crest ours / Exp | trough ours / Exp | λ ours / Exp [cm] | c/u_N ours / Exp (fig. 9) |
+|---|---|---|---|---|
+| 1.5 Hz | 1.48 / 1.48 | 0.72 / 0.80 | 19.1 / 19.8 | 3.02 / 3.12–3.27 |
+| 3 Hz | 1.25 / 1.25 | 0.69 / 0.74 | 8.15 / 8.74 | 2.58 / 2.66–2.77 |
+| 4.5 Hz | 1.17 / 1.14 | 0.71 / 0.60 | 5.16 / 5.34 | 2.45 / 2.46–2.52 |
+| 7 Hz | 1.14 / 1.10 | 0.75 / 0.76 | not periodic / 3.17 | – / 2.45 |
+
+- 1.5 and 3 Hz: saturated crests match to 0.005; front, ripple count and spacing match (fig. 3a profile rms 0.07, crest
+  growing downstream 1.35 → 1.51 as in the experiment). Troughs 0.05–0.08 deeper (first capillary dip behind the
+  front; likely smoothed by their imaging and the digitisation).
+- 4.5 Hz: λ and c within 1–3 %, crests slightly high; extra subsidiary bumps between main crests.
+- 7 Hz: experiment a regular near-sinusoidal train; ours irregular with coalescence (run stopped at t 1810; f near
+  their single/multi-peak boundary f_s ≈ 6.5 Hz, sideband instability plausible). No λ or c.
+- **Systematic: our waves are 3–7 % slow** (1.5, 3 Hz; λ low by the same amount at fixed f), as for Denner C3 (−6.6 %).
+  Candidates: resolution, inlet, fluid properties (ν sets u_N). Next: the L13/L14/L15 mesh study (finished) for c vs level.
