@@ -6,6 +6,7 @@ profiles (their Figs. 9-10). From our snapshots (every 5 time units, t >= --t0):
   h_max, h_min = mean height of local maxima / minima of h(x) within x_m +- one wavelength, over all snapshots;
   c      = crest displacement between consecutive snapshots (crest nearest x_m), median;
   profile: last snapshot with a crest within lambda/2 of the experimental crest, shifted (<= lambda/4) to minimise the h rms vs the experiment.
+Also Dhopeshwar et al. (2025) Fig. 4 (digitize_dhopeshwar.py) when its CSV exists: single-profile max/min/rms table, figure.
 Usage: python denner_compare.py [--t0 400] [--out DIR]
 """
 import argparse, glob, os, sys
@@ -19,6 +20,13 @@ STORE = os.environ.get("THINFILM_STORE", "/blue/bala1s/krishnap.kalivel/TLFHydro
 VDIR = f"{STORE}/datasets/BasC/DNS/validation/denner2018"
 CASES = {"C3": "C3_Re45.1_f7Hz", "C6": "C6_Re77.0_f7Hz"}
 XM = 0.256  # measurement position [m]
+DHF = f"{STORE}/datasets/BasC/DNS/validation/dhopeshwar2025/digitized/dhopeshwar2025_fig4_digitized.csv"
+DH = np.genfromtxt(DHF, delimiter=",", names=True, dtype=None, encoding=None) if os.path.exists(DHF) else None
+
+
+def dget(case, q):
+    m = (DH["case"] == case) & (DH["quantity"] == q) & (DH["source"] == "Dhopeshwar")
+    return DH["x_m"][m], DH["value"][m]
 
 
 def params(path):
@@ -98,11 +106,25 @@ def run_case(name, t0, out):
     print(f"{'quantity':10s} {'ours':>7s} {'+-sd':>6s} {'Exp':>7s} {'DennerDNS':>9s} {'ours-Exp':>9s} {'DDNS-Exp':>9s}")
     for k, (o, sd, e, dd) in rows.items():
         print(f"{k:10s} {o:7.3f} {sd:6.3f} {e:7.3f} {dd:9.3f} {100*(o-e)/e:+8.1f}% {100*(dd-e)/e:+8.1f}%")
-    # profile error vs experiment at the experimental points
+    # single-profile comparison vs experiment at the experimental points: ours (best-fit shift), Denner's DNS and
+    # Dhopeshwar et al. (2025) Fig. 4 (digitised, as published), if available
     t, xs, h, us = ref
-    for q, arr in (("h/hN", h), ("us/uN", us)):
-        xe_, ve = get(q, "Exp"); o = np.interp(xe_, xs, arr); xd, vd = get(q, "DNS"); od = np.interp(xe_, xd[np.argsort(xd)], vd[np.argsort(xd)])
-        print(f"profile {q:6s} (t {t:.0f}): rms vs Exp ours {np.sqrt(np.mean((o-ve)**2)):.3f}, Denner DNS {np.sqrt(np.mean((od-ve)**2)):.3f}")
+    srcs = {"ours": lambda q: (xs, h if q == "h/hN" else us), "Denner DNS": lambda q: get(q, "DNS")}
+    if DH is not None: srcs["Dhopeshwar"] = lambda q: dget(name, q)
+    print(f"single profile (ours t {t:.0f}): rms vs Exp as plotted / after the x shift (|dx| <= 10 mm) that minimises the"
+          f" h rms (same shift for u_s), profile max, min downstream of the crest (x < 0.28 m)")
+    xh_, vh_ = get("h/hN", "Exp"); shifts = {}
+    for k, f in srcs.items():
+        xx, vv = f("h/hN"); o = np.argsort(xx); sh = np.linspace(-0.01, 0.01, 801)
+        shifts[k] = sh[np.argmin([np.mean((np.interp(xh_, xx[o] + d, vv[o]) - vh_)**2) for d in sh])]
+    for q in ("h/hN", "us/uN"):
+        xe_, ve = get(q, "Exp")
+        print(f"  {q:6s} Exp: max {ve.max():.3f}, min {ve[np.argmax(ve):].min():.3f}")
+        for k, f in srcs.items():
+            xx, vv = f(q); o = np.argsort(xx); xx, vv = xx[o], vv[o]; w = (xx >= 0.2) & (xx <= 0.28)
+            jc = np.argmax(np.where(w, vv, -np.inf)); dn = w & (xx > xx[jc])
+            r = np.sqrt(np.mean((np.interp(xe_, xx, vv) - ve)**2)); r2 = np.sqrt(np.mean((np.interp(xe_, xx + shifts[k], vv) - ve)**2))
+            print(f"  {q:6s} {k:11s} rms {r:.3f} / {r2:.3f} (dx {1e3*shifts[k]:+.2f} mm), max {vv[jc]:.3f}, min {vv[dn].min():.3f}")
     return name, ref, get, rows
 
 
@@ -114,12 +136,14 @@ def figure(results, out):
             a = ax[r, c]; m = (xs >= 0.2) & (xs <= 0.3)
             xd, vd = get(q, "DNS"); o = np.argsort(xd)
             a.plot(xd[o], vd[o], color="0.6", lw=2, label="Denner et al. DNS")
+            if DH is not None:
+                xh, vh = dget(name, q); a.plot(xh, vh, color="#d9480f", lw=1.2, ls="--", label="Dhopeshwar et al. (2025)")
             a.plot(xs[m], arr[m], color="#2a6fdb", lw=1.5, label=f"present DNS (t = {t:.0f}, shifted to best fit)")
             xe, ve = get(q, "Exp"); a.plot(xe, ve, "kD", ms=4, mfc="none", label="experiment")
             a.set_ylabel(lab); a.axvline(XM, color="0.85", lw=1, zorder=0)
             if r == 0: a.set_title(name)
             if r == 1: a.set_xlabel("x [m]")
-    ax[0, 0].legend(fontsize=8, frameon=False)
+    ax[1, 0].legend(fontsize=8, frameon=False, loc="upper right")
     fig.tight_layout(); fn = f"{out}/denner_C3_C6_profiles.png"; fig.savefig(fn, dpi=150); print("wrote", fn)
 
 

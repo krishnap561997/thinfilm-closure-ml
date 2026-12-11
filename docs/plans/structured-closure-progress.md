@@ -392,5 +392,25 @@ last snapshot shifted ≤ λ/4 to minimise h rms vs experiment). Figure `BasC/DN
   Δx = Δy = 0.049 h_N, H 6.25 h_N (Dhopeshwar Δx 0.12, Δy 0.03 h_N, H 5 h_N). Dhopeshwar's Fig. 4 comparison is
   qualitative only (profiles, "captured the trend … particularly for the main wave hump", u_s oscillations upstream of
   the hump attributed to numerical artifacts); no h_max/h_min/c numbers to compare against.
-- Open: second forcing amplitude for C6 (e.g. 0.03 / 0.08); digitise Dhopeshwar Fig. 4 if a quantitative three-way
-  comparison is wanted.
+- Open: second forcing amplitude for C6 (e.g. 0.03 / 0.08) (Dhopeshwar Fig. 4 digitised below).
+
+### Dhopeshwar et al. (2025) Fig. 4 digitised: three-way comparison (10 Dec)
+
+`scripts/validation/digitize_dhopeshwar.py`: Fig. 4 is a raster image in the PDF (1453 × 1076); zlib decode, axis
+calibration from frame lines and ticks, black "Present work" curve traced per pixel column (~0.11 mm). Calibration check:
+blue markers vs the exact vector digitisation of Denner's experiment, bias ≤ 0.003 in value, ≤ 0.1 mm in x. Narrow
+front spikes are not resolved (midpoint of the vertical stroke). Data: `BasC/DNS/validation/dhopeshwar2025/digitized/`.
+`denner_compare.py` now adds their curve to the figure and prints a single-profile table.
+
+Profile rms vs experiment (h / u_s); Dhopeshwar as plotted → after the x shift that minimises the h rms:
+
+| Case | Ours | Denner DNS | Dhopeshwar (as plotted) | Dhopeshwar (shifted) |
+|---|---|---|---|---|
+| C3 | 0.085 / 0.163 | 0.084 / 0.205 | 0.157 / 0.588 | 0.080 / 0.179 (dx −1.2 mm) |
+| C6 | 0.134 / 0.274 | 0.051 / 0.116 | 0.077 / 0.091 | 0.077 / 0.091 (dx 0) |
+
+- C3: all three DNS equally close to the experiment once fronts are aligned; crest h ours 1.81, Denner DNS 1.84,
+  Dhopeshwar 1.78 (Exp 1.91); our shape is closest to Denner's DNS.
+- C6: Dhopeshwar clearly better than ours, mainly crest u_s (2.16 vs ours 1.96, Exp 2.23) and the weak ripples ahead
+  of the crest (ours h ≈ 0.93). Same forcing (AMP 0.05), so the difference is in our run; our crest heights vary a lot
+  (sd 0.12) and the t = 600 snapshot may be a weak wave. Next check: snapshot with crest height nearest the mean.
