@@ -414,3 +414,25 @@ Profile rms vs experiment (h / u_s); Dhopeshwar as plotted → after the x shift
 - C6: Dhopeshwar clearly better than ours, mainly crest u_s (2.16 vs ours 1.96, Exp 2.23) and the weak ripples ahead
   of the crest (ours h ≈ 0.93). Same forcing (AMP 0.05), so the difference is in our run; our crest heights vary a lot
   (sd 0.12) and the t = 600 snapshot may be a weak wave. Next check: snapshot with crest height nearest the mean.
+
+### Paper runs A + B + C and quick checks (10 Dec, late)
+
+- **Jobs:** training **55203950** (`SWEEP=paperseeds`, array 0-11%2, GPU): A = no-OS lumped seeds 1–4
+  (`mlp_lumped_s0.5_L0_seed{1..4}`, referee weak point 2); B = ΔC with OS seeds 2–4 (`mlp_s0.5_L10_seed{2..4}`; seed 1
+  exists, broadband only; weak point 1); C = lumped OS on the 25-case split minus the three low-We cases
+  (Re020_Ca0_002_θ90, Re040_Ca0_002_θ45/θ6.4), seeds 0–4 (`mlp_lumped_s0.5_L10_ext22_seed*`; weak point 5). Chain
+  **55203951** (afterok): ROM tests for the 12 new runs (bala1s, throttle 10) and broadband `_sg2` for 13 closures × 7
+  cases = 91 runs (bala1s-b, `runs_paperseeds.txt`). Code: `data.split(drop=...)`, `train.py --drop`.
+- Analyse: `broadband_table.py --update <the 13 _sg2> --closure 'mlp_lumped_s0.5_L0_seed*_sg2' 'mlp_s0.5_L10_seed*_sg2'
+  'mlp_lumped_s0.5_L10_*seed*_sg2'`; compare with lumped OS 15-case (0.121 ± 0.049) and ext25 (0.130 ± 0.015).
+- **C6 snapshot check** (`denner_compare.py --pick mean`, crest height nearest the mean, t = 415): no better (h rms
+  0.145, u_s 0.278; crest u_s 1.94 vs Exp 2.23, crest h 1.73 vs Denner DNS 1.74). The C6 u_s deficit is systematic,
+  not an unlucky snapshot. Gas properties are physical air (ρ, μ ratios 1.1e-3, 2.8e-3). Open: gas-layer height
+  (6.25 h_N) at higher Re, or wave development.
+- **Cost (Fig. 13)**, `scripts/structured-closure/cost_table.py`, held-out cases t = 0–2000: DNS 21–78 h on 16 cores
+  (336–1225 CPU h); Lavalle ROM 0.4 h, learned-closure ROM 3.6–4.3 h, both on 4 cores. DNS/ROM CPU ratio: Lavalle
+  median 320 (220–780), learned median 30 (20–84). The MLP makes the ROM ~10× slower than Lavalle → ROM speed-up
+  (float32 / batched MLP evaluation) worth doing before the paper.
+- **Parameter space (Fig. 2)**, `scripts/structured-closure/param_space_fig.py`: Re–Ca per β, development 15 / extra
+  10 (low-We three circled) / held-out 7 / excluded 3, long-wave Re_c = (5/6) cot β. Figure
+  `codes/ml-models/structured_closure/figures/param_space.png`.

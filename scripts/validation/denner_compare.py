@@ -20,6 +20,7 @@ STORE = os.environ.get("THINFILM_STORE", "/blue/bala1s/krishnap.kalivel/TLFHydro
 VDIR = f"{STORE}/datasets/BasC/DNS/validation/denner2018"
 CASES = {"C3": "C3_Re45.1_f7Hz", "C6": "C6_Re77.0_f7Hz"}
 XM = 0.256  # measurement position [m]
+PICK = "last"
 DHF = f"{STORE}/datasets/BasC/DNS/validation/dhopeshwar2025/digitized/dhopeshwar2025_fig4_digitized.csv"
 DH = np.genfromtxt(DHF, delimiter=",", names=True, dtype=None, encoding=None) if os.path.exists(DHF) else None
 
@@ -89,14 +90,18 @@ def run_case(name, t0, out):
     get = lambda q, s: (lambda m: (D["x_m"][m], D["value"][m]))((D["case"] == name) & (D["quantity"] == q) & (D["source"] == s))
     xe, he = get("h/hN", "Exp"); xce = xe[np.argmax(he)] / hN  # experimental crest [h_N]
     # profile: last snapshot with a crest within lam/2 of the experimental crest; shift crest onto it
+    # pick = last: last snapshot with a crest within lam/2 of the experimental crest; pick = mean: among those, the one
+    # whose crest height is nearest the mean crest height (a typical wave rather than whichever is last)
+    cand = []
     for t, x, h, us in snaps[::-1]:
         _, _, allpk = extrema(x, h, 0, x[-1], lam)
         j = allpk[np.argmin(abs(x[allpk] - xce))]
-        if abs(x[j] - xce) < 0.5 * lam:
-            # refine: shift (within +-lam/4 of crest alignment) minimising the h rms vs the experiment
-            sh = np.linspace(-0.25 * lam, 0.25 * lam, 401)
-            err = [np.mean((np.interp(xe / hN, x - x[j] + xce + s, h) - he)**2) for s in sh]
-            ref = (t, (x - x[j] + xce + sh[int(np.argmin(err))]) * hN, h, us); break
+        if abs(x[j] - xce) < 0.5 * lam: cand.append((abs(h[j] - np.mean(hmx)), t, x, h, us, j))
+    _, t, x, h, us, j = cand[0] if PICK == "last" else min(cand, key=lambda c: c[0])
+    # refine: shift (within +-lam/4 of crest alignment) minimising the h rms vs the experiment
+    sh = np.linspace(-0.25 * lam, 0.25 * lam, 401)
+    err = [np.mean((np.interp(xe / hN, x - x[j] + xce + s, h) - he)**2) for s in sh]
+    ref = (t, (x - x[j] + xce + sh[int(np.argmin(err))]) * hN, h, us)
     rows = {"h_max/h_N": (np.mean(hmx), np.std(hmx), F["hmax_exp"], F["hmax_dns"]),
             "h_min/h_N": (np.mean(hmn), np.std(hmn), F["hmin_exp"], F["hmin_dns"]),
             "c/u_N": (c, np.std(cs), F["c_exp"], F["c_dns"])}
@@ -144,11 +149,12 @@ def figure(results, out):
             if r == 0: a.set_title(name)
             if r == 1: a.set_xlabel("x [m]")
     ax[1, 0].legend(fontsize=8, frameon=False, loc="upper right")
-    fig.tight_layout(); fn = f"{out}/denner_C3_C6_profiles.png"; fig.savefig(fn, dpi=150); print("wrote", fn)
+    fig.tight_layout(); fn = f"{out}/denner_C3_C6_profiles{'' if PICK == 'last' else '_' + PICK}.png"; fig.savefig(fn, dpi=150); print("wrote", fn)
 
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(); ap.add_argument("--t0", type=float, default=400); ap.add_argument("--out", default=f"{VDIR}/comparison")
     ap.add_argument("--cases", nargs="+", default=list(CASES))
-    a = ap.parse_args(); os.makedirs(a.out, exist_ok=True)
+    ap.add_argument("--pick", choices=["last", "mean"], default="last", help="profile snapshot: last, or crest height nearest the mean")
+    a = ap.parse_args(); PICK = a.pick; os.makedirs(a.out, exist_ok=True)
     figure([run_case(n, a.t0, a.out) for n in a.cases], a.out)

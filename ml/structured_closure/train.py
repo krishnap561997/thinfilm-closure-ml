@@ -255,6 +255,7 @@ def main():
     ap.add_argument("--t0", type=float, default=300.0)
     ap.add_argument("--stride", type=int, default=8)
     ap.add_argument("--cases", nargs="*", help="training cases (default: development split)")
+    ap.add_argument("--drop", nargs="+", default=[], help="development cases to leave out of training (data.split(drop=...))")
     ap.add_argument("--extended", action="store_true", help="train on the extended development split (data.split(extended=True), 25 cases)")
     ap.add_argument("--heldout", nargs="*", help="evaluation cases (default: held-out split)")
     ap.add_argument("--lin_cases", choices=["train", "os"], default="os",
@@ -283,7 +284,7 @@ def main():
     logf = open(os.path.join(run, "log.txt"), "w")
     def log(s):
         print(s, flush=True); logf.write(s + "\n"); logf.flush()
-    dcases, hcases = D.split(extended=a.extended)
+    dcases, hcases = D.split(extended=a.extended, drop=a.drop)
     dcases = a.cases or dcases; hcases = a.heldout if a.heldout is not None else hcases
     t0 = time.time()
     burst = a.target == "burst"
