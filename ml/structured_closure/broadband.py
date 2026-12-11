@@ -40,17 +40,35 @@ def dns_params(case):
     return kv
 
 
-def input_txt(case):  # RHO_L, MU_L default to filmflow0.c (1072, 0.00673) when params.in omits them
+QIN = "_qin"  # closure-name suffix (11 Dec 2026, exploratory): same closure, ROM inlet flux matched to the DNS
+
+
+def dns_qin(case, t0=1000.0):
+    """Time-mean DNS flux at the inlet (x 2-10, t >= t0) from the closure file. The level-14 grid inlet carries
+    q ~ 0.98 instead of 1 (mesh study, 11 Dec); a _qin run feeds the ROM this flux (q_inlet_scale)."""
+    import h5py
+    cache = os.path.join(OUT, "qin_scale.json"); c = json.load(open(cache)) if os.path.exists(cache) else {}
+    if case not in c:
+        with h5py.File(os.path.join(CLOSURE_DATA, f"thinfilm_closure_data_{case}.h5")) as f:
+            t, x = f["t"][:], f["x"][:]; k = np.where(t >= t0 - 1e-9)[0]; m = (x > 2) & (x < 10)
+            c[case] = float(np.asarray(f["q"][m, k[0]:k[-1] + 1]).mean())
+        os.makedirs(OUT, exist_ok=True); json.dump(c, open(cache, "w"), indent=1)
+    return c[case]
+
+
+def input_txt(case, qin=False):  # RHO_L, MU_L default to filmflow0.c (1072, 0.00673) when params.in omits them
     p = dns_params(case)
+    extra = f"\nq_inlet_scale = {dns_qin(case):.6f}\n" if qin else ""
     return (f"fcut_dim  = {p.get('FCUT_DIM', '28.0')}\nMNOISE    = {p.get('MNOISE', '1000')}\n"
             f"F0_noise  = {p.get('F0_NOISE', '0.025')}\n\nt_end  = {p.get('T_END', '2000')}\ndt     = 0.005\n"
             f"t_save = {p.get('T_OUT', '10')}\n\nL = {p.get('LX', '800')}\nN = {int(round(float(p.get('LX', '800')) / 0.2))}\n\n"
             f"Re_input  = {float(p['RE']):g}\ntheta_deg = {float(p['ANGLE_DEG']):g}\nrho       = {p.get('RHO_L', '1072')}\n"
-            f"mu        = {p.get('MU_L', '0.00673')}\nCa_input  = {float(p['CA']):g}\n")
+            f"mu        = {p.get('MU_L', '0.00673')}\nCa_input  = {float(p['CA']):g}\n") + extra
 
 
 def closure_file(name, case):
     """Config file for the ROM's third argument, or None (Lavalle)."""
+    if name.endswith(QIN): name = name[:-len(QIN)]
     if name == "lavalle":
         return None
     if name == "ml_sum_hhx":
@@ -72,7 +90,7 @@ def make(closures, cases, listname="runs.txt"):
     for name in closures:
         for case in cases:
             d = os.path.join(OUT, name, case); os.makedirs(d, exist_ok=True)
-            open(os.path.join(d, "input.txt"), "w").write(input_txt(case))
+            open(os.path.join(d, "input.txt"), "w").write(input_txt(case, qin=name.endswith(QIN)))
             cf = closure_file(name, case)
             if cf: shutil.copy(cf, os.path.join(d, "closure.txt"))
             elif os.path.exists(os.path.join(d, "closure.txt")): os.remove(os.path.join(d, "closure.txt"))

@@ -37,6 +37,12 @@ Outputs:
 - `inlet_signal.csv`
 - `final_state.csv`
 
+Optional input key `q_inlet_scale` (11 Dec 2026, tag `QINLET`, exploratory): the inlet becomes the Nusselt state of
+flux `q_inlet_scale`, h = q_inlet_scale^(1/3) and q = q_inlet_scale (1 + F(t)), instead of h = 1, q = 1 + F. Used to
+match a DNS whose grid inlet carries q ≈ 0.98 instead of 1 (level 14, see `docs/plans/structured-closure-progress.md`,
+"Broadband ROM inlet flux"). Without the key the old path runs bit for bit (checked). `inlet_signal.csv` column
+`q_inlet` includes the factor.
+
 ## Important parity notes
 
 1. MATLAB uses `rng(1,'twister')`. C++ uses `std::mt19937(1)`. The stochastic construction is equivalent but the generated phases are not promised to be bitwise identical. For strict trajectory comparison, export MATLAB phases and load them in C++.

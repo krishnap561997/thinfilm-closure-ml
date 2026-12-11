@@ -514,3 +514,35 @@ celerity from matched crests; crest-aligned medians over |ξ| ≤ 40). Figure
   amplitude/shape remain.
 - For the ROM comparison: if the broadband ROM uses q_in = 1 while the DNS carries ~0.983, there is a systematic offset of
   that size. Fix: quote Re from the actual DNS flux, or feed the ROM the measured inlet flux.
+
+### Broadband ROM inlet flux vs DNS, and the `_qin` reruns (11 Dec) — exploratory, not yet decided for the paper
+
+**Check.** The ROM inlet (`rom/lavalle-cpp/src/physics/boundary_conditions.cpp`) imposes h = 1, q = 1 + F(t) (same
+Chang noise F as the DNS), so its time-mean flux is 1.000. The DNS feeds the same forcing through the level-14 grid inlet,
+which carries ~2 % less (mesh study above). Held-out cases, t = 1000–2000 (x < 700 for domain means):
+
+| case | DNS q inlet (x 2–10) | DNS q domain | ROM q inlet / domain | DNS h domain | Lavalle ROM h domain |
+|---|---|---|---|---|---|
+| Re20 β45 | 0.981 | 0.981 | 0.999 / 1.001 | 0.932 | 0.935 |
+| Re40 β45 | 0.982 | 0.980 | 0.999 / 0.999 | 0.936 | 0.952 |
+| Re80 β6.4 | 0.981 | 0.983 | 1.000 / 1.000 | 0.984 | 0.984 |
+| Re80 β90 | 0.982 | 0.982 | 1.003 / 1.002 | 0.955 | 0.974 |
+| Re120 β45 | 0.980 | 0.979 | 1.001 / 0.999 | 0.973 | 0.988 |
+| Re120 β90 | 0.982 | 0.979 | 1.003 / 1.003 | 0.964 | 0.987 |
+| Re200 β6.4 | 0.980 | 0.982 | 0.999 / 1.000 | 0.992 | 0.998 |
+
+- The broadband ROM runs at a flux (effective Re) 1.7–2.1 % above its reference DNS. Flat film h ∝ q^(1/3): ~0.6–0.7 %
+  higher mean h (~0.006), i.e. a pure shift of ~0.02–0.03 in the h-PDF distance (normalised by the DNS std 0.2–0.35),
+  25–40 % of the best scores (0.06–0.10). The closures are not biased (trained on local states); only the closed-loop
+  comparison is offset.
+
+**Implementation (exploratory).** ROM input key `q_inlet_scale` (tag `QINLET`; inlet Nusselt state of that flux:
+h = s^(1/3), q = s(1 + F)); default 1 runs the old path bit for bit (checked on a 20-time-unit run; main `thinfilm`
+rebuilt). `broadband.py`: closure-name suffix `_qin` = same closure, `q_inlet_scale` = the case's measured DNS inlet
+flux (time mean x 2–10, t ≥ 1000, cached in `rom/broadband/qin_scale.json`: 0.9796–0.9820).
+- **Job 55255121** (bala1s-b, 77 runs, `runs_qin.txt`): `lavalle_qin`, `mlp_lumped_s0.5_L10_seed{0..4}_sg2_qin` (15-case),
+  `mlp_lumped_s0.5_L10_ext22_seed{0..4}_sg2_qin` (22-case). Analyse with `broadband_table.py --update <_qin names>
+  --closure lavalle lavalle_qin 'mlp_lumped_s0.5_L10_seed*_sg2' 'mlp_lumped_s0.5_L10_seed*_sg2_qin' ...` and compare
+  each with its q = 1 counterpart.
+- **Open decision (Krishna):** whether the paper uses the flux-matched ROM inlet, quotes Re from the actual DNS flux,
+  or only states the 2 % offset. The headline numbers so far are all q = 1 (unmatched).

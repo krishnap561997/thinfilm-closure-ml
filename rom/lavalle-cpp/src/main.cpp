@@ -72,6 +72,7 @@ int main(int argc,char** argv){      //Arguments let you run either ./thinfilm o
 
         // Inlet forcing. noise.value(t) gives forcing value at time t
         ChangNoise noise(p.in.MNOISE,p.fcut_noise,p.in.F0_noise,1);
+        if (p.in.q_inlet_scale != 1.0) std::cout << "QINLET: inlet flux scale " << p.in.q_inlet_scale << " (h_in = " << std::cbrt(p.in.q_inlet_scale) << ")" << std::endl;  // QINLET
 
         // Analytical Closure terms. We can change it to ML closure terms later. 
         AnalyticalLavalleClosure lavalle_closure;
@@ -117,14 +118,14 @@ int main(int argc,char** argv){      //Arguments let you run either ./thinfilm o
             }
             const State& old=last;
             const double F0=noise.value(t);
-            if(!oracle || t+p.dt>=oracle->save_from()-1e-9) inlet<<std::setprecision(17)<<t<<','<<t*p.TN<<','<<F0<<','<<1.0+F0<<'\n';
+            if(!oracle || t+p.dt>=oracle->save_from()-1e-9) inlet<<std::setprecision(17)<<t<<','<<t*p.TN<<','<<F0<<','<<p.in.q_inlet_scale*(1.0+F0)<<'\n';  // QINLET
 
             const auto step_start=std::chrono::steady_clock::now();
             rk4_step(state,t,p.dt,p,closure,noise);  //RK4 step has the numerical pipeline
             // INLETFIX: the BC clamps the first physical cell (and ghosts) only in the RHS copy, so
             // the stored cell was integrated with an RHS that is never used and drifted in the
             // output. Re-impose the inlet state on the stored state; the dynamics are unchanged.
-            apply_white_noise_bc(state,p.ng,noise,t+p.dt);
+            apply_white_noise_bc(state,p.ng,noise,t+p.dt,p.in.q_inlet_scale);  // QINLET
             if(oracle) oracle->apply_inlet(state,t+p.dt,p);  // ORACLE
             // NANSTOP (3 Dec 2026): stop at the first non-finite h or q (otherwise the run keeps stepping on NaN
             // and exits 0). Throwing writes crash_states.h5 (last good state t_last) and returns 1.

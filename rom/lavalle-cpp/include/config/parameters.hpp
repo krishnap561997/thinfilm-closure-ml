@@ -8,6 +8,9 @@ struct InputParameters
     double fcut_dim = 0.0;
     int MNOISE = 0;
     double F0_noise = 0.0;
+    // QINLET (11 Dec 2026): optional inlet flux factor; the inlet is the Nusselt state of flux q_inlet_scale
+    // (h = q_inlet_scale^(1/3), q = q_inlet_scale (1 + F)), to match a DNS whose grid inlet carries q < 1. Default 1 = old path.
+    double q_inlet_scale = 1.0;
 
     // Grid
     int N = 0;

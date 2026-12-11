@@ -10,7 +10,7 @@ RHS evaluate_rhs(const State& input, double t, const Parameters& p,
                  const ClosureModel& closure, const ChangNoise& noise,
                  FluxDiagnostics* diagnostics) {
     State s=input; // MATLAB solveRHS applies BC to local copies.
-    apply_white_noise_bc(s,p.ng,noise,t);
+    apply_white_noise_bc(s,p.ng,noise,t,p.in.q_inlet_scale);  // QINLET
     if(const auto* o=OracleForcing::active()) o->apply_inlet(s,t,p);  // ORACLE
 
     auto flux=compute_rusanov_fluxes(s,p.ng,p.dx,p,closure,diagnostics);

@@ -235,6 +235,9 @@ Parameters Parameters::from_file(const std::string& filename)
     p.in.F0_noise =
         get_double(values, "F0_noise");
 
+    if (has_key(values, "q_inlet_scale"))  // QINLET
+        p.in.q_inlet_scale = get_double(values, "q_inlet_scale");
+
     p.in.N =
         get_int(values, "N");
 

@@ -307,6 +307,8 @@ validation DNS is therefore ~1.5 % below nominal and the velocity scale ~1 % low
    inlet flux deficit; the rest is not resolution. Remaining candidates: fluid properties (ν sets u_N; a few % in ν moves
    c/u_N), and the inlet amplitude and shape. Denner's own DNS gets C3's speed right (+0.5 %), so a residual model or
    setup difference exists.
-4. **Inlet flux:** quote Re from the actual DNS flux in the paper, and check whether the broadband ROM's inlet uses q = 1
-   while its DNS reference carries ~0.983 (a systematic offset of that size in the a posteriori comparison).
+4. **Inlet flux:** quote Re from the actual DNS flux in the paper. Checked on 11 Dec: the broadband ROM inlet does use
+   q = 1 while its DNS reference carries 0.980–0.982, so the ROM runs ~2 % above the DNS flux (≈ 0.02–0.03 in the
+   h-PDF distance from the mean-h shift alone). An exploratory flux-matched inlet (ROM key `q_inlet_scale`, broadband
+   suffix `_qin`) is being tested (progress doc, "Broadband ROM inlet flux"); whether the paper uses it is not decided.
 5. **Open:** C6 (crest u_s 13 % low, ripples ahead of the crest), and the 7 Hz Liu & Gollub irregularity.
