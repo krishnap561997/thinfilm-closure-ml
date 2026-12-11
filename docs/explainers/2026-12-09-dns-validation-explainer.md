@@ -1,4 +1,4 @@
-# DNS validation for Paper 1, and the published data we compare against (9 Dec 2026)
+# DNS validation for Paper 1, and the published data we compare against (9 Dec 2026; results 11 Dec)
 
 What was set up on 9 Dec (evening) for §2.3 of the paper (DNS validation), which experiments it is compared with,
 and how their data were digitised. Job IDs and directories are also in `docs/plans/structured-closure-progress.md`
@@ -14,6 +14,7 @@ and how their data were digitised. Job IDs and directories are also in `docs/pla
 6. Other 9 Dec items (lumped seeds, flat-start check, broadband table)
 7. How the figures were digitised, and how far to trust the numbers
 8. What comes next
+9. Results (10–11 Dec): Denner and Dhopeshwar, Liu & Gollub, mesh study and the inlet flux
 
 ---
 
@@ -23,10 +24,10 @@ The ML closures are trained on our Basilisk DNS, so the paper must show that the
 
 | Question | Evidence | Status |
 |---|---|---|
-| Is the mesh fine enough? | levels 13/14/15, same window | runs submitted (§5); earlier L14/L15 study only to t = 650 |
+| Is the mesh fine enough? | levels 13/14/15, same window | done (§9.3): level 14 converged once the inlet flux is accounted for |
 | Is the domain long enough, the outlet harmless? | L100–L1600 length check, ONR report | exists |
 | Linear waves right? | comb DNS vs Orr–Sommerfeld (Re 20/120/200) | exists; Liu, Paul & Gollub (1993) adds an experimental curve (§3.4) |
-| Nonlinear waves right, against experiment? | Liu & Gollub (1994), Denner et al. (2018) | runs submitted (§3, §4) |
+| Nonlinear waves right, against experiment? | Liu & Gollub (1994), Denner et al. (2018) | done (§9.1, §9.2): amplitudes and shapes match; waves 3–7 % slow; C6 open |
 
 The two experiments cover both ends of our parameter space: Liu & Gollub is the low-Re, drag–gravity side
 (Re ≈ 19, small angle), Denner is the inertia-dominated side (Re 45–77, reduced Reynolds number δ ≈ 57–110).
@@ -203,7 +204,109 @@ HiPerGator has no poppler; the tools are in `scripts/validation/` (README there)
 
 ## 8. What comes next
 
-1. When the Denner runs finish: speed, h_max, h_min, h(x), u_s(x) at x_m against §4.
-2. Liu & Gollub: saturated profiles, peaks and speeds against §3 inside the 1.02 m domain; OS at fig. 14's parameters.
-3. Mesh study: wave statistics and closure terms across levels 13/14/15; the 650–750 vs 1800–1900 check.
+1. ~~When the Denner runs finish: speed, h_max, h_min, h(x), u_s(x) at x_m against §4~~ (done, §9.1).
+2. ~~Liu & Gollub: saturated profiles, peaks and speeds against §3~~ (done, §9.2); still open: OS at fig. 14's parameters.
+3. ~~Mesh study: wave statistics and closure terms across levels 13/14/15~~ (done, §9.3); still open: the 650–750 vs
+   1800–1900 check.
 4. Write §2.3 of the paper from 1–3 with the grid and domain studies of the ONR report.
+
+## 9. Results (10–11 Dec)
+
+All validation runs finished. Scripts: `scripts/validation/denner_compare.py`, `digitize_dhopeshwar.py`,
+`liu_gollub_compare.py`, `scripts/mesh_study/compare_levels.py`. Figures (data store, not in git):
+`validation/denner2018/comparison/denner_C3_C6_profiles{,_mean}.png`, `validation/liu_gollub/comparison/liu_gollub_profiles.png`,
+`ClosureData/mesh_study/levels_13_14_15/crest_aligned_levels.png`.
+
+### 9.1 Denner et al. (2018), C3 and C6
+
+Snapshots t = 400–600 (every 5), within one wavelength of x_m = 0.256 m. h from the column integral of f; u_s is u in
+the topmost cell with f ≥ 0.5; h_max and h_min are means over all crests and troughs in the window; c from crest
+displacement between snapshots.
+
+| case | quantity | ours (± sd) | experiment | Denner DNS |
+|---|---|---|---|---|
+| C3 | h_max/h_N | 1.805 ± 0.015 | 1.928 | 1.809 |
+| C3 | h_min/h_N | 0.511 ± 0.036 | 0.468 | 0.527 |
+| C3 | c/u_N | 2.236 ± 0.014 | 2.395 | 2.408 |
+| C6 | h_max/h_N | 1.686 ± 0.120 | 1.823 | 1.740 |
+| C6 | h_min/h_N | 0.631 ± 0.110 | 0.525 | 0.565 |
+| C6 | c/u_N | 2.021 ± 0.042 | 2.095 | 2.039 |
+
+**Three-way profile comparison.** Dhopeshwar et al. (2025) validated their OpenFOAM solver on the same two cases (their
+fig. 4) with the same inlet forcing, u = U_N(z)[1 + 0.05 sin 2πft]. Their figure is a raster image in the PDF; it was
+digitised from pixels (frame and tick calibration, black-curve tracing), and the blue experimental markers in it,
+checked against the exact vector digitisation of Denner's figure, agree to 0.003 in h and 0.1 mm in x. Rms against the
+experimental points, h / u_s, with each profile shifted in x to its best fit:
+
+| case | ours | Denner DNS | Dhopeshwar |
+|---|---|---|---|
+| C3 | 0.085 / 0.163 | 0.084 / 0.205 | 0.080 / 0.179 (shifted 1.2 mm upstream) |
+| C6 | 0.134 / 0.274 | 0.051 / 0.116 | 0.077 / 0.091 |
+
+**Reading.** C3 is as good as both published DNS: wave shape, front, capillary ripples and crest height match Denner's
+DNS; like theirs, the crest is ~6 % below the experiment. C6 is worse than both: the crest u_s is 13 % low (1.94 vs 2.23)
+although the crest height is right (1.73 vs Denner's DNS 1.74), and strong capillary ripples ahead of the crest (h ≈ 0.93)
+raise h_min by 20 %. It is not an unlucky snapshot: the snapshot with the most typical crest (t = 415) gives the same
+numbers (`--pick mean`). Gas properties are physical air. C6's crest heights vary from wave to wave (sd 0.12 vs 0.015 for
+C3), so its waves are not yet a steady train at x_m. Open.
+
+### 9.2 Liu & Gollub (1994)
+
+Last 200 time units of each run (snapshots every 10). Wavelength from the spatial autocorrelation of h, and
+c = λ f* (at 7 Hz a crest moves ~1 wavelength between snapshots, so tracking would alias). One main crest and one deepest
+trough per experimental wavelength (otherwise the capillary ripples count as crests). Their 120–170 cm profiles lie
+beyond our 1.02 m domain and are compared with our saturated waves at 75–100 cm; the amplitude sets where waves saturate,
+not the saturated wave (§3).
+
+| f | crest ours / exp | trough ours / exp | λ ours / exp (cm) | c/u_N ours / exp |
+|---|---|---|---|---|
+| 1.5 Hz | 1.48 / 1.48 | 0.72 / 0.80 | 19.1 / 19.8 | 3.02 / 3.12–3.27 |
+| 3 Hz | 1.25 / 1.25 | 0.69 / 0.74 | 8.15 / 8.74 | 2.58 / 2.66–2.77 |
+| 4.5 Hz | 1.17 / 1.14 | 0.71 / 0.60 | 5.16 / 5.34 | 2.45 / 2.46–2.52 |
+| 7 Hz | 1.14 / 1.10 | 0.75 / 0.76 | irregular / 3.17 | – / 2.45 |
+
+**Reading.** At 1.5 and 3 Hz the saturated crests match to 0.005 and the profile shape (front steepness, number and
+spacing of ripples) matches; inside the domain (fig. 3a) the profile rms is 0.07 and the crest grows downstream
+(1.35 → 1.51) as in the experiment. Our troughs are 0.05–0.08 deeper: the deepest point is the first capillary dip behind
+the front, which their imaging (3–4 µm with phase averaging) and the digitisation smooth. At 4.5 Hz wavelength and speed
+agree to 1–3 %, with extra subsidiary bumps between crests. At 7 Hz the experiment is a regular near-sinusoidal train and
+ours is irregular with coalescence (the run stopped at t = 1810; 7 Hz is close to their single/multi-peak boundary
+f_s ≈ 6.5 Hz, where a sideband instability is plausible).
+
+### 9.3 Mesh study, levels 13/14/15, and the inlet flux
+
+Column profiles, one per time unit, t = 651–750; crests of Gaussian-smoothed h (σ 0.3 h_N, so the smoothing is the same
+on every grid); celerity from crests matched between times.
+
+| level | cells per h_N | inlet q | celerity | c / q_in^(2/3) | crest | trough | λ |
+|---|---|---|---|---|---|---|---|
+| 13 | 10.2 | 0.973 | 1.896 | 1.931 | 2.013 | 0.421 | 89.6 |
+| 14 | 20.5 | 0.981 | 1.899 | 1.923 | 1.948 | 0.408 | 89.8 |
+| 15 | 41.0 | 0.999 | 1.921 | 1.922 | 1.946 | 0.403 | 90.5 |
+
+**The raw celerity does not converge** (+0.1 % from 13 to 14, +1.2 % from 14 to 15), and level 15 has a larger mean h.
+The reason is the inlet, not the waves: the imposed semi-parabolic profile does not carry q = 1 on the grid. The flux
+deficit depends on where y = h_N falls inside a cell (at 0.24, 0.48 and 0.96 of a cell at levels 13, 14, 15), so it is
+not a smooth function of Δx. In Nusselt scaling q ∝ h³ and u ∝ h², so the velocity scale of the film actually carried
+is q_in^(2/3). **Divided by it, the celerity converges monotonically** (observed order 2.9) and level 14 is within
+0.06 % of the Richardson value. Crest height level 14 vs 15: 0.1 %; trough 0.005. Crest-aligned h, q and ∫u² dy differ
+by ~3 % between 14 and 15; the wall shear differs most (15 %, under the capillary ripples), in line with the earlier
+finding that the closure terms converge after smoothing but not at grid scale. No jump at the t = 650 restart.
+
+**Every level-14 DNS carries 1.3–1.7 % too little flux**: q at x = 2–10 is 0.983–0.987 in Denner C3/C6, Liu & Gollub
+1.5 Hz and two production cases (Re080_Ca0_010_θ90, Re020_Ca0_010_θ45). The effective Re of the training and
+validation DNS is therefore ~1.5 % below nominal and the velocity scale ~1 % low.
+
+### 9.4 What this means for the paper
+
+1. **Mesh:** level 14 is converged for the wave statistics (speed after the flux correction, crest, trough, wavelength)
+   and for the smoothed closure terms. This answers the mesh question.
+2. **Experiments:** amplitudes and shapes agree with both experiments at low Re (Liu & Gollub 1.5 and 3 Hz) and at
+   Re 45 (Denner C3), as well as the published DNS do.
+3. **Wave speed: our waves are 3–7 % slow in both experiments** (Liu & Gollub 1.5 and 3 Hz, Denner C3). About 1 % is the
+   inlet flux deficit; the rest is not resolution. Remaining candidates: fluid properties (ν sets u_N; a few % in ν moves
+   c/u_N), and the inlet amplitude and shape. Denner's own DNS gets C3's speed right (+0.5 %), so a residual model or
+   setup difference exists.
+4. **Inlet flux:** quote Re from the actual DNS flux in the paper, and check whether the broadband ROM's inlet uses q = 1
+   while its DNS reference carries ~0.983 (a systematic offset of that size in the a posteriori comparison).
+5. **Open:** C6 (crest u_s 13 % low, ripples ahead of the crest), and the 7 Hz Liu & Gollub irregularity.
