@@ -1,4 +1,4 @@
-# The lumped Lavalle residual and the burst restarts (7 Dec 2026)
+# The lumped Lavalle residual and the burst restarts (7 Dec 2026; updated 11 Dec)
 
 What we did on 7 Dec and why, with the math written out. The plan is in `docs/plans/lumped-burst-plan.md`, the
 task log in `docs/plans/structured-closure-progress.md` (section "Lumped Lavalle residual target").
@@ -647,6 +647,60 @@ an ensemble.
 - σ 0.5 models without the OS constraint (`run_sweep.sh SWEEP=noos`): `mlp_s0.5_L0_seed0` (trained),
   `mlp_lumped_s0.5_L0_seed0` (job 54938573), then ROM tests and `_sg2` broadband (chain 54938574, qos bala1s-b).
 
+### 8.10 Seeds, more training data, and the ablations (10–11 Dec)
+
+§8.9 ended with "the lumped σ 0.5 result rests on one seed". Between 9 and 11 Dec every model in the comparison got
+five seeds, all with the `_sg2` safeguard, on the same seven held-out broadband cases (ROM from a flat film to
+t = 2000, h-PDF Wasserstein distance over t ≥ 1000 divided by the DNS std; lower is better). All 161 broadband runs
+(5 seeds × 5 models, minus the seed-0 runs already done, × 7 cases) finished; none crashed.
+
+**What changed in the data.** The DNS store holds 36 complete cases; training used 15 (plus 7 held-out and 3
+excluded). The 10 unused complete cases were added as `extra_development_cases` (`data.split(extended=True)`, 25
+training cases, +51 % snapshots). Three of them are strongly capillary (We = Re·Ca = 0.04–0.08:
+Re020_Ca0_002_θ90, Re040_Ca0_002_θ45, Re040_Ca0_002_θ6.4), the regime where the one-step ∂ₜq and the momentum budget
+are least reliable (CLAUDE.md "Known gotchas"). A third split leaves those three out (`data.split(extended=True,
+drop=...)`, `train.py --drop`, 22 cases). The safeguard's clip ranges and (h, q) envelope are now computed from each
+run's own training cases (`safeguard.py` reads `train_cases` from the run's `config.json`), so a model trained on 22
+cases is faded outside *its* data, not the 15-case data.
+
+**Result** (seed mean ± sd over seeds 0–4):
+
+| model | training cases | mean ± sd | per seed | Re120 β90 | Re200 β6.4 |
+|---|---|---|---|---|---|
+| Lavalle | – | 0.230 | – | 0.277 | 0.291 |
+| lumped, OS | 15 | 0.121 ± 0.049 | 0.081 0.203 0.123 0.112 0.088 | 0.216 | 0.144 |
+| lumped, no OS | 15 | 0.232 ± 0.059 | 0.164 0.322 0.253 0.211 0.212 | 0.363 | 0.079 |
+| ΔC, OS | 15 | 0.170 ± 0.089 | 0.120 0.138 0.131 0.329 0.131 | 0.124 | 0.464 |
+| lumped, OS | 25 | 0.130 ± 0.015 | 0.122 0.108 0.136 0.136 0.148 | 0.398 | 0.170 |
+| lumped, OS | 22 | **0.104 ± 0.033** | 0.062 0.095 0.089 0.148 0.127 | 0.165 | 0.135 |
+
+**What it means.**
+
+1. *The seed spread is real and large.* Seed 0 of the 15-case lumped model (0.081) was the best of five, not
+   typical; the mean is 0.121. Any claim in the paper uses the seed mean (or an ensemble), never seed 0.
+2. *The OS constraint helps in closed loop, not only in the linear regime.* Without it the error doubles (0.232 vs
+   0.121, about three standard errors apart), every no-OS seed is worse than four of the five OS seeds, and on average
+   the no-OS models are no better than Lavalle. The seed-0 comparison in §8.9 (0.164 vs 0.081) understated the
+   effect. The mechanism is the one in §6.2: without the penalty the linearisation is free, the linear growth of
+   small waves is wrong (§8.9, comb), and in an open domain fed by inlet noise every wave starts linear, so a wrong
+   growth rate changes which waves win and how tall they get.
+3. *Lumped beats ΔC on robustness.* Four ΔC seeds are close to lumped (0.120–0.138), but seed 3 fails badly at Re40
+   (0.80) and Re200 (1.14, crests 9 % high), and ΔC is poor at Re200 β6.4 in every seed (0.26–0.32 against 0.14). The
+   lumped target is the whole residual RHS_ROM − ∂ₜq (§3.2); the ΔC model learns the four extracted terms and leaves
+   whatever they miss (budget error, discretisation mismatch with the ROM) uncorrected, which matters most at the
+   highest Re.
+4. *More data helps only if it is good data.* The 25-case models have a third of the seed spread (sd 0.015) but are
+   worse on Re120 β90 in every seed (0.28–0.48; waves too large, crests 11–22 % high). Dropping the three low-We cases
+   removes the regression (0.398 → 0.165) and gives the best mean so far, 0.104, and the best single seed, 0.062. The
+   low-We snapshots are not wrong on their own (no NaN, ordinary target rms 0.11–0.29), but their noisier ∂ₜq pulls
+   the fit at small h and q, where the high-Re waves have their troughs. Against the 15-case models the gain is within
+   the seed spread: the defensible claim is "at least as good, with more data".
+
+**Proposed final model:** lumped target, OS penalty, `_sg2` safeguard, 22-case split; ΔC and no-OS as ablations
+(paper Fig. 8). One caveat a referee will raise: the split was chosen by looking at held-out results. The validation
+protocol in `docs/plans/flat-mlp-journal-plan.md` (oracle, dense restart of a training case, held-out time windows)
+has to be applied to make that choice on training-side data.
+
 ## 9. Where this is going
 
 1. ~~Gate S~~ (passed), ~~all 470 bursts~~ (done), ~~targets~~ (done), ~~first sweep~~ (done, a priori no gain).
@@ -656,11 +710,12 @@ an ensemble.
    change this, so the window loss on its own is not pursued further.
 3. ~~Diagnose the drain-out crash~~ (done, §8.6: the per-input clamp evaluates the network at a corner where it
    pushes backward). ~~Fix the safeguard~~ (done, §8.8: `_sg2` fades the closure outside the training band in (h, q);
-   no crashes, no loss where `_sg` worked). Open: seeds of the lumped model with `_sg2` (§8.9: seed 1 much worse
-   with `_sg`, rerun running); the trough depth of the burst models (a trough term in training) is now a minor issue.
-   Also open (§8.9): whether the OS constraint helps the σ 0.5 models a posteriori (no-OS σ 0.25 model: better
-   broadband on 6 cases, but crashes on Re40 and has wrong growth at Re 200).
-4. **Rollout loss.** A differentiable PyTorch copy of the ROM step (the replica RHS + RK4), run K steps from a DNS
+   no crashes, no loss where `_sg` worked). ~~Seeds of the lumped model with `_sg2`~~ (done, §8.10: 0.121 ± 0.049
+   over 5 seeds). ~~Does the OS constraint help a posteriori?~~ (yes, §8.10: error doubles without it). The trough
+   depth of the burst models (a trough term in training) is now a minor issue.
+4. ~~More training data~~ (done, §8.10): 22-case split (the 10 unused complete cases minus three low-We ones) gives
+   the best mean, 0.104 ± 0.033. **Open:** choose the final model on the validation protocol, not on held-out cases.
+5. **Rollout loss.** A differentiable PyTorch copy of the ROM step (the replica RHS + RK4), run K steps from a DNS
    burst profile, and penalise
    $$\mathcal L_{\mathrm{roll}} = \sum_{k=1}^{K}\big\|\mathbf u_{\mathrm{ROM}}(t_0 + k\,\Delta t) - \mathbf u_{\mathrm{DNS}}(t_0 + k\,\Delta t)\big\|^2 ,$$
    which removes the teacher-forcing gap of §5.2. The 100 profiles per burst are exactly the reference trajectory
