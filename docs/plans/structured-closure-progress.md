@@ -366,3 +366,31 @@ h-PDF distance (Wasserstein / DNS std, t ≥ 1000), mean over seeds 0–4:
 - Open: diagnose Re120 β90 (drop the three low-We cases Re020_Ca0_002_θ90, Re040_Ca0_002_θ45/θ6.4 and retrain; or compare the closure at this case between the two training sets).
 - **DNS status (10 Dec, evening):** no NaN/errors in logs. Denner C3 54954092 t 582/600 (~30 min); Liu & Gollub 1.5 Hz 54952599 t 628/1000 (~10 h); 3 Hz 54952600 t 598/1000 (~11.5 h); mesh L15 54953561 t 718/750 (~8 h). Denner C6 already done; C3+C6 comparison against digitised data once C3 finishes.
 - **DNS status (10 Dec, 21:35):** Denner C3 54954092 COMPLETED (t 600, 17 h 22 min, exit 0), so C3 and C6 are both done and ready for the digitised-data comparison. Mesh L15 54953561 t 744/750 (~1.5 h); Liu & Gollub 1.5 Hz 54952599 t 857/1000 (~4 h); 3 Hz 54952600 t 833/1000 (~4.5 h). No NaN/errors in logs.
+
+### Denner et al. (2018) validation: C3 and C6 vs experiment (10 Dec)
+
+`scripts/validation/denner_compare.py` (snapshots t 400–600, every 5; h = column integral of f, u_s = u in topmost cell
+with f ≥ 0.5; h_max/h_min = mean local extrema within x_m ± λ; c = crest displacement between snapshots; profile =
+last snapshot shifted ≤ λ/4 to minimise h rms vs experiment). Figure `BasC/DNS/validation/denner2018/comparison/denner_C3_C6_profiles.png`.
+
+| Case | Quantity | Ours (± sd) | Exp | Denner DNS | Ours−Exp | DDNS−Exp |
+|---|---|---|---|---|---|---|
+| C3 | h_max/h_N | 1.805 ± 0.015 | 1.928 | 1.809 | −6.4 % | −6.2 % |
+| C3 | h_min/h_N | 0.511 ± 0.036 | 0.468 | 0.527 | +9.3 % | +12.6 % |
+| C3 | c/u_N | 2.236 ± 0.014 | 2.395 | 2.408 | −6.6 % | +0.5 % |
+| C6 | h_max/h_N | 1.686 ± 0.120 | 1.823 | 1.740 | −7.5 % | −4.6 % |
+| C6 | h_min/h_N | 0.631 ± 0.110 | 0.525 | 0.565 | +20 % | +7.6 % |
+| C6 | c/u_N | 2.021 ± 0.042 | 2.095 | 2.039 | −3.5 % | −2.7 % |
+
+- Profile rms vs experiment (h, u_s): C3 ours 0.085 / 0.152 vs Denner DNS 0.089 / 0.212 (ours shifted to best fit,
+  Denner's not); C6 ours 0.134 / 0.272 vs 0.054 / 0.094.
+- C3: wave shape, front and ripples match Denner's DNS; amplitudes match Denner's DNS, but c is 6.6 % low (λ 68.3 vs
+  73.4 h_N from Denner's c/f).
+- C6: waves not yet a steady periodic train at x_m (crest sd 0.12 vs 0.015 for C3); strong capillary ripples ahead of the
+  crest (h ≈ 0.93) absent in experiment and Denner's DNS → h_min +20 %; crest u_s ~12 % low in the t = 600 snapshot.
+- Forcing u = U_N(z)[1 + 0.05 sin 2πft] is identical to Dhopeshwar et al. (2025); Denner gives no amplitude. Mesh ours
+  Δx = Δy = 0.049 h_N, H 6.25 h_N (Dhopeshwar Δx 0.12, Δy 0.03 h_N, H 5 h_N). Dhopeshwar's Fig. 4 comparison is
+  qualitative only (profiles, "captured the trend … particularly for the main wave hump", u_s oscillations upstream of
+  the hump attributed to numerical artifacts); no h_max/h_min/c numbers to compare against.
+- Open: second forcing amplitude for C6 (e.g. 0.03 / 0.08); digitise Dhopeshwar Fig. 4 if a quantitative three-way
+  comparison is wanted.
