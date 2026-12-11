@@ -488,3 +488,29 @@ domain (102 cm): compared with our saturated waves at 75–100 cm. Figure
   their single/multi-peak boundary f_s ≈ 6.5 Hz, sideband instability plausible). No λ or c.
 - **Systematic: our waves are 3–7 % slow** (1.5, 3 Hz; λ low by the same amount at fixed f), as for Denner C3 (−6.6 %).
   Candidates: resolution, inlet, fluid properties (ν sets u_N). Next: the L13/L14/L15 mesh study (finished) for c vs level.
+
+### Mesh study L13 / L14 / L15 (oracle case, t 650–750) and the inlet flux deficit (11 Dec)
+
+`scripts/mesh_study/compare_levels.py` (column profiles, one per time unit; crests of Gaussian-smoothed h, σ 0.3 h_N;
+celerity from matched crests; crest-aligned medians over |ξ| ≤ 40). Figure
+`ClosureData/mesh_study/levels_13_14_15/crest_aligned_levels.png`. No jump at the t = 650 restart on any level.
+
+| level | cells/h_N | inlet q | celerity | c / q_in^(2/3) | crest | trough | λ |
+|---|---|---|---|---|---|---|---|
+| L13 | 10.2 | 0.973 | 1.896 | 1.931 | 2.013 | 0.421 | 89.6 |
+| L14 | 20.5 | 0.981 | 1.899 | 1.923 | 1.948 | 0.408 | 89.8 |
+| L15 | 41.0 | 0.999 | 1.921 | 1.922 | 1.946 | 0.403 | 90.5 |
+
+- Raw celerity does not converge (+0.1 %, then +1.2 %; L15 crest offset grows to 7.7 h_N downstream). Cause: the imposed
+  semi-parabolic inlet does not carry q = 1 on the grid; the deficit depends on where y = h_N falls in the cell
+  (fraction 0.24 / 0.48 / 0.96 at levels 13/14/15), not smoothly on resolution.
+- Divided by the actual velocity scale q_in^(2/3) (Nusselt: q ~ h³, u ~ h²) the celerity converges monotonically
+  (order 2.9); L14 within 0.06 % of the Richardson value. Crest height L14 vs L15 0.1 %, trough 0.005.
+- Crest-aligned h, q, ∫u² dy differ L14 vs L15 by ~3 % (relative L2), ΔM-like deviation 8 %; wall shear least converged
+  (15 %, peak ratio 1.17, under the capillary ripples), as in the earlier L14/L15 result (converged after smoothing).
+- **Inlet flux deficit in every level-14 DNS:** q(x 2–10) = 0.983–0.987 in Denner C3/C6, Liu & Gollub 1.5 Hz,
+  Re080_Ca0_010_θ90, Re020_Ca0_010_θ45. Effective Re ~1.5 % below nominal, velocity scale ~1 % low. Explains ~1 % of the
+  3–7 % low wave speed in the validations; the rest is not resolution (L14 converged): fluid properties or inlet
+  amplitude/shape remain.
+- For the ROM comparison: if the broadband ROM uses q_in = 1 while the DNS carries ~0.983, there is a systematic offset of
+  that size. Fix: quote Re from the actual DNS flux, or feed the ROM the measured inlet flux.
