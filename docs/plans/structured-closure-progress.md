@@ -436,3 +436,31 @@ Profile rms vs experiment (h / u_s); Dhopeshwar as plotted → after the x shift
 - **Parameter space (Fig. 2)**, `scripts/structured-closure/param_space_fig.py`: Re–Ca per β, development 15 / extra
   10 (low-We three circled) / held-out 7 / excluded 3, long-wave Re_c = (5/6) cot β. Figure
   `codes/ml-models/structured_closure/figures/param_space.png`.
+
+### Paper runs A + B + C: broadband results (11 Dec)
+
+All finished, exit 0: training 55203950 (12), ROM tests 55205274 (60), broadband 55205286 (91 runs, no
+crash_states.h5, all to t = 2000). DNS also finished: Liu & Gollub 1.5 Hz 54952599, 3 Hz 54952600, mesh L15 54953561.
+
+h-PDF distance (Wasserstein / DNS std, t ≥ 1000), seed means over seeds 0–4:
+
+| Model | Train cases | Mean ± sd | Per seed | Re120 β90 | Re200 β6 |
+|---|---|---|---|---|---|
+| Lavalle | – | 0.230 | – | 0.277 | 0.291 |
+| lumped, OS | 15 | 0.121 ± 0.049 | 0.081 0.203 0.123 0.112 0.088 | 0.216 | 0.144 |
+| A: lumped, no OS | 15 | 0.232 ± 0.059 | 0.164 0.322 0.253 0.211 0.212 | 0.363 | 0.079 |
+| B: ΔC, OS | 15 | 0.170 ± 0.089 | 0.120 0.138 0.131 0.329 0.131 | 0.124 | 0.464 |
+| lumped, OS | 25 | 0.130 ± 0.015 | 0.122 0.108 0.136 0.136 0.148 | 0.398 | 0.170 |
+| C: lumped, OS | 22 | 0.104 ± 0.033 | 0.062 0.095 0.089 0.148 0.127 | 0.165 | 0.135 |
+
+- **A (weak point 2, settled):** no-OS error ~2× (0.232 vs 0.121, ~3 standard errors); every no-OS seed worse than 4 of
+  5 OS seeds; no-OS on average no better than Lavalle. Worst no-OS cases Re40 (0.33) and Re80 β90 (0.39, one seed
+  0.77). The OS penalty matters in closed loop, not only for linear growth.
+- **B (weak point 1):** ΔC matches lumped on 4 of 5 seeds (0.120–0.138), but seed 3 fails at Re40 (0.80) and Re200 (1.14,
+  crest +9 %), and ΔC is poor at Re200 β6 in every seed (0.26–0.32 vs lumped 0.14). Lumped is the headline on
+  robustness, not just the mean.
+- **C (weak point 5):** dropping the three low-We cases removes the 25-case regression (Re120 β90 0.398 → 0.165); best mean
+  so far (0.104 ± 0.033) and best single seed (ext22 seed 0, 0.062). The gain over 15 cases is within the seed
+  spread: claim "at least as good, with more data".
+- **Proposed final model:** lumped + OS + `_sg2` safeguard, 22-case split; ΔC and no-OS as ablations. Caveat: the split
+  was chosen on held-out results (weak point 3); the validation-protocol selection (item D) is needed to defend it.
