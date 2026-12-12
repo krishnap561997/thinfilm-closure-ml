@@ -1,6 +1,7 @@
 #!/bin/bash
 # Part B1 neighbourhood-input probe: 4 variants x 3 seeds, at most 2 GPU jobs at a time.
 #   sbatch --array=0-11%2 ml/structured_closure/run_nbr_probe.sh
+#   ARGS="--lam_lin 10 --variants base,both" sbatch --export=ALL --array=0-5%2 ml/structured_closure/run_nbr_probe.sh
 #SBATCH --job-name=nbr_probe
 #SBATCH --account=bala1s
 #SBATCH --qos=bala1s
@@ -14,4 +15,4 @@ set -euo pipefail
 cd /blue/bala1s/krishnap.kalivel/TLFHydrodynamics/code/thinfilm-closure-ml
 source ./env.sh
 export LD_LIBRARY_PATH=$THINFILM_ENV/lib
-$THINFILM_ENV/bin/python -I ml/structured_closure/nbr_probe.py --task "$SLURM_ARRAY_TASK_ID"
+$THINFILM_ENV/bin/python -I ml/structured_closure/nbr_probe.py --task "$SLURM_ARRAY_TASK_ID" ${ARGS:-}
