@@ -546,3 +546,27 @@ flux (time mean x 2–10, t ≥ 1000, cached in `rom/broadband/qin_scale.json`: 
   each with its q = 1 counterpart.
 - **Open decision (Krishna):** whether the paper uses the flux-matched ROM inlet, quotes Re from the actual DNS flux,
   or only states the 2 % offset. The headline numbers so far are all q = 1 (unmatched).
+
+**`_qin` results (11 Dec).** Job 55255121 finished: 77/77 runs reached t = 2000, no crashes (wall time ~22 min for
+Lavalle, up to ~4.5 h for the learned closures). h-PDF distance / DNS std, t ≥ 1000:
+
+| closure | Re20 | Re40 | Re80b6 | Re80b90 | Re120b45 | Re120b90 | Re200b6 | mean (seeds 0–4) |
+|---|---|---|---|---|---|---|---|---|
+| Lavalle, q = 1 | 0.136 | 0.195 | 0.106 | 0.316 | 0.293 | 0.277 | 0.291 | 0.230 |
+| Lavalle `_qin` | 0.131 | 0.186 | 0.094 | 0.305 | 0.281 | 0.264 | 0.281 | 0.220 |
+| lumped OS 15-case, q = 1 | | | | | | | | 0.121 ± 0.049 |
+| lumped OS 15-case `_qin` | | | | | | | | 0.120 ± 0.046 |
+| lumped OS 22-case, q = 1 | | | | | | | | 0.104 ± 0.034 |
+| lumped OS 22-case `_qin` | | | | | | | | 0.105 ± 0.031 |
+
+- Lavalle: −0.010 on the mean, lower in every case (0.005–0.013); crest ratio 0.84 → 0.83.
+- Learned closures: change in each seed's mean −0.007 to +0.009 (15-case: −0.001, −0.007, −0.004, +0.003, +0.001;
+  22-case: +0.009, −0.006, +0.003, −0.003, +0.003). That is noise against the seed spread (±0.03–0.05). Seed-averaged
+  change in each case: 15-case Re20 −0.009, Re80b90 −0.014, Re120b90 −0.018, Re200b6 +0.024, others ±0.004;
+  22-case all within ±0.012. Seed ranking unchanged (22-case seed 0 still best: 0.062 → 0.071; 15-case seed 1
+  Re120b90 still fails: 0.651 → 0.638).
+- The predicted 0.02–0.03 shift does not appear for the learned closures (the mean-h offset is small next to their other
+  errors). The flux is not what separates them from the DNS. The model ranking (22-case < 15-case < Lavalle) holds.
+- Suggestion for the open decision: keep q = 1 as the headline numbers and give `_qin` as a robustness footnote or appendix
+  line. Still Krishna's call.
+- Per-closure CSVs: `rom/broadband/broadband_upd_*_qin.csv`.
