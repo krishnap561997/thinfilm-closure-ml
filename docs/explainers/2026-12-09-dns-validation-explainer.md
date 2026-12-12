@@ -308,7 +308,17 @@ validation DNS is therefore ~1.5 % below nominal and the velocity scale ~1 % low
    c/u_N), and the inlet amplitude and shape. Denner's own DNS gets C3's speed right (+0.5 %), so a residual model or
    setup difference exists.
 4. **Inlet flux:** quote Re from the actual DNS flux in the paper. Checked on 11 Dec: the broadband ROM inlet does use
-   q = 1 while its DNS reference carries 0.980–0.982, so the ROM runs ~2 % above the DNS flux (≈ 0.02–0.03 in the
-   h-PDF distance from the mean-h shift alone). An exploratory flux-matched inlet (ROM key `q_inlet_scale`, broadband
-   suffix `_qin`) is being tested (progress doc, "Broadband ROM inlet flux"); whether the paper uses it is not decided.
+   q = 1 while its DNS reference carries 0.980–0.982, so the ROM runs ~2 % above the DNS flux. An exploratory
+   flux-matched inlet (ROM key `q_inlet_scale`, broadband suffix `_qin`) was tested on 11 Dec (77 runs, no crashes;
+   progress doc, "Broadband ROM inlet flux"). The predicted 0.02–0.03 gain in the h-PDF distance does not appear:
+
+   | closure (mean over 7 held-out cases; seeds 0–4 for ML) | q = 1 | flux-matched |
+   |---|---|---|
+   | Lavalle | 0.230 | 0.220 (lower in every case) |
+   | lumped OS, 15 cases | 0.121 ± 0.049 | 0.120 ± 0.046 |
+   | lumped OS, 22 cases | 0.104 ± 0.034 | 0.105 ± 0.031 |
+
+   For the learned closures each seed moves by −0.007 to +0.009, which is noise against the seed spread; ranking and
+   best seed are unchanged. So the ROM–DNS comparison does not depend on the 2 % flux offset. Suggestion: keep q = 1
+   as the headline numbers and give the flux-matched runs as a robustness line. Not decided yet (Krishna).
 5. **Open:** C6 (crest u_s 13 % low, ripples ahead of the crest), and the 7 Hz Liu & Gollub irregularity.
