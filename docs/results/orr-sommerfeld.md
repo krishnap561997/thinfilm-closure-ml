@@ -230,6 +230,48 @@ Medians per δ_lin bin:
   - The single-frequency DNS fit of A.4 (x < 60: a −0.016, b −0.79, c +0.50) has the same signs. Its coefficients are not identifiable, though (in the 60–130 window they come out completely different), so this is not a validation of the individual coefficients.
 - These are the L2 targets for Phase C (`linear_targets.csv`, columns `band_abcd_*`).
 
+### Extended fit: q_xx and h_xxx (12 Dec 2026)
+
+_Script `analysis/orr_sommerfeld/linear_targets_ext.py` (`run_linear_targets_ext.sh`, job 55451542); results in `$THINFILM_STORE/analysis/orr_sommerfeld/linear_targets_ext.csv`, summary with `--summary`._
+
+**Question:** would q_xx or h_xxx as MLP inputs improve the linear stability predictions? A linear fit is the best any closure with those inputs can do on the linear dispersion, so it bounds the gain.
+
+**Method:**
+- The form is S_lin = a(ξ − 3η) + bη_x + cξ_x + dη_xx [+ eξ_xx] [+ fη_xxx], fitted with the same targets, bands, errors and D condition as above.
+- In the augmented dispersion polynomial, e adds −eω to the k² coefficient. f adds −if to the k⁴ coefficient, so it acts as a correction of 1/We; f·We = 1 cancels the capillary term.
+- Both terms vanish on a uniform film and leave the long-wave D unchanged.
+- Each extended form starts from the abcd solution and from zero, and keeps the better fit. The abcd columns reproduce `linear_targets.csv` exactly.
+
+Median growth error per δ_lin bin, number of cases below 10% and median k_r error:
+
+| | δ < 5 | 5–15 | 15–30 | 30–70 | < 0.10 | k_r |
+|---|---|---|---|---|---|---|
+| (a, b, c, d), full band | 0.030 | 0.063 | 0.128 | 0.167 | 52/85 | 0.026 |
+| + e (q_xx), full band | 0.017 | 0.029 | 0.047 | 0.075 | 84/85 | 0.019 |
+| + f (h_xxx), full band | 0.007 | 0.030 | 0.045 | 0.048 | 85/85 | 0.011 |
+| + e + f, full band | 0.001 | 0.003 | 0.020 | 0.037 | 85/85 | 0.002 |
+| (a, b, c, d), forced band | 0.017 | 0.015 | 0.041 | 0.079 | 85/85 | 0.020 |
+| + e, forced band | 0.013 | 0.014 | 0.021 | 0.036 | 85/85 | 0.015 |
+| + f, forced band | 0.002 | 0.003 | 0.019 | 0.032 | 85/85 | 0.001 |
+| + e + f, forced band | 0.000 | 0.001 | 0.002 | 0.020 | 85/85 | 0.001 |
+
+**q_xx is a usable gain:**
+- It fixes the short-wave failure of the four-coefficient fit over the full band: cases below 10% go from 52 to 84 of 85. The one remaining case is Re200 Ca0.01 β45, at 0.107.
+- It halves the forced-band error at high δ.
+- e < 0 in every case: −0.10 to −1.13 over the full band, −0.32 to −1.19 over the forced band.
+- It leaves the capillary term unchanged.
+
+**h_xxx is not usable:**
+- **It cancels capillarity:** f·We is 0.17–1.32 (forced band, median 0.25; 10–90% range 0.18–0.55), and it grows with Re and δ_lin (correlation 0.75).
+- **Ill-posed cases:** at Re200 β6.4 (Ca0.01 and Ca0.02) and Re120 Ca0.02 β6.4, f·We ≥ 1, which reverses the k⁴ term. The ROM would then be ill-posed at short waves.
+- **Stiffness:** even f·We ≈ 0.5–0.8, the value in 15 cases at Re ≥ 80, is a stiff fourth-order correction for the explicit ROM.
+- **Not identifiable:** adding e and f moves the median d from 0.13 to 0.48, so the coefficients trade off against each other. Over a finite band, the extra powers of k mainly bend the fitted curve.
+
+**Implications for the flat MLP:**
+- The λ_lin = 10 MLPs reach a growth error of about 0.10 at Re120 Ca0.01 β45, close to the (a, b, c, d) bound of 0.075. q_xx raises that bound.
+- Next step: q_xx at σ 0.5 as an input, with the eξ_xx term in the linearisation of the OS penalty (`losses.py`) and in `FlatMLPClosure`. h_xxx is left out.
+- The a priori ablation found almost no gain from q_xx for ΔM_x and ΔT_w (`mlp-heldout-eval.md`), so any gain would come through the OS constraint. That has to be shown on the combs and in the broadband runs.
+
 ## Comb-forced DNS across Re (D3: B.5, B.7, B.8 from the DNS)
 
 _17 Nov 2026. Runs: `dns/comb/` (jobs 51592372–76, `bala1s-b`), data in `$THINFILM_STORE/datasets/BasC/DNS/comb/<case>/`. Analysis: `analysis/orr_sommerfeld/comb_dns/analyse_comb.py` (job 51787456), output `comb_fits.csv`, `comb_modes_<case>.csv`, `comb_growth_<case>.png` in `$THINFILM_STORE/analysis/orr_sommerfeld/comb_dns/`. Instructions: `docs/plans/comb-dns-instructions.md`._
