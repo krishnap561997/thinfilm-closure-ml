@@ -43,7 +43,8 @@ def dispersion_residual(L, tgt, sigma):
 def disp_general(k, om, Re, We, cotb, g, lay):
     """Augmented relation for a closure with any inputs (12 Dec 2026, neighbourhood inputs). g (n, nin): dS/du_j at
     the flat film (flat-film subtraction included); lay: kind of each column, (field, sigma or offset a). A local or
-    offset input of h contributes k e^{ika} g, of q omega e^{ika} g; a D_G(sigma) derivative its Gaussian factor."""
+    offset input of h contributes k e^{ika} g, of q omega e^{ika} g; a D_G(sigma) derivative its Gaussian factor
+    (q_xx: -omega k^2 G_sigma, the e term of analysis/orr_sommerfeld/linear_targets_ext.py; no long-wave part)."""
     G = -0.6 + 3.0 * cotb / Re
     lav = 1j / We * k ** 4 + (2 * om / Re + 1j * G) * k ** 2 + (2j * om - 9 / Re) * k + (3 * om / Re - 1j * om ** 2)
     clo = 0
@@ -53,9 +54,9 @@ def disp_general(k, om, Re, We, cotb, g, lay):
             clo = clo + gj * k * (torch.exp(1j * k * v) if v else 1)
         elif kind == "q":
             clo = clo + gj * om * (torch.exp(1j * k * v) if v else 1)
-        elif kind in ("hx", "qx", "hxx"):
+        elif kind in ("hx", "qx", "hxx", "qxx"):
             Gs = torch.exp(-(k * v) ** 2 / 2)
-            clo = clo + gj * Gs * {"hx": 1j * k ** 2, "qx": 1j * om * k, "hxx": -k ** 3}[kind]
+            clo = clo + gj * Gs * {"hx": 1j * k ** 2, "qx": 1j * om * k, "hxx": -k ** 3, "qxx": -om * k ** 2}[kind]
     return lav + clo
 
 

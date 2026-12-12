@@ -50,6 +50,9 @@ target, σ = 0.5 cache, λ_lin = 10.
   up or drains. The broadband seed spread (± 0.049) is large, so the decision uses seed means and per-case signs,
   not one number.
 
+**Side test, q_xx as an input (12 Dec, job 55452510; explainer §4.6):** adding q_xx to "both" makes the held-out
+NRMSE worse (0.248 → 0.262), so the plan continues with "both" unchanged.
+
 ## 3. Order, cost and limits
 
 S1 (half a day of code, ~10 min GPU) → S2 + S3 (about a day) → S4 (an hour of CPU) → S5 (one bala1s-b array,

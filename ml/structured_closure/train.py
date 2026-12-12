@@ -17,7 +17,7 @@ Early stopping (--val_bursts m --patience P): every m-th burst of each training 
 set; training stops after P validation checks without improvement and keeps the best-validation weights. The
 evaluation (held-out) cases are never used for stopping.
 
---nbr {ms,off,both} (--model mlp, 2D-record targets; docs/plans/nbr-inputs-rom-plan.md): neighbourhood inputs
+--nbr {ms,off,both,qxx,both_qxx} (--model mlp, 2D-record targets; docs/plans/nbr-inputs-rom-plan.md): neighbourhood inputs
 (data.nbr_layout) between h_xx and Re; the OS term then uses the general linearisation (losses.lin_loss_g).
 
 Output: $THINFILM_STORE/codes/ml-models/structured_closure/runs/<name>/
@@ -51,7 +51,7 @@ def build(cases, a, dev):
         nt, nx = d["h"].shape
         arr = {k: d[k].ravel() for k in keys}
         if a.nbr != "none":
-            arr["ex"] = np.stack([v.ravel() for v in D.nbr_columns(c, d, a.nbr, a.x0, a.t0, a.stride)], 1)
+            arr["ex"] = np.stack([v.ravel() for v in D.nbr_columns(c, d, a.nbr, a.x0, a.t0, a.stride, a.sigma)], 1)
         ok = np.ones(nt * nx, bool)
         for v in arr.values():
             ok &= np.isfinite(v) if v.ndim == 1 else np.isfinite(v).all(1)
@@ -277,7 +277,7 @@ def main():
     ap.add_argument("--mlp_depth", type=int, default=2)
     ap.add_argument("--nbr", choices=D.NBR, default="none",
                     help="--model mlp: neighbourhood inputs (data.nbr_layout): sigma-1 derivatives (ms), h and q at "
-                         "x +- 1, 2, 3 (off), or both; none = the 8 local inputs")
+                         "x +- 1, 2, 3 (off), or both; qxx: + q_xx at the local sigma; both_qxx: both + q_xx; none = the 8 local inputs")
     ap.add_argument("--target", choices=D.TARGETS + ("burst",), default="mxtw", help="training target S (data.TARGETS, or burst)")
     ap.add_argument("--lam_win", type=float, default=1.0, help="burst: weight of the window term")
     ap.add_argument("--lam_one", type=float, default=0.1, help="burst: weight of the one-step term")

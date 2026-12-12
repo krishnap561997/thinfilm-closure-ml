@@ -128,7 +128,7 @@ class FlatExactMLP(nn.Module):
         width of the local derivatives (for the general linearisation only)."""
         super().__init__()
         import data as D
-        en, ek = D.nbr_layout(nbr)
+        en, ek = D.nbr_layout(nbr, sigma)
         self.nbr, self.n_ex = nbr, len(en)
         self.NAMES = FlatExactMLP.NAMES[:5] + en + FlatExactMLP.NAMES[5:]
         self.lay = [("h", 0.0), ("q", 0.0), ("hx", sigma), ("qx", sigma), ("hxx", sigma)] + ek + \

@@ -12,6 +12,7 @@
 #   SWEEP=paperseeds sbatch --export=ALL --array=0-11%2 ml/structured_closure/run_sweep.sh # no-OS lumped s1-4, dC+OS s2-4, ext22 lumped s0-4
 #   SWEEP=nbrcheck sbatch --export=ALL --array=0-1%2 ml/structured_closure/run_sweep.sh # --nbr none reproduction + --nbr both seed 0
 #   SWEEP=nbr sbatch --export=ALL --array=0-1%2 ml/structured_closure/run_sweep.sh      # --nbr both seeds 1-2 (SEED0, NBR to change)
+#   SWEEP=qxx sbatch --export=ALL --array=0-5%2 ml/structured_closure/run_sweep.sh       # q_xx input: --nbr qxx and both_qxx, seeds 0-2
 #   SWEEP=noos sbatch --export=ALL --array=0-1%2 ml/structured_closure/run_sweep.sh   # sigma 0.5, no OS constraint: dC, lumped
 #   SWEEP=burst sbatch --export=ALL --time=02:00:00 --array=0-3%2 ml/structured_closure/run_sweep.sh # burst window + one-step loss
 #   SWEEP=burst EPOCHS=400 ES=1 sbatch --export=ALL --time=02:00:00 --array=0-3%2 ml/structured_closure/run_sweep.sh  # longer, early stop
@@ -57,6 +58,10 @@ elif [ "${SWEEP:-base}" = nbrcheck ]; then      # SWEEP=nbrcheck (12 Dec, nbr-in
 elif [ "${SWEEP:-base}" = nbr ]; then           # SWEEP=nbr (12 Dec): lumped sigma 0.5, lam_lin 10, --nbr ${NBR:-both}; task i = seed SEED0+i (default 1)
   sigma=0.5; lam_lin=10; lam_F=0; lam_P=0; SEED=$(( ${SEED0:-1} + i )); EXTRA="--model mlp --lr 1e-2 --target lumped --nbr ${NBR:-both}"
   name="mlp_lumped_nbr${NBR:-both}_s${sigma}_L${lam_lin}_seed${SEED}"
+elif [ "${SWEEP:-base}" = qxx ]; then           # SWEEP=qxx (12 Dec, OS B.8 extended fit): lumped sigma 0.5, lam_lin 10, q_xx input;
+  sigma=0.5; lam_lin=10; lam_F=0; lam_P=0; SEED=$(( i % 3 ))   # tasks 0-2 = --nbr qxx seeds 0-2, 3-5 = --nbr both_qxx seeds 0-2
+  NB=(qxx qxx qxx both_qxx both_qxx both_qxx); EXTRA="--model mlp --lr 1e-2 --target lumped --nbr ${NB[$i]}"
+  name="mlp_lumped_nbr${NB[$i]}_s${sigma}_L${lam_lin}_seed${SEED}"
 elif [ "${SWEEP:-base}" = noos ]; then          # SWEEP=noos (9 Dec): flat MLP, sigma 0.5, lam_lin 0 (flat-film constraint only); task 0 = dC target, 1 = lumped
   sigma=0.5; lam_lin=0; lam_F=0; lam_P=0
   if [ "$i" = 0 ]; then EXTRA="--model mlp --lr 1e-2"; name="mlp_s${sigma}_L0_seed${SEED}"

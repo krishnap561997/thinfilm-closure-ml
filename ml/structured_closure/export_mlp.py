@@ -36,6 +36,8 @@ def export_mlp(run):
     cf = os.path.join(out, "sc_flatmlp.txt")
     txt = f"flat_mlp = {fn}\nsigma = {cfg['sigma']}\n"
     if getattr(m, "n_ex", 0):      # neighbourhood inputs (train.py --nbr): second derivative width and offsets
+        if D.nbr_has(m.nbr, "qxx"):   # 12 Dec: FlatMLPClosure (C++) has no q_xx input yet
+            raise NotImplementedError(f"--nbr {m.nbr}: q_xx is not implemented in the ROM's FlatMLPClosure")
         _, kinds = D.nbr_layout(m.nbr)
         offs = sorted({v for k, v in kinds if k == "h"})
         txt += f"# neighbourhood inputs (--nbr {m.nbr}): input names *_s<sigma2> and h_/q_ m|p <offset in h_N>\n"

@@ -271,6 +271,7 @@ Median growth error per δ_lin bin, number of cases below 10% and median k_r err
 - The λ_lin = 10 MLPs reach a growth error of about 0.10 at Re120 Ca0.01 β45, close to the (a, b, c, d) bound of 0.075. q_xx raises that bound.
 - Next step: q_xx at σ 0.5 as an input, with the eξ_xx term in the linearisation of the OS penalty (`losses.py`) and in `FlatMLPClosure`. h_xxx is left out.
 - The a priori ablation found almost no gain from q_xx for ΔM_x and ΔT_w (`mlp-heldout-eval.md`), so any gain would come through the OS constraint. That has to be shown on the combs and in the broadband runs.
+- **Result (job 55452510; `docs/explainers/2026-12-12-using-the-correlations-explainer.md` §4.6):** on the base model, q_xx lowers the OS loss 2.5× and the held-out growth error from 0.078 to 0.053. The held-out NRMSE stays at 0.290. On top of the neighbourhood inputs ("both"), q_xx makes the held-out NRMSE worse (0.248 → 0.262, 7 of 7 cases) and leaves the OS fit unchanged: the offset inputs already give that short-wave freedom. q_xx is not ported to the ROM.
 
 ## Comb-forced DNS across Re (D3: B.5, B.7, B.8 from the DNS)
 

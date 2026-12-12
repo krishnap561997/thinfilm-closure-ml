@@ -128,19 +128,29 @@ def lumped_target(case, x0=50.0, t0=300.0, stride=8, w=LUMPED_W):
 
 # Neighbourhood inputs (12 Dec 2026, docs/plans/nbr-inputs-rom-plan.md; probe nbr_probe.py): "ms" adds h_x, q_x, h_xx
 # at NBR_SIGMA; "off" adds h, q at x + a for a in NBR_OFFSETS (h_N; linear interpolation between training points,
-# NaN where x + a leaves the window); "both" adds both, in that order.
-NBR = ("none", "ms", "off", "both")
+# NaN where x + a leaves the window); "both" adds both, in that order. "qxx" (12 Dec, OS B.8 extended fit) adds q_xx at the
+# local sigma (cache v2, zero-sum c0 correction); "both_qxx" = q_xx + "both". Column order: q_xx, ms, offsets.
+NBR = ("none", "ms", "off", "both", "qxx", "both_qxx")
 NBR_SIGMA = 1.0
 NBR_OFFSETS = (-3.0, -2.0, -1.0, 1.0, 2.0, 3.0)
 
 
-def nbr_layout(nbr):
-    """(names, kinds) of the extra inputs, in column order; kind = (field, sigma or offset) as in losses.disp_general."""
+def nbr_has(nbr, part):
+    """Does variant nbr contain part ("qxx", "ms" or "off")?"""
+    return {"qxx": nbr in ("qxx", "both_qxx"), "ms": nbr in ("ms", "both", "both_qxx"),
+            "off": nbr in ("off", "both", "both_qxx")}[part]
+
+
+def nbr_layout(nbr, sigma=0.5):
+    """(names, kinds) of the extra inputs, in column order; kind = (field, sigma or offset) as in losses.disp_general.
+    sigma: width of the local derivatives (q_xx)."""
     names, kinds = [], []
-    if nbr in ("ms", "both"):
+    if nbr_has(nbr, "qxx"):
+        names += ["q_xx"]; kinds += [("qxx", sigma)]
+    if nbr_has(nbr, "ms"):
         s = f"{NBR_SIGMA:g}".replace(".", "p")
         names += [f"h_x_s{s}", f"q_x_s{s}", f"h_xx_s{s}"]; kinds += [("hx", NBR_SIGMA), ("qx", NBR_SIGMA), ("hxx", NBR_SIGMA)]
-    if nbr in ("off", "both"):
+    if nbr_has(nbr, "off"):
         for a in NBR_OFFSETS:
             t = ("p" if a > 0 else "m") + f"{abs(a):g}".replace(".", "p")
             names += [f"h_{t}", f"q_{t}"]; kinds += [("h", a), ("q", a)]
@@ -156,13 +166,35 @@ def shift(F, s):
     return out
 
 
-def nbr_columns(case, d, nbr, x0=50.0, t0=300.0, stride=8):
-    """Extra input columns (list of (nt, nx) arrays, order of nbr_layout) for a load_case dict d."""
+def load_qxx(case, sigma=0.5, x0=50.0, t0=300.0, stride=8):
+    """q_xx = D_G(sigma) second derivative of q (cache v2) on the load_case points, minus c0 * q (zero-sum operator,
+    as h_xx in load_case); cached as npz."""
+    d = os.path.join(BASE, "data", "qxx_" + tag(sigma, x0, t0, stride)); fn = os.path.join(d, f"{case}.npz")
+    if os.path.exists(fn):
+        return np.load(fn)["q_xx"]
+    import h5py
+    with h5py.File(os.path.join(CACHE, f"{case}.h5")) as f:
+        x, t = f["x"][:], f["t"][:]
+        ix = np.where((x > x0) & (x < x[0] + 0.95 * (x[-1] - x[0])))[0][::stride]
+        it = np.where(t >= t0 - 1e-9)[0]
+        rd = lambda ds: ds[it[0]:it[-1] + 1][it - it[0]][:, ix].astype(np.float64)
+        q, qxx = rd(f["q"]), rd(f["s" + f"{sigma:g}".replace(".", "p")]["q_xx"])
+        dx = float(x[1] - x[0])
+    out = (qxx - c0_second(sigma, dx) * q).astype(np.float32)
+    os.makedirs(d, exist_ok=True)
+    np.savez(fn, q_xx=out)
+    return out
+
+
+def nbr_columns(case, d, nbr, x0=50.0, t0=300.0, stride=8, sigma=0.5):
+    """Extra input columns (list of (nt, nx) arrays, order of nbr_layout) for a load_case dict d (local sigma)."""
     cols = []
-    if nbr in ("ms", "both"):
+    if nbr_has(nbr, "qxx"):
+        cols += [load_qxx(case, sigma, x0, t0, stride)]
+    if nbr_has(nbr, "ms"):
         d1 = load_case(case, NBR_SIGMA, x0, t0, stride, "mxtw")
         cols += [d1["h_x"], d1["q_x"], d1["h_xx"]]
-    if nbr in ("off", "both"):
+    if nbr_has(nbr, "off"):
         dxs = float(np.median(np.diff(d["x"])))
         for a in NBR_OFFSETS:
             cols += [shift(d["h"], a / dxs), shift(d["q"], a / dxs)]

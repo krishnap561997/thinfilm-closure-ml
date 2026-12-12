@@ -207,6 +207,54 @@ base inputs this gives the same penalty as `train.py`: 2.0514974594e-01 both way
 - **Caveat:** still a priori. Next: the ROM implementation and the a posteriori tests
   (`docs/plans/nbr-inputs-rom-plan.md`).
 
+### 4.6 q_xx as an extra input (job 55452510, 12 Dec)
+
+**Why.** The extended linear fit (`docs/results/orr-sommerfeld.md`, "Extended fit: q_xx and h_xxx") showed that a
+q_xx term in the closure's linear part fixes the short-wave OS fit: 84 of 85 cases under 10% growth error over the
+full band, against 52 without it. h_xxx was ruled out, because it cancels up to 130% of capillarity.
+
+**What.** Two new input variants:
+- `train.py --nbr qxx`: the 8 base inputs plus q_xx at the local σ 0.5, from cache v2 with the zero-sum c0
+  correction (`data.load_qxx`);
+- `--nbr both_qxx`: q_xx plus the "both" neighbourhood inputs.
+
+In the OS penalty, q_xx contributes −ω k² G_σ(k) to the linear response (`losses.disp_general`). This term matches
+the extended-fit polynomial.
+
+**Runs.** `SWEEP=qxx`: lumped target, σ 0.5, λ_lin = 10, seeds 0–2 for each variant. The settings otherwise equal
+those of base and "both".
+
+| variant (λ_lin = 10, 3 seeds) | held-out NRMSE | training NRMSE | final OS loss | held-out k_i error mean / max |
+|---|---|---|---|---|
+| base | 0.290 ± 0.003 | 0.193 | 3.2e-4 | 0.078 / 0.155 |
+| base + q_xx | 0.290 ± 0.015 | 0.191 | 1.3e-4 | 0.053 / 0.108 |
+| both | **0.248 ± 0.009** | 0.151 | 4.0e-5 | **0.036** / 0.100 |
+| both + q_xx | 0.262 ± 0.011 | 0.151 | 4.5e-5 | 0.047 / 0.142 |
+
+| held-out case (seed mean NRMSE / k_i error) | base | base + q_xx | both | both + q_xx |
+|---|---|---|---|---|
+| Re20 Ca0.01 β45 | 0.345 / 0.029 | 0.335 / 0.024 | 0.327 / 0.013 | 0.337 / 0.015 |
+| Re40 Ca0.04 β45 | 0.235 / 0.033 | 0.233 / 0.031 | 0.165 / 0.025 | 0.195 / 0.020 |
+| Re80 Ca0.005 β6.4 | 0.851 / 0.055 | 0.871 / 0.042 | 0.798 / 0.033 | 0.805 / 0.033 |
+| Re80 Ca0.01 β90 | 0.119 / 0.048 | 0.116 / 0.029 | 0.075 / 0.014 | 0.079 / 0.015 |
+| Re120 Ca0.01 β45 | 0.124 / 0.108 | 0.117 / 0.061 | 0.073 / 0.020 | 0.084 / 0.026 |
+| Re120 Ca0.02 β90 | 0.147 / 0.137 | 0.147 / 0.101 | 0.119 / 0.079 | 0.125 / 0.142 |
+| Re200 Ca0.01 β6.4 | 0.208 / 0.134 | 0.213 / 0.082 | 0.176 / 0.067 | 0.212 / 0.079 |
+
+**On the base model, q_xx gives only the predicted linear gain:**
+- The OS loss is 2.5 times lower, and the held-out growth error is about a third lower.
+- The held-out NRMSE does not change. The seed spread grows from 0.003 to 0.015.
+
+**On top of "both", q_xx is redundant:**
+- The held-out NRMSE gets worse, 0.248 → 0.262, worse in 7 of 7 cases, and the OS loss does not fall.
+- The likely reason: the offset inputs enter the linear response with factors e^{ika}, so they already give the
+  short-wave freedom that q_xx would add.
+- "both" alone fits OS better (growth error 0.036) than base + q_xx (0.053).
+
+**Decision:** q_xx is not ported to the ROM. `export_mlp.py` refuses q_xx models, and the variants stay in the code
+as a documented negative result. The neighbourhood plan (`docs/plans/nbr-inputs-rom-plan.md`, S2–S5) continues
+with "both".
+
 ## 5. Ideas 3 and 4 (not planned yet)
 
 - **Train where the errors are.** The model error is carried with the waves and sits on the front and the ripples
