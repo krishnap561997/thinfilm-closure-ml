@@ -1,0 +1,120 @@
+# Using the space-time correlations to improve the lumped MLP (12 Dec 2026)
+
+What the 11 Dec correlation study implies for the ML closure, and what we plan to try. Evidence:
+`2026-12-11-closure-spacetime-correlations-explainer.md` §9. Plan with tasks, gates and costs:
+`docs/plans/comoving-target-neighbourhood-plan.md`. Nothing here has been run yet.
+
+**Contents**
+1. What we learned, in five lines
+2. What to drop
+3. Idea 1: average the target along the waves, not at a fixed point
+4. Idea 2: a wider neighbourhood in x
+5. Ideas 3 and 4 (not planned yet)
+6. A note on ΔP_x
+
+---
+
+## 1. What we learned, in five lines
+
+1. **No memory.** Adding the state up to 2 time units earlier never improves the prediction of S, ΔM_x or ΔT_w
+   (R² change −0.013 to +0.001).
+2. **Frozen patterns.** In the frame moving with the waves every term keeps its pattern (correlation 0.94–1.00 over
+   0.5 time units on the bursts; ΔM_x and ΔT_w lose correlation over 2 time units exactly as h does).
+3. **Slope, not height.** The terms correlate with h_x (±0.6–0.7), not with h (≈ 0); they sit on the steep front
+   and the ripples ahead of the crest.
+4. **Local.** The local state explains R² 0.96–1.00 of ΔM_x and ΔT_w and 0.83–0.995 of S.
+5. **The unexplained part of S has a fast, noisy piece.** About 10 % of e_S decorrelates within 0.1 time units
+   (∂ₜq noise). The rest is carried with the waves; it sits on the front and the ripples.
+
+## 2. What to drop
+
+- **History inputs or recurrent models** (LSTM, lagged states, neural ODE memory): point 1.
+- **Fixed-point time windows** (the burst/window targets, 7–9 Dec): at Δ = 0.49 a window at fixed x keeps 76 % of
+  S but only 43 % of e_S. It removes noise, but also real pattern, because the waves move through the window. That is
+  why it gave no gain.
+
+## 3. Idea 1: average the target along the waves, not at a fixed point
+
+### 3.1 Why
+
+The noise in S comes from ∂ₜq and decorrelates in about 0.1. The signal is a pattern that moves at speed c and
+barely changes for 0.5 or more (point 2). A window at fixed x mixes different parts of the wave. A window that moves
+with the wave sees the same part of the wave throughout, so it should average the noise away and keep the signal.
+
+### 3.2 The target
+
+Along the line X(s) = x₀ + c s, t = t₀ + s, the chain rule gives dq/ds = ∂ₜq + c ∂ₓq. Integrating the q-equation
+∂ₜq = RHS_ROM − S along the line from s = −Δ to Δ:
+
+$$Y^{c}_\Delta = \frac{1}{2\Delta}\int_{-\Delta}^{\Delta} S\,ds
+ = \frac{1}{2\Delta}\int_{-\Delta}^{\Delta}\big[\mathrm{RHS}_{\mathrm{ROM}} + c\,\partial_x q\big]\,ds
+ - \frac{q(X(\Delta),t_0+\Delta) - q(X(-\Delta),t_0-\Delta)}{2\Delta}.$$
+
+- It is exact; no approximation is made in deriving it.
+- Only the last term involves a time difference, and it is divided by 2Δ, not by dt. With dt ≈ 0.001–0.003 and
+  2Δ = 0.5, its noise is 100–500 times smaller than in the one-step target.
+- The model side is the same average of S_θ along the line, (1/2Δ) Σ_k w_k S_θ(u(X(s_k), t₀ + s_k)). Storing the
+  inputs already interpolated along the line keeps the data layout of the existing window loss, so `train.py
+  --target burst` can train on it unchanged.
+- The fixed-x window of 7 Dec is the case c = 0.
+
+### 3.3 What can go wrong
+
+- **One c per case.** Large solitary waves travel faster than small ones, so with one c some waves drift through the
+  window. The correlation study measures this: the ridge correlation at τ = 0.5 is 0.94 median but 0.60 in the
+  worst case. If the gate fails, a local c(x, t) is the next step.
+- **Fewer training cases.** Bursts exist only for the 14 training cases (the extended split has 25).
+- **The old confound.** The earlier burst models also trained on different data (in-situ bursts against the 2D
+  record). This time the plan includes a control: the one-step target on the same burst data.
+
+### 3.4 How we decide
+
+A cheap gate before any training (plan §A2): the co-moving window should keep ≥ 90 % of the variance of S but much
+less of e_Sθ. Then 14 short training runs and the usual a posteriori tests (broadband, dense restarts, oracle,
+uniform film / comb / OS).
+
+## 4. Idea 2: a wider neighbourhood in x
+
+### 4.1 Why
+
+In the memory test, adding the state at x ± cτ (a neighbourhood ~0.5–1 h_N wide) raised R² for S by +0.005 on
+the bursts and by +0.016–0.024 on the dense runs. The terms also correlate most strongly with the wave shape about
+3 h_N downstream (§9.3 of the 11 Dec explainer). The current inputs are pointwise: h, q and Gaussian derivatives at
+σ 0.5.
+
+### 4.2 Variants
+
+- **Multi-scale:** h_x, q_x, h_xx also at a wider σ (1.5). The ROM already has the operator; one more call.
+- **Offsets:** h and q at x ± 1, 2, 3 h_N (integer shifts on the ROM grid).
+
+The flat-film exactness carries over: subtract N at the flat state with every offset value equal to h (and h³ for
+q) and every derivative zero. The OS penalty needs the linearisation of the new inputs: an offset a gives a factor
+e^{ika}, a Gaussian derivative at σ gives ik e^{−k²σ²/2}.
+
+### 4.3 Why only a probe first
+
+The evidence is a small a priori gain, for S only. The older neighbour-stencil MLP for the ΔC targets
+(`docs/results/dpx-closure.md`) brought no clear gain either. Changing the ROM (C++ FlatMLPClosure, export, OS
+linearisation, safeguard) costs one to two days. So the plan trains the variants a priori first (12 short runs) and
+touches the ROM only if the gain is several times the seed spread.
+
+## 5. Ideas 3 and 4 (not planned yet)
+
+- **Train where the errors are.** The model error is carried with the waves and sits on the front and the ripples
+  (fig 5 of 11 Dec). An error that travels with a wave builds up a posteriori. Options: weight the loss or the
+  sampling by |h_x| or by the ripple region; add h_xxx as an input. The crest-conditioned error is also a sharper
+  diagnostic than global NRMSE. A small change, best tried after Idea 1.
+- **Cover more of the parameter space.** The closure is a function of the local state, so accuracy depends on which
+  states the training data contains, not on how finely time is sampled. The burst-trained local model drops to
+  R² 0.63 on the dense Ca 0.002 run, outside the burst cases' range. New (Re, Ca, β, wavenumber) DNS, e.g. the
+  periodic runs proposed for validation (argument doc, decision 5), would also be good training data. Long lead
+  time.
+
+## 6. A note on ΔP_x
+
+The in-situ ΔP_x of `closure_xt.py` fails the budget in about half the cases (11 Dec §9.1). It does not affect
+Ideas 1–2, which use the lumped S. On the cause: the I_p formula is the same as the 2D-record pipeline's. But
+`docs/results/dpx-closure.md` already found that a ΔP_x built with Savitzky–Golay h_xxx is mostly short-wave noise
+amplified by 1/We, which is why the pipeline moved to `delta_Px_ML_v2` (Gaussian derivatives, exact curvature).
+`closure_xt.py` uses the Savitzky–Golay h_xxx (through `closure_set`). That is the likeliest cause, to be checked
+against the 2D snapshots of the bursts before rerunning.
