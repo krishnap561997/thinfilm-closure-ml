@@ -3,7 +3,7 @@
 What the 11 Dec correlation study implies for the ML closure, and what we plan to try. Evidence:
 `2026-12-11-closure-spacetime-correlations-explainer.md` §9. Plan with tasks, gates and costs:
 `docs/plans/comoving-target-neighbourhood-plan.md`. Idea 1's gate has been run (§3.5: mixed, training not
-pursued); Idea 2's a priori probe is next.
+pursued); Idea 2's a priori probe passed (§4.4); the stability-penalty check is next.
 
 **Contents**
 1. What we learned, in five lines
@@ -140,6 +140,36 @@ The evidence is a small a priori gain, for S only. The older neighbour-stencil M
 (`docs/results/dpx-closure.md`) brought no clear gain either. Changing the ROM (C++ FlatMLPClosure, export, OS
 linearisation, safeguard) costs one to two days. So the plan trains the variants a priori first (12 short runs) and
 touches the ROM only if the gain is several times the seed spread.
+
+### 4.4 Probe result (job 55429987, 12 Dec)
+
+`ml/structured_closure/nbr_probe.py`: the lumped flat-film-exact MLP (64 × 2, tanh; same subtraction, weighting,
+optimiser and 100 epochs as `train.py --model mlp --target lumped`), **without the OS penalty** for every variant,
+trained on the 15 development cases and scored on the 7 held-out cases against the 2D-record lumped target. All
+variants use the same 4.6 M training and 2.2 M held-out points. The wider derivatives use σ = 1.0 (cached) instead of
+the planned 1.5. Results: `$BASE/runs_nbr/<variant>_seed<s>/metrics.json`; `nbr_probe.py --summary`.
+
+| variant | inputs | held-out NRMSE (mean ± sd, 3 seeds) | training NRMSE |
+|---|---|---|---|
+| base | h, q, h_x, q_x, h_xx (σ 0.5) + Re, Ca, β | 0.327 ± 0.012 | 0.187 |
+| ms | + h_x, q_x, h_xx at σ 1.0 | 0.297 ± 0.022 | 0.149 |
+| off | + h, q at x ± 1, ± 2, ± 3 h_N | 0.298 ± 0.038 | 0.145 |
+| **both** | ms + off | **0.258 ± 0.008** | 0.145 |
+
+Per held-out case (seed mean, base → both): Re20 0.47 → 0.38; Re40 Ca0.04 0.33 → 0.20; Re80 Ca0.005 β6.4
+0.85 → 0.79; Re80 β90 0.14 → 0.081; Re120 β45 0.13 → 0.074; Re120 Ca0.02 β90 0.15 → 0.13; Re200 β6.4
+0.21 → 0.17.
+
+- **Gate passed.** "both" lowers the held-out error by 0.069, about 6× the base's seed spread (gate: 3×), and
+  improves every held-out case. In R² terms about 0.89 → 0.93.
+- **It is information, not luck.** The training error falls just as clearly (0.187 → 0.145, tiny spread). The two
+  kinds of input add to each other: each alone gives about −0.03 with a large spread.
+- **Caveats.** (1) No OS penalty: this base (0.327) is worse than the current OS-trained lumped model (0.289), so
+  the gain must be re-measured with the penalty on. (2) A priori only, against the noisy 2D-record target. (3) Three
+  seeds.
+
+**Next (plan B2, step 1):** the linearisation of the new inputs in the OS penalty, then base and "both" retrained
+with λ_lin = 10 (3 seeds each). Only if the gain holds: the ROM implementation and the a posteriori tests.
 
 ## 5. Ideas 3 and 4 (not planned yet)
 
