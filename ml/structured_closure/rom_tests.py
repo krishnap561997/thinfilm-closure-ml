@@ -86,7 +86,10 @@ def analyse(runs):
         m, cfg = load_run(os.path.join(D.BASE, "runs", base_run(run)))
         for c in COMB:
             d = os.path.join(base, f"comb_{c}")
-            R, info = run_modes(d)
+            try:
+                R, info = run_modes(d)
+            except Exception as e:      # run not finished (no comb.txt / output yet)
+                print(f"comb {c}: not available ({type(e).__name__})"); continue
             if R is None:
                 print(f"comb {c}: {info}"); continue
             Re, Ca, b = float(c[2:5]), 0.01, math.radians(45); cotb = 1 / math.tan(b)
@@ -95,14 +98,21 @@ def analyse(runs):
             om = R[rel, 0]
             K, _ = osv.spatial_curve(om, Re, Ca, cotb)
             K = np.asarray(K)
-            with torch.enable_grad():
-                Lc = {k: v.detach() for k, v in m.linear(torch.tensor(D.pfeat(Re, Ca, b), dtype=torch.float64), Re, cotb).items()}
+            pf = torch.tensor(D.pfeat(Re, Ca, b), dtype=torch.float64)
+            if getattr(m, "n_ex", 0):   # neighbourhood inputs: general linearisation (losses.disp_general)
+                from losses import disp_general
+                with torch.enable_grad():
+                    g = m.linear_g(pf[None, :]).detach().double()
+                T = lambda v: torch.tensor([[v]], dtype=torch.float64)  # noqa: E731
+                Fn = lambda kk: disp_general(kk[None, :], omt[None, :], T(Re), T(Re * Ca), T(cotb), g, m.lay)[0]  # noqa: E731
+            else:
+                with torch.enable_grad():
+                    Lc = {k: v.detach() for k, v in m.linear(pf, Re, cotb).items()}
+                Fn = lambda kk: disp_F(kk, omt, Re, Re * Ca, cotb, Lc, cfg["sigma"])  # noqa: E731
             k = torch.tensor(K); omt = torch.tensor(om)
             for _ in range(10):
                 eps = 1e-6 * k.abs()
-                F0 = disp_F(k, omt, Re, Re * Ca, cotb, Lc, cfg["sigma"])
-                dF = (disp_F(k + eps, omt, Re, Re * Ca, cotb, Lc, cfg["sigma"]) - disp_F(k - eps, omt, Re, Re * Ca, cotb, Lc, cfg["sigma"])) / (2 * eps)
-                k = k - F0 / dF
+                k = k - Fn(k) / ((Fn(k + eps) - Fn(k - eps)) / (2 * eps))
             gm = np.max(-K.imag)
             rom_g = R[rel, 1]          # run_modes: slope of ln|A| over x = spatial growth -k_i
             e_os = np.abs(rom_g - (-K.imag)) / gm; e_an = np.abs(rom_g - (-k.numpy().imag)) / gm
