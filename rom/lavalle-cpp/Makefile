@@ -30,5 +30,8 @@ purge: clean
 .PHONY: all clean purge
 
 # Check the ML hook against Python (see rom/lavalle-cpp/README.md, "ML closure")
+flatmlp_check: tools/flatmlp_check.cpp src/closures/structured_closure.cpp src/ml/ml_closure.cpp src/numerics/derivatives.cpp include/closures/structured_closure.hpp
+	g++ $(CXXFLAGS) tools/flatmlp_check.cpp src/closures/structured_closure.cpp src/ml/ml_closure.cpp src/numerics/derivatives.cpp -o $@
+
 ml_check: tools/ml_check.cpp src/ml/ml_closure.cpp src/numerics/derivatives.cpp include/ml/ml_closure.hpp
 	g++ $(CXXFLAGS) tools/ml_check.cpp src/ml/ml_closure.cpp src/numerics/derivatives.cpp -o $@

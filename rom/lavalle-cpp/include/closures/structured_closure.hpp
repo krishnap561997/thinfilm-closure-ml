@@ -41,6 +41,12 @@ private:
 //   S = N(h, q, h_x, q_x, h_xx, Re, Ca, angle) - N(h, h^3, 0, 0, 0, Re, Ca, angle), added to the q-equation as -S.
 // Gradients: zero-sum D_G(sigma) (gauss_deriv_hN), as in training.  The flux stays Lavalle's.
 // Config (third argument): flat_mlp = <file in MLP format>, sigma = <h_N>.  Export: ml/structured_closure/export_mlp.py
+// Neighbourhood inputs (12 Dec 2026, train.py --nbr; docs/plans/nbr-inputs-rom-plan.md), by input name:
+//   h_x_s<t>, q_x_s<t>, h_xx_s<t>   zero-sum D_G(sigma2) derivatives, config key sigma2 = <h_N>
+//   h_m<a>, h_p<a>, q_m<a>, q_p<a>  h, q at x -+ a (h_N), linear interpolation between cells; where x + a leaves the
+//                                   interior the index is clamped to the first / last interior cell
+// The flat reference sets offset h to the local h and offset q to h^3 (so N0 stays a function of the local h).
+// Safeguard: clip_<name> for the sigma2 derivatives; offset h, q are clamped with clip_h, clip_dq.
 class MLP;
 class FlatMLPClosure {
 public:
@@ -72,5 +78,12 @@ private:
     double fadeh1_ = 0, fadeh2_ = 0; bool fadeh_ = false;
     double env_weight(double h, double q) const;
     double n0_of(double h, const Parameters& p) const;
+    // Neighbourhood inputs (empty: the 8 local inputs only).
+    enum ExKind { EX_HX2, EX_QX2, EX_HXX2, EX_H, EX_Q };
+    struct Extra { std::string name; ExKind kind; double off; bool clip; double lo, hi; int pair; };  // pair: EX_Q -> its EX_H
+    std::vector<Extra> ex_; double sigma2_ = 0.0;
+    std::vector<Field> extra_fields(const Field& h, const Field& q, const Parameters& p) const;
+    // Flat-reference role of an input: EX_H (local or offset h -> h), EX_Q (q -> h^3), anything else -> 0 or parameter.
+    ExKind flat_kind(const std::string& n) const;
     static inline const FlatMLPClosure* active_ = nullptr;
 };

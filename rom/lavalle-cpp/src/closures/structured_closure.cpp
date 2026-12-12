@@ -100,9 +100,33 @@ FlatMLPClosure::FlatMLPClosure(const std::string& config_file, const Parameters&
     auto kv = read_kv(config_file);
     mlp_ = std::make_unique<MLP>(kv.at("flat_mlp"));
     if (kv.count("sigma")) sigma_ = std::stod(kv["sigma"]);
-    for (const auto& n : mlp_->inputs())
-        if (n != "h" && n != "q" && n != "h_x" && n != "q_x" && n != "h_xx" && n != "Re" && n != "Ca" && n != "angle")
-            throw std::runtime_error("FlatMLPClosure: unsupported input " + n);
+    if (kv.count("sigma2")) sigma2_ = std::stod(kv["sigma2"]);
+    auto num = [](std::string t) { std::replace(t.begin(), t.end(), 'p', '.'); std::size_t k = 0;
+                                   const double v = std::stod(t, &k); if (k != t.size()) throw std::invalid_argument(t); return v; };
+    for (const auto& n : mlp_->inputs()) {
+        if (n == "h" || n == "q" || n == "h_x" || n == "q_x" || n == "h_xx" || n == "Re" || n == "Ca" || n == "angle") continue;
+        Extra e{n, EX_H, 0.0, false, 0.0, 0.0, -1};
+        bool ok = false;
+        try {
+            for (const auto& [pre, kind] : {std::pair<std::string, ExKind>{"h_xx_s", EX_HXX2}, {"h_x_s", EX_HX2}, {"q_x_s", EX_QX2}})
+                if (n.rfind(pre, 0) == 0) {
+                    if (!(sigma2_ > 0.0) || std::abs(num(n.substr(pre.size())) - sigma2_) > 1e-12)
+                        throw std::runtime_error("FlatMLPClosure: input " + n + " needs sigma2 = " + n.substr(pre.size()));
+                    e.kind = kind; ok = true; break;
+                }
+            if (!ok && n.size() > 3 && (n[0] == 'h' || n[0] == 'q') && n[1] == '_' && (n[2] == 'm' || n[2] == 'p')) {
+                e.kind = (n[0] == 'h') ? EX_H : EX_Q; e.off = (n[2] == 'm' ? -1.0 : 1.0) * num(n.substr(3)); ok = true;
+            }
+        } catch (const std::invalid_argument&) { ok = false; }
+        if (!ok) throw std::runtime_error("FlatMLPClosure: unsupported input " + n);
+        ex_.push_back(e);
+    }
+    for (auto& e : ex_)
+        if (e.kind == EX_Q) {
+            for (std::size_t k = 0; k < ex_.size(); ++k)
+                if (ex_[k].kind == EX_H && ex_[k].off == e.off) e.pair = int(k);
+            if (e.pair < 0) throw std::runtime_error("FlatMLPClosure: input " + e.name + " without its h input");
+        }
     // flat-film table (n0_table = 0 disables it and evaluates N(h, h^3, 0, 0, 0) per cell, as before)
     const bool tab = !kv.count("n0_table") || std::stoi(kv["n0_table"]) != 0;
     if (tab) {
@@ -111,8 +135,10 @@ FlatMLPClosure::FlatMLPClosure(const std::string& config_file, const Parameters&
         Field hh(nt_), h3(nt_), zero(nt_, 0.0);
         for (int j = 0; j < nt_; ++j) { hh[j] = (j == below) ? 1.0 : t0_ + j * tdh_; h3[j] = hh[j] * hh[j] * hh[j]; }
         std::vector<const double*> c0;
-        for (const auto& n : mlp_->inputs())
-            c0.push_back(n == "h" ? hh.data() : n == "q" ? h3.data() : (n == "Re" || n == "Ca" || n == "angle") ? nullptr : zero.data());
+        for (const auto& n : mlp_->inputs()) {
+            const ExKind k = flat_kind(n);
+            c0.push_back(k == EX_H ? hh.data() : k == EX_Q ? h3.data() : (n == "Re" || n == "Ca" || n == "angle") ? nullptr : zero.data());
+        }
         n0_.resize(nt_);
         for (int j = 0; j < nt_; ++j) n0_[j] = mlp_->eval(c0, j, p);
     }
@@ -123,6 +149,15 @@ FlatMLPClosure::FlatMLPClosure(const std::string& config_file, const Parameters&
             std::istringstream ss(kv[cname[k]]);
             if (!(ss >> clo_[k] >> chi_[k]) || !(clo_[k] < chi_[k])) throw std::runtime_error("FlatMLPClosure: bad " + std::string(cname[k]));
             clip_[k] = true; sg += std::string(" ") + cname[k] + " [" + std::to_string(clo_[k]) + ", " + std::to_string(chi_[k]) + "]";
+        }
+    for (auto& e : ex_)
+        if (e.kind == EX_HX2 || e.kind == EX_QX2 || e.kind == EX_HXX2) {
+            const std::string key = "clip_" + e.name;
+            if (kv.count(key)) {
+                std::istringstream ss(kv[key]);
+                if (!(ss >> e.lo >> e.hi) || !(e.lo < e.hi)) throw std::runtime_error("FlatMLPClosure: bad " + key);
+                e.clip = true; sg += " " + key;
+            }
         }
     if (kv.count("taper_h")) {
         std::istringstream ss(kv["taper_h"]);
@@ -147,6 +182,7 @@ FlatMLPClosure::FlatMLPClosure(const std::string& config_file, const Parameters&
     desc_ = "Flat-film-exact source MLP: " + kv.at("flat_mlp") + ", sigma " + std::to_string(sigma_) +
             " (S = N(state) - N(h, h^3, 0, 0, 0))" +
             (tab ? ", N0 tabulated h " + std::to_string(t0_) + "-" + std::to_string(t0_ + (nt_ - 1) * tdh_) : ", N0 direct") +
+            (ex_.empty() ? "" : "; " + std::to_string(ex_.size()) + " neighbourhood inputs (sigma2 " + std::to_string(sigma2_) + ")") +
             (sg.empty() ? "" : "; safeguard:" + sg) + "\n";
 }
 
@@ -158,8 +194,10 @@ double FlatMLPClosure::n0_of(double h, const Parameters& p) const {
     }
     const double h3 = h * h * h, zero = 0.0;
     std::vector<const double*> c0;
-    for (const auto& n : mlp_->inputs())
-        c0.push_back(n == "h" ? &h : n == "q" ? &h3 : (n == "Re" || n == "Ca" || n == "angle") ? nullptr : &zero);
+    for (const auto& n : mlp_->inputs()) {
+        const ExKind k = flat_kind(n);
+        c0.push_back(k == EX_H ? &h : k == EX_Q ? &h3 : (n == "Re" || n == "Ca" || n == "angle") ? nullptr : &zero);
+    }
     return mlp_->eval(c0, 0, p);
 }
 
@@ -184,6 +222,42 @@ double FlatMLPClosure::env_weight(double h, double q) const {
 
 FlatMLPClosure::~FlatMLPClosure() = default;
 
+FlatMLPClosure::ExKind FlatMLPClosure::flat_kind(const std::string& n) const {
+    if (n == "h") return EX_H;
+    if (n == "q") return EX_Q;
+    for (const auto& e : ex_) if (e.name == n) return e.kind;
+    return EX_HX2;
+}
+
+std::vector<Field> FlatMLPClosure::extra_fields(const Field& h, const Field& q, const Parameters& p) const {
+    const int n = int(h.size()), lo = p.ng, hi = n - p.ng - 1;
+    std::vector<Field> out;
+    Field d2[3]; bool have[3] = {false, false, false};
+    for (const auto& e : ex_) {
+        if (e.kind == EX_HX2 || e.kind == EX_QX2 || e.kind == EX_HXX2) {
+            const int k = int(e.kind);
+            if (!have[k]) {
+                d2[k] = (e.kind == EX_HX2) ? gauss_deriv_hN(h, sigma2_, p.dx, 1) : (e.kind == EX_QX2) ? gauss_deriv_hN(q, sigma2_, p.dx, 1)
+                                                                                      : gauss_deriv_hN(h, sigma2_, p.dx, 2);
+                have[k] = true;
+            }
+            out.push_back(d2[k]);
+        } else {   // F(x + a): linear interpolation, indices clamped to the interior
+            const Field& F = (e.kind == EX_H) ? h : q;
+            double s = e.off / p.dx;
+            if (std::abs(s - std::round(s)) < 1e-9) s = std::round(s);
+            const int i0 = int(std::floor(s)); const double w = s - i0;
+            Field o(n);
+            for (int i = 0; i < n; ++i) {
+                const int j0 = std::min(std::max(i + i0, lo), hi), j1 = std::min(std::max(i + i0 + 1, lo), hi);
+                o[i] = (w == 0.0) ? F[j0] : (1 - w) * F[j0] + w * F[j1];
+            }
+            out.push_back(std::move(o));
+        }
+    }
+    return out;
+}
+
 void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, const Parameters& p) const {
     const Field hx = gauss_deriv_hN(h, sigma_, p.dx, 1), qx = gauss_deriv_hN(q, sigma_, p.dx, 1),
                 hxx = gauss_deriv_hN(h, sigma_, p.dx, 2);
@@ -197,10 +271,27 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
             qc[i] = hc[i] * hc[i] * hc[i] + cl(CDQ, q[i] - h[i] * h[i] * h[i]);
             hxc[i] = cl(CHX, hx[i]); qxc[i] = cl(CQX, qx[i]); hxxc[i] = cl(CHXX, hxx[i]);
         }
+        std::vector<Field> E = extra_fields(h, q, p);
+        if (!ex_.empty()) {   // clamp the neighbourhood inputs (offset q against its unclamped offset h, as the local q)
+            std::vector<Field> R = E;
+            for (std::size_t k = 0; k < ex_.size(); ++k) {
+                const Extra& e = ex_[k];
+                for (int i = 0; i < nx; ++i) {
+                    if (e.kind == EX_H) E[k][i] = cl(CH, R[k][i]);
+                    else if (e.kind == EX_Q) {
+                        const double ha = R[e.pair][i], hac = cl(CH, ha);
+                        E[k][i] = hac * hac * hac + cl(CDQ, R[k][i] - ha * ha * ha);
+                    } else if (e.clip) E[k][i] = std::min(std::max(R[k][i], e.lo), e.hi);
+                }
+            }
+        }
         std::vector<const double*> c1;
-        for (const auto& n : mlp_->inputs())
-            c1.push_back(n == "h" ? hc.data() : n == "q" ? qc.data() : n == "h_x" ? hxc.data() : n == "q_x" ? qxc.data()
-                         : n == "h_xx" ? hxxc.data() : nullptr);
+        for (const auto& n : mlp_->inputs()) {
+            const double* c = n == "h" ? hc.data() : n == "q" ? qc.data() : n == "h_x" ? hxc.data() : n == "q_x" ? qxc.data()
+                            : n == "h_xx" ? hxxc.data() : nullptr;
+            for (std::size_t k = 0; k < ex_.size(); ++k) if (ex_[k].name == n) c = E[k].data();
+            c1.push_back(c);
+        }
         #pragma omp parallel for schedule(static)
         for (int i = p.ng; i < nx - p.ng; ++i) {
             double w = 1.0;
@@ -215,6 +306,7 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
     }
     Field h3(nx), zero(nx, 0.0);
     for (int i = 0; i < nx; ++i) h3[i] = h[i] * h[i] * h[i];
+    const std::vector<Field> E = extra_fields(h, q, p);
     std::vector<const double*> c1, c0;
     for (const auto& n : mlp_->inputs()) {
         if (n == "h") { c1.push_back(h.data()); c0.push_back(h.data()); }
@@ -222,7 +314,12 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
         else if (n == "h_x") { c1.push_back(hx.data()); c0.push_back(zero.data()); }
         else if (n == "q_x") { c1.push_back(qx.data()); c0.push_back(zero.data()); }
         else if (n == "h_xx") { c1.push_back(hxx.data()); c0.push_back(zero.data()); }
-        else { c1.push_back(nullptr); c0.push_back(nullptr); }
+        else {
+            const double* c = nullptr; const double* f0 = nullptr;
+            for (std::size_t k = 0; k < ex_.size(); ++k)
+                if (ex_[k].name == n) { c = E[k].data(); f0 = ex_[k].kind == EX_H ? h.data() : ex_[k].kind == EX_Q ? h3.data() : zero.data(); }
+            c1.push_back(c); c0.push_back(f0);
+        }
     }
     #pragma omp parallel for schedule(static)
     for (int i = p.ng; i < nx - p.ng; ++i) {
