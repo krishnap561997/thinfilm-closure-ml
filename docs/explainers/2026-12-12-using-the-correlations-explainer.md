@@ -2,7 +2,8 @@
 
 What the 11 Dec correlation study implies for the ML closure, and what we plan to try. Evidence:
 `2026-12-11-closure-spacetime-correlations-explainer.md` §9. Plan with tasks, gates and costs:
-`docs/plans/comoving-target-neighbourhood-plan.md`. Nothing here has been run yet.
+`docs/plans/comoving-target-neighbourhood-plan.md`. Idea 1's gate has been run (§3.5: mixed, training not
+pursued); Idea 2's a priori probe is next.
 
 **Contents**
 1. What we learned, in five lines
@@ -72,6 +73,48 @@ $$Y^{c}_\Delta = \frac{1}{2\Delta}\int_{-\Delta}^{\Delta} S\,ds
 A cheap gate before any training (plan §A2): the co-moving window should keep ≥ 90 % of the variance of S but much
 less of e_Sθ. Then 14 short training runs and the usual a posteriori tests (broadband, dense restarts, oracle,
 uniform film / comb / OS).
+
+### 3.5 Gate result (job 55423988, 12 Dec)
+
+`scripts/burst/comoving_gate.py`: 10 bursts per training case and the 4 dense runs, on the training points (x > 50,
+stride 8, G_0.5). For each Δ, the window is averaged at fixed x (c = 0, the 7 Dec window) and along the waves (c = the
+case's wave speed). Output `$BASE/closure_xt/comoving_gate.csv`; log `structured_closure/logs/comoving_gate_55423988.out`.
+
+Median over the 14 burst cases (fixed | moving):
+
+| Δ | S variance kept | e_Sθ variance kept | corr(Y, line average of S₁) | NRMSE of S_θ against Y |
+|---|---|---|---|---|
+| 0.1 | 0.98 \| 0.97 | 0.91 \| 0.87 | 1.000 \| 0.990 | 0.246 \| 0.252 |
+| 0.25 | 0.92 \| 0.96 | 0.72 \| 0.87 | 1.000 \| 0.991 | 0.233 \| 0.255 |
+| 0.49 | 0.78 \| 0.95 | 0.46 \| 0.84 | 1.000 \| 0.991 | 0.205 \| 0.254 |
+
+(NRMSE of S_θ against the one-step S₁ on the same runs: 0.262.)
+
+Dense runs, Δ = 0.49 (fixed | moving), and the model's NRMSE against S₁:
+
+| run | S kept | e_Sθ kept | NRMSE against Y | against S₁ |
+|---|---|---|---|---|
+| Re10 Ca0.01 β45 | 0.44 \| 0.94 | 0.42 \| 0.92 | 0.567 \| 0.462 | 0.573 |
+| Re20 Ca0.01 β45 (held-out) | 0.60 \| 0.94 | 0.37 \| 0.87 | 0.299 \| 0.289 | 0.382 |
+| Re40 Ca0.002 β45 | 0.89 \| 0.99 | 0.46 \| 0.92 | 0.361 \| 0.447 | 0.501 |
+| Re120 Ca0.01 β45 (held-out) | 0.84 \| 0.97 | 0.59 \| 0.88 | 0.134 \| 0.181 | 0.160 |
+
+Against the gate:
+- **Pattern kept: pass.** The moving window keeps 94–99 % of S (91–99 % even at Δ = 1, where the fixed window keeps
+  17–74 %). One wave speed per case is good enough.
+- **Noise removed selectively: fail.** It removes ~5 % of the variance of S and ~16 % of the model error. The model
+  error is mostly systematic and travels with the waves (11 Dec §9.5), so a window cannot remove it. The noise in
+  the one-step target is small next to that error, and a network fitted to many samples already averages unbiased
+  noise.
+- **Consistency: pass** (corr 0.990–0.999; the small loss is interpolation along the line).
+- **Held-out dense: mixed.** Re20 0.382 → 0.289, Re120 β45 0.160 → 0.181.
+
+The gain is in the low-We, noisy or extraction-limited cases (dense Re10 Ca0.01 0.573 → 0.462). The fixed window's
+lower error numbers are misleading: it also removes 22–56 % of S.
+
+**Decision:** the 14-run training sweep (plan §A3) is not run. Optional: two runs (the one-step control on the burst
+data and the moving window at Δ = 0.25, seed 0) if a direct answer is wanted; expect at most a gain at low We. The
+lever is the systematic error on the fronts and ripples: Idea 2 (next) and Idea 3.
 
 ## 4. Idea 2: a wider neighbourhood in x
 
