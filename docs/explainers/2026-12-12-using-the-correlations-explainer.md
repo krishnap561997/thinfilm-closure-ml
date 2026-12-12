@@ -255,6 +255,69 @@ those of base and "both".
 as a documented negative result. The neighbourhood plan (`docs/plans/nbr-inputs-rom-plan.md`, S2–S5) continues
 with "both".
 
+### 4.7 "both" in the ROM: implementation, checks and first a posteriori results (12 Dec)
+
+**Training and export (plan S1–S2).** `train.py --nbr both` (λ_lin 10, development split, 3 seeds,
+`mlp_lumped_nbrboth_s0.5_L10_seed{0,1,2}`) gives held-out NRMSE 0.240 / 0.246 / 0.257 (0.248 ± 0.009), against
+0.290 ± 0.003 for production seeds 0–2. `train.py --nbr none` reproduces the production seed 0 to four digits (0.2889).
+`export_mlp.py` writes the 23 input names and the keys `sigma2`, `offsets`. `safeguard.py` adds the σ 1 clip ranges.
+Offset h and q use `clip_h` / `clip_dq`, and the envelope and fade stay on the local (h, q).
+
+**C++ (plan S3).** FlatMLPClosure computes the σ 1 derivatives with `gauss_deriv_hN` and the offset h, q by linear
+interpolation. Where x + a falls outside the interior, the index is clamped to the first or last interior cell. The
+N0 table is unchanged, since the flat reference still depends only on the local h. Checks
+(`scripts/structured-closure/flatmlp_check.py`, tool `tools/flatmlp_check`, 3 ROM states):
+
+| check | result |
+|---|---|
+| C++ vs numpy replica, plain and `_sg2`, "both" and base | max difference 5e-14 to 9e-14 of rms S |
+| C++ vs PyTorch | about 1e-8 (12 digits in the export) |
+| waves amplified 3× (5.5% of cells clamped) | 2e-14 |
+| production config, old vs new binary, 2 time units | h, q bit-identical |
+| cost | 0.096 vs 0.079 s per step (+21%) |
+
+**ROM tests (plan S4, job 55452081, `_sg2`).** The uniform film stays exact (max|h − 1| = 0 at t = 100, all
+seeds). Comb growth error against OS, median / max over 3 seeds:
+
+| comb | "both" | Lavalle |
+|---|---|---|
+| Re 20 | 0.008–0.009 / 0.017–0.022 | 0.027 / 0.097 |
+| Re 120 | 0.008–0.020 / 0.052–0.097 | 0.25–0.34 / 0.39–0.41 |
+| Re 200 | 0.012–0.031 / 0.069–0.116 | 0.40–0.44 / 0.52–0.53 |
+
+The ROM also follows the model's own linearisation (median 0.006–0.015), so the OS penalty works through the
+offset inputs.
+
+**Oracle** (Re120 Ca0.01 β45, 100 time units; h error relative to the DNS wave amplitude, mean of 3 seeds; "both" at
+`_sg2`, production plain, where the safeguard is inactive on these states):
+
+| model | t = 5 | t = 20 | t = 100 | mean over 0–100 |
+|---|---|---|---|---|
+| production | 0.11 | 0.40 | 1.09 | 0.69 (seeds 0.46–0.80) |
+| "both" | 0.14 | 0.49 | 1.14 | 0.76 (seeds 0.43–1.01) |
+| Lavalle | 0.54 | 0.59 | 1.07 | 0.69 |
+
+**Dense restarts** (job 55456986, plain configs; h error relative to the DNS wave amplitude, mean of 3 seeds,
+production / "both"):
+
+| case | t = 2 | t = 5 | t = 10 |
+|---|---|---|---|
+| Re20 Ca0.01 β45 (held out) | 0.041 / **0.026** | 0.095 / **0.067** | 0.154 / **0.127** |
+| Re120 Ca0.01 β45 (held out) | 0.055 / 0.059 | 0.136 / 0.238 | 0.273 / 0.474 |
+| Re40 Ca0.002 β45 (training) | 0.017 / 0.043 | 0.051 / 0.101 | 0.106 / 0.165 |
+
+- **Re 20:** "both" is better at every time.
+- **Re 120:** "both" is fine to t = 2, then the crests grow too tall. ROM max h reaches 2.3–2.9 against about 1.9–2.0
+  in the DNS, while production stays at 1.84–1.95. The oracle runs are at the same parameters and show the same
+  trend.
+- **Re40 Ca0.002:** "both" is about 2.5× worse from t = 0.5, on a training case. Because it is worse from the start,
+  not later, the local closure differs from the one trained, rather than errors building up. A likely cause, not yet
+  tested: the offset inputs are interpolated between training points from raw DNS h in training, but read from ROM
+  cells in the ROM. The two differ most at steep capillary ripples.
+
+**Reading so far:** the a priori gain (−15% NRMSE) carries over at Re 20 and reverses at Re 120 and at low We. The
+7-case broadband runs (job 55456985, running) decide plan S5. Until then "both" is not adopted.
+
 ## 5. Ideas 3 and 4 (not planned yet)
 
 - **Train where the errors are.** The model error is carried with the waves and sits on the front and the ripples
