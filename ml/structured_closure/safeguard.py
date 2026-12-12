@@ -12,6 +12,10 @@ Ranges: 0.01 and 99.99 percentiles over the development cases (data.load_case, e
 h_x, q_x, h_xx (zero-sum D_G(sigma), as the ROM). Taper: smoothstep from h 0.15 to 0.25, set from the DNS minima of
 the held-out cases (0.18-0.29), not tuned on the test runs.
 
+Neighbourhood inputs (train.py --nbr, 12 Dec): the sigma2 derivatives get clip_h_x_s<t>, clip_q_x_s<t>, clip_h_xx_s<t>
+from their own training ranges; the offset h, q are clamped with clip_h and clip_dq (the same quantities as the local
+h, q). The taper and the _sg2 envelope / fade stay on the local (h, q).
+
 "_sg2" (9 Dec) adds an in-distribution fade (FlatMLPClosure keys env_h, env_qlo, env_qhi, env_dq, fade_h): S fades to
 zero where (h, q) leaves the training envelope q_lo(h) <= q <= q_hi(h) (0.1 / 99.9 percentiles of q in h bins of 0.1
 with >= 100 points, fade width 0.5 in q) or h exceeds the clip_h top (fade over 0.25). The per-input clamp alone maps
@@ -105,6 +109,12 @@ def config(run):
     out = os.path.join(os.path.dirname(cf), "sc_flatmlp_sg2.txt" if v2 else "sc_flatmlp_sg.txt")
     body = (txt.rstrip("\n") + "\n# safeguard (safeguard.py): training-range clamp and thin-film taper\n"
             + "".join(f"clip_{k} = {R[k][0]:.6g} {R[k][1]:.6g}\n" for k in VARS) + f"taper_h = {TAPER[0]:g} {TAPER[1]:g}\n")
+    nbr = json.load(open(cj)).get("nbr", "none") if os.path.exists(cj) else "none"
+    if nbr in ("ms", "both"):     # neighbourhood inputs: the sigma2 derivatives get their own training ranges
+        R2, t = ranges(D.NBR_SIGMA, cases), f"{D.NBR_SIGMA:g}".replace(".", "p")
+        body += "".join(f"clip_{k}_s{t} = {R2[k][0]:.6g} {R2[k][1]:.6g}\n" for k in ("h_x", "q_x", "h_xx"))
+    if nbr in ("off", "both"):
+        body += "# offset inputs h(x + a), q(x + a): clamped with clip_h and clip_dq, as the local h, q (FlatMLPClosure)\n"
     if v2:
         E = envelope(sigma, cases); f = lambda v: " ".join(f"{x:.6g}" for x in v)
         body += ("# in-distribution fade (_sg2): q envelope of the training data in h bins, fade above the clip_h top\n"

@@ -4,6 +4,8 @@ Writes <run>/rom/flat_mlp.txt in the format of the ROM's MLP class (ml_closure.c
 y_mean, y_std, layers, W, b; tanh hidden layers) and <run>/rom/sc_flatmlp.txt with keys
     flat_mlp = <file>      selects the FlatMLPClosure (S = N(state) - N(h, h^3, 0, 0, 0), added as -S)
     sigma = <sigma>        D_G width of the gradients (zero-sum operator), as in training
+    sigma2 = <sigma2>      (--nbr ms/both) D_G width of the extra derivative inputs h_x_s*, q_x_s*, h_xx_s*
+    offsets = <a ...>      (--nbr off/both) offsets (h_N) of the inputs h_m*/h_p*, q_m*/q_p* (h, q at x + a)
 The model takes Re, Ca, angle from the ROM parameters, so one file serves every case.
 Usage: python export_mlp.py RUN
 """
@@ -32,7 +34,16 @@ def export_mlp(run):
             f.write(f"W {W.shape[0]} {W.shape[1]}\n" + " ".join(f"{v:.12g}" for v in W.flatten().tolist()) + "\n")
             f.write(f"b {b.numel()}\n" + " ".join(f"{v:.12g}" for v in b.tolist()) + "\n")
     cf = os.path.join(out, "sc_flatmlp.txt")
-    open(cf, "w").write(f"flat_mlp = {fn}\nsigma = {cfg['sigma']}\n")
+    txt = f"flat_mlp = {fn}\nsigma = {cfg['sigma']}\n"
+    if getattr(m, "n_ex", 0):      # neighbourhood inputs (train.py --nbr): second derivative width and offsets
+        _, kinds = D.nbr_layout(m.nbr)
+        offs = sorted({v for k, v in kinds if k == "h"})
+        txt += f"# neighbourhood inputs (--nbr {m.nbr}): input names *_s<sigma2> and h_/q_ m|p <offset in h_N>\n"
+        if any(k == "hx" for k, _ in kinds):
+            txt += f"sigma2 = {D.NBR_SIGMA:g}\n"
+        if offs:
+            txt += "offsets = " + " ".join(f"{a:g}" for a in offs) + "\n"
+    open(cf, "w").write(txt)
     print(f"{run}: -> {fn}")
     return cf
 
