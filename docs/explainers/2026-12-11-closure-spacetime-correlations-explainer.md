@@ -2,8 +2,8 @@
 
 What we did on 11 Dec and why, with the math written out. Background: the lumped residual and the bursts are in
 `2026-12-07-lumped-residual-burst-explainer.md` (§3 target, §4 windows, §8 bursts, §8.7 the Δ study). Code:
-`scripts/burst/closure_xt.py`, job script `scripts/burst/run_closure_xt.sh` (commit 7369d32). Job 55251925 was
-running when this was written; no results yet beyond the smoke test (§6).
+`scripts/burst/closure_xt.py`, job script `scripts/burst/run_closure_xt.sh` (commit 7369d32). Results of job
+55251925 (completed, 1 h 58 min) are in §9; figures in `docs/meetings/2026-12-11/xt_fig*.png`.
 
 **Contents**
 1. Summary
@@ -14,6 +14,7 @@ running when this was written; no results yet beyond the smoke test (§6).
 6. Implementation and the smoke test
 7. How much data there is for each lag
 8. Next steps
+9. Results (job 55251925)
 
 ---
 
@@ -30,6 +31,12 @@ running when this was written; no results yet beyond the smoke test (§6).
   useful part is the **leftover** e = C − Ĉ(local state), and whether adding the **history** of the state helps
   predict C (the memory test).
 - `closure_xt.py` does extract → fit → stats → figs. The smoke test passed, and the full run is job 55251925.
+- **Result (§9): the closure terms are set by the current local wave shape, and the history of the flow adds
+  nothing.** All patterns travel with the waves almost unchanged; they follow the wave slope, not the height; the
+  local state explains R² 0.96–1.00 of ΔM_x and ΔT_w and 0.83–0.995 of S; adding the state at t − τ never raises
+  R² (−0.002 to −0.013 for τ = 0.02–2). This supports an instantaneous local closure.
+- **Caveat:** the in-situ ΔP_x is unreliable in about half the cases (the four-term budget fails there), so ΔP_x is
+  left out of the conclusions. ΔM_x, ΔT_w and S do not depend on it.
 
 ## 2. What the Δ study did and did not show
 
@@ -232,11 +239,184 @@ training cases: 3-time-unit bursts, about 5 per case (`dns/production/setup_burs
 
 ## 8. Next steps
 
-1. When job 55251925 ends: check the log
-   (`structured_closure/logs/closure_xt_55251925.out`, grep `gate`, `local R²`, `memory`), then run
-   `python scripts/burst/closure_xt.py figs`.
-2. Read in this order: the gate (does the four-term sum still track S on all cases; is ΔD_x negligible everywhere),
-   the ridge of h against the ridge of each term, the e_C ridges, the memory gains.
-3. Add the results to this explainer and a line to the progress doc.
-4. Depending on the results: longer bursts (§7); and for the paper, one paragraph on whether an instantaneous local
-   closure is justified (a small gain_hist supports it).
+Done: job 55251925, figures, results (§9). Still open:
+
+1. **Fix the in-situ ΔP_x** (§9.1): compute it as the 2D-record pipeline does (`px_v2_fields`: Gaussian
+   derivatives of I_p,liq and of P_Lav with the same filter, exact curvature), check it against the 56 bursts that
+   have a 2D snapshot at T0 + 1, then rerun extract, fit and stats (CPU only, about 2 h).
+2. A line in the progress doc and in the argument doc (weak points / "what the paper does not claim").
+3. For the paper: one paragraph that the closure is instantaneous and local by evidence (§9.6), with fig 1 or
+   fig 5 and fig 4.
+4. Optional: 3-time-unit bursts for τ ≤ 2 on the training cases (§7). The dense runs already show no memory up to
+   τ = 2, so this is low priority.
+
+## 9. Results (job 55251925)
+
+Completed in 1 h 58 min, no errors. Data: 470 bursts in 14 training cases and the 4 dense runs. Outputs under
+`$BASE/closure_xt/` (`fit/local_r2.csv`, `fit/memory.csv`, `stats/summary.csv`, `stats/window.csv`); log
+`structured_closure/logs/closure_xt_55251925.out`. Figures in `docs/meetings/2026-12-11/`:
+
+| figure | shows |
+|---|---|
+| `xt_fig1_R_<case>.png` | R(ξ, τ) of h, S and the four terms (dense Re120 β45, Re40 Ca0.002, Re20; burst Re200 β6.4) |
+| `xt_fig2_ridge.png` | correlation along the moving ridge against τ, all cases |
+| `xt_fig3_residual.png` | the same for the leftover parts e_C |
+| `xt_fig4_memory.png` | memory test: gain_hist and gain_nbr against τ |
+| `xt_fig5_crest.png` | crest-conditioned averages (top tercile) of the targets and of e_C |
+
+### 9.1 The budget gate, and the in-situ ΔP_x
+
+corr(ΔM_x + ΔT_w − ΔP_x − ΔD_x, S) and the rms of each target, per case:
+
+| case | corr(sum, S) | rms S | rms ΔM_x | rms ΔT_w | rms ΔP_x | rms ΔD_x | corr(S_θ, S) |
+|---|---|---|---|---|---|---|---|
+| Re10 Ca0.01 β45 | 0.42 | 0.107 | 0.166 | 0.118 | 1.511 | 0.009 | 0.68 |
+| Re10 Ca0.1 β45 | 0.60 | 0.158 | 0.462 | 0.332 | 3.146 | 0.038 | 0.94 |
+| Re20 Ca0.06 β90 | 0.75 | 0.276 | 0.770 | 0.504 | 0.940 | 0.021 | 0.92 |
+| Re40 Ca0.01 β90 | 0.89 | 0.237 | 0.625 | 0.389 | 0.368 | 0.006 | 0.98 |
+| Re40 Ca0.02 β6.4 | 0.56 | 0.029 | 0.055 | 0.041 | 2.133 | 0.002 | 0.97 |
+| Re40 Ca0.1 β45 | 0.58 | 0.095 | 0.299 | 0.213 | 0.645 | 0.008 | 0.93 |
+| Re50 Ca0.01 β45 | 0.82 | 0.161 | 0.435 | 0.275 | 0.509 | 0.004 | 0.97 |
+| Re80 Ca0.02 β45 | 0.81 | 0.186 | 0.466 | 0.293 | 0.319 | 0.003 | 0.98 |
+| Re120 Ca0.005 β90 | 0.96 | 0.204 | 0.528 | 0.323 | 0.113 | 0.002 | 0.99 |
+| Re120 Ca0.01 β6.4 | 0.47 | 0.025 | 0.077 | 0.056 | 1.025 | 0.001 | 0.98 |
+| Re120 Ca0.01 β90 | 0.96 | 0.170 | 0.445 | 0.278 | 0.116 | 0.002 | 0.99 |
+| Re200 Ca0.005 β6.4 | 0.47 | 0.028 | 0.082 | 0.057 | 0.625 | 0.001 | 0.98 |
+| Re200 Ca0.01 β45 | 0.89 | 0.109 | 0.285 | 0.181 | 0.122 | 0.001 | 0.99 |
+| Re200 Ca0.02 β6.4 | 0.35 | 0.024 | 0.073 | 0.056 | 0.632 | 0.001 | 0.97 |
+| dense Re10 Ca0.01 β45 | 0.41 | 0.040 | 0.081 | 0.066 | 1.372 | 0.006 | 0.91 |
+| dense Re20 Ca0.01 β45 | 0.72 | 0.086 | 0.212 | 0.143 | 0.972 | 0.006 | 0.95 |
+| dense Re40 Ca0.002 β45 | 0.73 | 0.071 | 0.182 | 0.116 | 0.350 | 0.001 | 0.91 |
+| dense Re120 Ca0.01 β45 | 0.83 | 0.088 | 0.245 | 0.158 | 0.214 | 0.002 | 0.99 |
+
+- The sum tracks S (0.89–0.96) only where ΔP_x is small. In the β6.4 cases, both Re10 cases and Re40 Ca0.1 the
+  in-situ ΔP_x is 0.6–3 in rms while S is 0.02–0.16, and the correlation drops to 0.35–0.6.
+- The failing cases are those where S is small. A pressure-integral error of a few per cent of the full momentum
+  balance (which §8.7 of the 7 Dec explainer shows closes to 0.004–0.03 in-situ) is then far larger than the
+  closure. The in-situ ΔP_x uses I_p from unfiltered x-derivatives of ∫p_l dz and p_l(h) h_x, and P_Lav from
+  Savitzky–Golay derivatives, filtered only afterwards. The 2D-record pipeline (`px_v2_fields`) differentiates
+  both sides with the same Gaussian filter and uses the exact curvature. That is the likely cause; it is not yet
+  checked (§8 item 1).
+- **Consequence:** the ΔP_x maps and crosses below are not used for conclusions. ΔM_x, ΔT_w and S are extracted
+  independently of it. The local fit is multi-output with standardised targets, so ΔP_x shares the network but not
+  the scale of the loss; its effect on the other residuals should be small.
+- ΔD_x is negligible: rms 0.001–0.04 against 0.02–3 for the other terms.
+- corr(S_θ, S) = 0.91–0.99 except Re10 Ca0.01 (0.68), the known extraction-limited case.
+
+### 9.2 The patterns travel with the waves almost unchanged
+
+Median over cases [min, max]; "ridge" is the peak of R(ξ, τ) followed in τ, T_E the integral time at a fixed point.
+
+| field | bursts: ridge speed | ridge τ = 0.5 | T_E | dense: ridge τ = 1 | ridge τ = 2 | T_E |
+|---|---|---|---|---|---|---|
+| h | 1.91 [1.56, 2.77] | 1.00 [0.99, 1.00] | 0.85 | 0.89 | 0.77 [0.75, 0.80] | 1.33 |
+| S | 2.01 [1.56, 2.95] | 0.94 [0.60, 0.98] | 0.59 | 0.78 | 0.65 [0.59, 0.77] | 0.52 |
+| ΔM_x | 2.06 [1.61, 3.05] | 0.99 [0.97, 1.00] | 0.70 | 0.88 | 0.79 [0.74, 0.83] | 0.86 |
+| ΔT_w | 2.06 [1.63, 2.98] | 0.99 [0.97, 1.00] | 0.71 | 0.89 | 0.80 [0.72, 0.83] | 0.90 |
+| e_S | 2.04 [1.52, 2.75] | 0.81 [0.25, 0.91] | 0.28 | 0.75 | 0.62 [0.57, 0.65] | 0.65 |
+| e_Mx | 2.07 [1.54, 3.20] | 0.94 [0.60, 0.99] | 0.43 | 0.85 | 0.72 [0.67, 0.74] | 0.90 |
+| e_Tw | 2.01 [1.53, 3.17] | 0.95 [0.67, 0.99] | 0.45 | 0.85 | 0.72 [0.68, 0.74] | 0.75 |
+| e_Sθ = S − S_θ | 2.02 [1.54, 2.90] | 0.85 [0.40, 0.90] | 0.36 | 0.75 | 0.54 [0.51, 0.61] | 0.56 |
+
+(Median wave speed from h: 1.96 on the bursts, 2.30 on the dense runs.)
+
+- Every field moves at the wave speed (ridge speed ≈ c_h) and keeps its pattern: on the bursts the ridge stays at
+  0.94–1.00 up to τ = 0.5, and the frozen-wave error at τ = 0.5 is 0.01–0.02 (median). On the dense runs ΔM_x and
+  ΔT_w decorrelate along the ridge exactly as h does (0.79–0.80 against 0.77 at τ = 2). Fig 1 shows the same: the
+  ridges lie on ξ = c_h τ up to τ = 2.
+- At a fixed point the terms decorrelate sooner than h (T_E 0.6–0.7 against 0.85 on the bursts) because they are
+  narrower in x: they live on the fronts and the ripples. It is the passing of a shorter pattern, not change.
+- S keeps a little less than the separate terms (0.65 against 0.79 at τ = 2), consistent with the ∂ₜq noise in it.
+
+### 9.3 The terms follow the wave slope, not the height
+
+| cross | bursts R(0, 0) | dense R(0, 0) | peak of R(ξ, 0), bursts |
+|---|---|---|---|
+| ΔM_x × ΔT_w | −0.98 [−1.00, −0.96] | −0.90 [−0.93, −0.83] | −0.98 at ξ = 0 |
+| S × h | −0.08 [−0.22, 0.01] | 0.02 | −0.42 at ξ = +2.7 |
+| S × h_x | −0.42 [−0.64, −0.15] | −0.27 | −0.46 at ξ = +0.5 |
+| ΔM_x × h | −0.07 | −0.10 | −0.53 at ξ = +2.9 |
+| ΔM_x × h_x | −0.59 [−0.70, −0.51] | −0.37 | −0.67 at ξ = +0.8 |
+| ΔT_w × h_x | +0.68 [+0.47, +0.83] | +0.34 | +0.71 at ξ = +0.6 |
+| e_Mx × e_Tw | −0.36 [−0.49, −0.26] | −0.50 [−0.81, −0.31] | −0.36 at ξ = 0 |
+
+- The zero-lag correlation with h is near zero, with h_x it is strong: the terms are odd about the crest. The crest
+  averages (fig 5) show it directly: ΔM_x and S are positive about 2 h_N in front of the crest (on the steep front)
+  and negative about 2 h_N behind it; ΔT_w is the mirror image of ΔM_x. The peak of R(ξ, 0) with h at ξ ≈ +3 is
+  the same statement: the term at x is set by the hump about 3 h_N downstream.
+- The ΔM_x–ΔT_w cancellation holds at −0.98 (bursts) and at every lag (fig 1), so it is a property of the wave, not
+  of one instant. Even their leftovers partly cancel (−0.36 to −0.50): what the local model misses in one it
+  partly misses with the opposite sign in the other.
+
+### 9.4 The current local state explains almost everything
+
+Cross-fitted R² of the local model (5 inputs + Re, Ca, β):
+
+| | S | ΔM_x | ΔT_w | ΔD_x |
+|---|---|---|---|---|
+| bursts, 13 cases | 0.83–0.995 | 0.96–1.00 | 0.97–1.00 | 0.88–0.99 |
+| burst Re10 Ca0.01 | 0.51 | 0.99 | 0.99 | 0.99 |
+| dense Re10, Re20, Re120 | 0.91–0.97 | 0.985–0.997 | 0.98–0.999 | 0.93–0.99 |
+| dense Re40 Ca0.002 | 0.63 | 0.90 | 0.94 | 0.29 |
+
+- ΔM_x and ΔT_w are almost exactly functions of the local state. S is lower because of the ∂ₜq noise and,
+  in Re10 Ca0.01, the extraction (S_θ, trained on the 2D record, also reaches only 0.68 there).
+- Dense Re40 Ca0.002 is the one run outside the training range (no burst case has Ca < 0.005), so its lower R² is
+  extrapolation, not memory.
+
+### 9.5 The leftover part is also carried with the waves
+
+- e_S keeps 0.91 of its correlation at τ = 0.1 and 0.81 at τ = 0.5 along the ridge; e_Sθ (the trained closure's
+  error) 0.95 and 0.85. About 10 % of the leftover decorrelates at once: the ∂ₜq noise.
+- Window variance (bursts, median) shows which part a ±Δ window removes:
+
+  | field | Δ = 0.05 | 0.1 | 0.25 | 0.49 |
+  |---|---|---|---|---|
+  | h | 1.00 | 1.00 | 0.99 | 0.96 |
+  | S | 0.97 | 0.94 | 0.85 | 0.76 |
+  | ΔM_x, ΔT_w | 1.00 | 0.99 | 0.96 | 0.86–0.87 |
+  | e_S | 0.89 | 0.82 | 0.67 | 0.43 |
+  | e_Sθ | 0.94 | 0.86 | 0.71 | 0.51 |
+
+  The Δ = 0.49 window keeps 76 % of S but only 43 % of its leftover: it removes mostly the fast part (noise and
+  short ripple structure), which is why it did not help training (§2).
+- A leftover that persists along the ridge is not by itself memory: any fitting error of a function of the wave
+  shape is a function of the wave shape too, and is carried along with it. The memory test decides.
+
+### 9.6 The memory test: the history never helps
+
+Out-of-fold R² of A (local), B (+ neighbours at x ± cτ) and D (B + history at t − τ). Gains:
+
+| data | τ | gain_hist = D − B: S / ΔM_x / ΔT_w / ΔD_x | gain_nbr = B − A: S / ΔM_x / ΔT_w / ΔD_x |
+|---|---|---|---|
+| bursts | 0.02 | −0.003 / −0.002 / −0.002 / −0.002 | −0.002 / −0.001 / −0.001 / +0.002 |
+| bursts | 0.05 | −0.003 / −0.002 / −0.003 / 0.000 | +0.005 / −0.001 / 0.000 / +0.004 |
+| bursts | 0.1 | −0.004 / −0.002 / −0.001 / 0.000 | +0.005 / +0.001 / 0.000 / +0.002 |
+| bursts | 0.25 | −0.005 / −0.003 / −0.003 / 0.000 | +0.007 / −0.002 / −0.001 / +0.005 |
+| bursts | 0.5 | −0.006 / −0.005 / −0.004 / −0.001 | −0.006 / −0.010 / −0.009 / +0.006 |
+| dense | 0.5 | −0.005 / −0.002 / −0.002 / −0.001 | +0.024 / 0.000 / −0.001 / +0.001 |
+| dense | 1 | −0.005 / −0.002 / −0.003 / +0.001 | +0.023 / −0.001 / −0.002 / −0.001 |
+| dense | 2 | −0.013 / −0.010 / −0.008 / −0.006 | +0.016 / −0.005 / −0.006 / −0.004 |
+
+(Baseline R²_A: S 0.95, ΔM_x 0.98–0.99, ΔT_w 0.99, ΔD_x 0.99.)
+
+- **gain_hist ≤ 0.001 everywhere**, for every target and lag from 0.02 to 2. The small negative values are the cost
+  of extra inputs at fixed training effort; a real memory effect would be positive. The history of the flow adds
+  nothing to what the current wave shape already gives.
+- A wider spatial view helps S slightly (+0.005 on the bursts, +0.016–0.024 on the dense runs) and the separate
+  terms not at all. That is a hint that neighbourhood inputs could help the lumped model a little; it is not
+  memory.
+- Noise level: differences of about ±0.01 in R² are within the run-to-run variation of this fitting, so the
+  statement is "no gain within ±0.01".
+
+### 9.7 What this means
+
+- **For the closure:** an instantaneous, local closure S_θ(h, q, h_x, q_x, h_xx; Re, Ca, β) is supported by the data
+  over 0.02 ≤ τ ≤ 2. The terms are slaved to the local wave shape, mostly to its slope, and their errors are too.
+- **For the paper:** one paragraph and one figure (fig 1 or fig 5 with fig 4): "the closure terms move with the
+  waves and are fixed by the local state (R² 0.96–1.00 for ΔM_x and ΔT_w); adding the state up to two time units
+  earlier does not improve the prediction". This answers the referee question "why not a closure with memory?".
+- **For the Δ study:** consistent with §2. A time window removes mainly the fast leftover, not structure the model
+  could learn.
+- **Limits:** ΔP_x pending its fix; τ > 1 rests on 4 dense runs, one outside the training range; the gains are
+  measured with one network size and training budget.
