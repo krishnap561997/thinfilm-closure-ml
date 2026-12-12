@@ -40,6 +40,47 @@ def dispersion_residual(L, tgt, sigma):
     return r, (D - tgt["D_os"]) / tgt["D_os"]
 
 
+def disp_general(k, om, Re, We, cotb, g, lay):
+    """Augmented relation for a closure with any inputs (12 Dec 2026, neighbourhood inputs). g (n, nin): dS/du_j at
+    the flat film (flat-film subtraction included); lay: kind of each column, (field, sigma or offset a). A local or
+    offset input of h contributes k e^{ika} g, of q omega e^{ika} g; a D_G(sigma) derivative its Gaussian factor."""
+    G = -0.6 + 3.0 * cotb / Re
+    lav = 1j / We * k ** 4 + (2 * om / Re + 1j * G) * k ** 2 + (2j * om - 9 / Re) * k + (3 * om / Re - 1j * om ** 2)
+    clo = 0
+    for j, (kind, v) in enumerate(lay):
+        gj = g[:, j:j + 1]
+        if kind == "h":
+            clo = clo + gj * k * (torch.exp(1j * k * v) if v else 1)
+        elif kind == "q":
+            clo = clo + gj * om * (torch.exp(1j * k * v) if v else 1)
+        elif kind in ("hx", "qx", "hxx"):
+            Gs = torch.exp(-(k * v) ** 2 / 2)
+            clo = clo + gj * Gs * {"hx": 1j * k ** 2, "qx": 1j * om * k, "hxx": -k ** 3}[kind]
+    return lav + clo
+
+
+def long_wave(g, lay):
+    """Long-wave coefficients (a, b, c) of the drift D = (3.6 - 3 cot b/Re - b - 3c)/(3/Re + a) for any inputs."""
+    a = sum(g[:, j] for j, (kd, v) in enumerate(lay) if kd == "q")
+    b = sum(g[:, j] * (1 if kd == "hx" else v) for j, (kd, v) in enumerate(lay) if kd == "hx" or (kd == "h" and v))
+    c = sum(g[:, j] * (1 if kd == "qx" else v) for j, (kd, v) in enumerate(lay) if kd == "qx" or (kd == "q" and v))
+    return a, b, c
+
+
+def lin_loss_g(g, lay, tgs):
+    """OS loss (mean r_j^2 + r_D^2 over parameter points) from g (n, nin) and stacked targets tgs."""
+    om, k = tgs["omega"], tgs["k"]; Re, We, cotb = tgs["Re"], tgs["We"], tgs["cotb"]
+    eps = 1e-5 * k.abs()
+    F0 = disp_general(k, om, Re, We, cotb, g, lay)
+    dF = (disp_general(k + eps, om, Re, We, cotb, g, lay) - disp_general(k - eps, om, Re, We, cotb, g, lay)) / (2 * eps)
+    dk = -F0 / dF
+    r = torch.cat([dk.real / k.real, dk.imag / k.imag.abs().amax(-1, keepdim=True)], -1)
+    a, b, c = long_wave(g, lay)
+    D = (3.6 - 3 * cotb[:, 0] / Re[:, 0] - b - 3 * c) / (3 / Re[:, 0] + a)
+    rD = (D - tgs["D_os"][:, 0]) / tgs["D_os"][:, 0]
+    return (r ** 2).mean(-1).mean() + (rD ** 2).mean()
+
+
 def stack_targets(tg):
     """List of per-case targets -> one batched target: omega, k (n, 20); Re, We, cotb, D_os (n, 1)."""
     col = lambda key: torch.tensor([[t[key]] for t in tg], dtype=torch.float64, device=tg[0]["omega"].device)

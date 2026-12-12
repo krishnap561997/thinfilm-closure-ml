@@ -126,6 +126,49 @@ def lumped_target(case, x0=50.0, t0=300.0, stride=8, w=LUMPED_W):
     return S
 
 
+# Neighbourhood inputs (12 Dec 2026, docs/plans/nbr-inputs-rom-plan.md; probe nbr_probe.py): "ms" adds h_x, q_x, h_xx
+# at NBR_SIGMA; "off" adds h, q at x + a for a in NBR_OFFSETS (h_N; linear interpolation between training points,
+# NaN where x + a leaves the window); "both" adds both, in that order.
+NBR = ("none", "ms", "off", "both")
+NBR_SIGMA = 1.0
+NBR_OFFSETS = (-3.0, -2.0, -1.0, 1.0, 2.0, 3.0)
+
+
+def nbr_layout(nbr):
+    """(names, kinds) of the extra inputs, in column order; kind = (field, sigma or offset) as in losses.disp_general."""
+    names, kinds = [], []
+    if nbr in ("ms", "both"):
+        s = f"{NBR_SIGMA:g}".replace(".", "p")
+        names += [f"h_x_s{s}", f"q_x_s{s}", f"h_xx_s{s}"]; kinds += [("hx", NBR_SIGMA), ("qx", NBR_SIGMA), ("hxx", NBR_SIGMA)]
+    if nbr in ("off", "both"):
+        for a in NBR_OFFSETS:
+            t = ("p" if a > 0 else "m") + f"{abs(a):g}".replace(".", "p")
+            names += [f"h_{t}", f"q_{t}"]; kinds += [("h", a), ("q", a)]
+    return names, kinds
+
+
+def shift(F, s):
+    """F(x + s) along the last axis, s in points (fractional); NaN outside."""
+    i0 = int(np.floor(s)); w = s - i0
+    out = np.full(F.shape, np.nan, np.float32); n = F.shape[-1]
+    lo, hi = max(0, -i0), min(n, n - i0 - 1)
+    out[..., lo:hi] = (1 - w) * F[..., lo + i0:hi + i0] + w * F[..., lo + i0 + 1:hi + i0 + 1]
+    return out
+
+
+def nbr_columns(case, d, nbr, x0=50.0, t0=300.0, stride=8):
+    """Extra input columns (list of (nt, nx) arrays, order of nbr_layout) for a load_case dict d."""
+    cols = []
+    if nbr in ("ms", "both"):
+        d1 = load_case(case, NBR_SIGMA, x0, t0, stride, "mxtw")
+        cols += [d1["h_x"], d1["q_x"], d1["h_xx"]]
+    if nbr in ("off", "both"):
+        dxs = float(np.median(np.diff(d["x"])))
+        for a in NBR_OFFSETS:
+            cols += [shift(d["h"], a / dxs), shift(d["q"], a / dxs)]
+    return cols
+
+
 def load_case(case, sigma=0.5, x0=50.0, t0=300.0, stride=8, target="mxtw"):
     out = dict(_load_raw(case, sigma, x0, t0, stride))
     if target == "lumped":

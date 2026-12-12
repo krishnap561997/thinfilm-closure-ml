@@ -17,6 +17,9 @@ Early stopping (--val_bursts m --patience P): every m-th burst of each training 
 set; training stops after P validation checks without improvement and keeps the best-validation weights. The
 evaluation (held-out) cases are never used for stopping.
 
+--nbr {ms,off,both} (--model mlp, 2D-record targets; docs/plans/nbr-inputs-rom-plan.md): neighbourhood inputs
+(data.nbr_layout) between h_xx and Re; the OS term then uses the general linearisation (losses.lin_loss_g).
+
 Output: $THINFILM_STORE/codes/ml-models/structured_closure/runs/<name>/
     model.pt, config.json, metrics.json (per-case NRMSE, linear errors, (a,b,c,d), min discriminant), log.txt
 Usage: python train.py --name NAME [--sigma 0.5] [--lam_lin 1] [--lam_F 0] [--seed 0] [--epochs 100]
@@ -30,7 +33,12 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import data as D          # noqa: E402
 from model import StructuredV1, FlatExactMLP      # noqa: E402
-from losses import dispersion_residual, disp_F, stack_targets      # noqa: E402
+from losses import dispersion_residual, disp_F, stack_targets, disp_general, long_wave, lin_loss_g  # noqa: E402
+
+
+def xk(T, sl):
+    """Extra-input keyword for model calls: {} without neighbourhood inputs (V1 and the base MLP keep their call)."""
+    return {"ex": T["ex"][sl]} if "ex" in T else {}
 
 
 def build(cases, a, dev):
@@ -42,12 +50,14 @@ def build(cases, a, dev):
         d["qp"] = d["q"] - d["q"].mean(1, keepdims=True)          # q' per snapshot (power diagnostics)
         nt, nx = d["h"].shape
         arr = {k: d[k].ravel() for k in keys}
+        if a.nbr != "none":
+            arr["ex"] = np.stack([v.ravel() for v in D.nbr_columns(c, d, a.nbr, a.x0, a.t0, a.stride)], 1)
         ok = np.ones(nt * nx, bool)
         for v in arr.values():
-            ok &= np.isfinite(v)
+            ok &= np.isfinite(v) if v.ndim == 1 else np.isfinite(v).all(1)
         f = {k: v[ok] for k, v in arr.items()}
-        for k in keys:
-            cols[k].append(f[k])
+        for k in arr:
+            cols.setdefault(k, []).append(f[k])
         sids.append(np.repeat(np.arange(nt), nx)[ok] + soff); srange.append((soff, soff + nt)); soff += nt
         idx.append(np.full(len(f["h"]), i, np.int64))
         Re, Ca, beta = float(d["Re"]), float(d["Ca"]), float(d["beta"])
@@ -166,6 +176,8 @@ def lin_double(L):
 
 def lin_loss(model, C, tgs, sigma):
     """Batched over cases: mean over cases of [mean r_j^2 + r_D^2]; tgs = stack_targets(tg)."""
+    if getattr(model, "n_ex", 0):
+        return lin_loss_g(model.linear_g(C["p"]).double(), model.lay, tgs)
     L = {k: v.double()[:, None] for k, v in model.linear(C["p"], C["Re"], C["cotb"]).items()}
     r, rD = dispersion_residual(L, tgs, sigma)
     return (r ** 2).mean(-1).mean() + (rD ** 2).mean()
@@ -181,7 +193,8 @@ def power_loss(model, T, C, nsnap, gen=None):
     pts = torch.repeat_interleave(st, lens) + (torch.arange(int(lens.sum()), device=st.device)
                                                - torch.repeat_interleave(torch.cumsum(lens, 0) - lens, lens))
     i = T["idx"][pts]
-    S, _ = model(T["h"][pts], T["q"][pts], T["h_x"][pts], T["q_x"][pts], T["h_xx"][pts], C["p"][i], C["Re"][i], C["cotb"][i])
+    S, _ = model(T["h"][pts], T["q"][pts], T["h_x"][pts], T["q_x"][pts], T["h_xx"][pts], C["p"][i], C["Re"][i], C["cotb"][i],
+                 **xk(T, pts))
     num = torch.zeros(len(picks), device=S.device).index_add_(0, loc, (S - T["S"][pts]) * T["qp"][pts])
     den = torch.zeros(len(picks), device=S.device).index_add_(0, loc, (T["S"][pts] * T["qp"][pts]).abs())
     return ((num / den) ** 2).mean()
@@ -189,6 +202,22 @@ def power_loss(model, T, C, nsnap, gen=None):
 
 def roots(model, C, tg, sigma, i, it=8):
     """Newton from the OS roots onto the augmented relation; returns growth and k_r errors (B.8 scaling)."""
+    if getattr(model, "n_ex", 0):
+        with torch.enable_grad():
+            g = model.linear_g(C["p"][i:i + 1]).detach().double()
+        t = tg[i]; k = t["k"].clone()[None, :]
+        F = lambda kk: disp_general(kk, t["omega"], t["Re"], t["We"], t["cotb"], g, model.lay)  # noqa: E731
+        for _ in range(it):
+            eps = 1e-6 * k.abs()
+            k = k - F(k) / ((F(k + eps) - F(k - eps)) / (2 * eps))
+        k = k[0]
+        ki = (k.imag - t["k"].imag).abs().max() / t["k"].imag.abs().max()
+        kr = ((k.real - t["k"].real) / t["k"].real).abs().max()
+        a_, b_, c_ = (float(v[0]) for v in long_wave(g, model.lay))
+        Dg = (3.6 - 3 * t["cotb"] / t["Re"] - b_ - 3 * c_) / (3 / t["Re"] + a_)
+        nan = float("nan")
+        L = dict(a=a_, b=b_, c=c_, d=nan, kap=nan, g1=nan, g2=nan, g3=nan, Fh=nan, Fq=nan)
+        return float(ki), float(kr), L, float(Dg)
     with torch.enable_grad():
         L = {k: v.detach() for k, v in lin_double(model.linear(C["p"][i], C["Re"][i], C["cotb"][i])).items()}
     t = tg[i]; k = t["k"].clone()
@@ -212,7 +241,8 @@ def evaluate(model, T, C, meta, chunk=1 << 17):
     for s in range(0, len(T["h"]), chunk):
         sl = slice(s, s + chunk); i = T["idx"][sl]
         with torch.enable_grad():
-            S, fl = model(T["h"][sl], T["q"][sl], T["h_x"][sl], T["q_x"][sl], T["h_xx"][sl], C["p"][i], C["Re"][i], C["cotb"][i])
+            S, fl = model(T["h"][sl], T["q"][sl], T["h_x"][sl], T["q_x"][sl], T["h_xx"][sl], C["p"][i], C["Re"][i], C["cotb"][i],
+                          **xk(T, sl))
             disc = model.discriminant(T["h"][sl], T["q"][sl], C["p"][i], C["Re"][i], C["cotb"][i])
         se.index_add_(0, i, ((S.detach() - T["S"][sl]) ** 2).double())
         sf.index_add_(0, i, ((fl.detach() - T["dF_x"][sl]) ** 2).double())
@@ -245,6 +275,9 @@ def main():
     ap.add_argument("--model", choices=["v1", "mlp"], default="v1", help="v1: structured V1; mlp: flat-film-exact source MLP")
     ap.add_argument("--mlp_width", type=int, default=64)
     ap.add_argument("--mlp_depth", type=int, default=2)
+    ap.add_argument("--nbr", choices=D.NBR, default="none",
+                    help="--model mlp: neighbourhood inputs (data.nbr_layout): sigma-1 derivatives (ms), h and q at "
+                         "x +- 1, 2, 3 (off), or both; none = the 8 local inputs")
     ap.add_argument("--target", choices=D.TARGETS + ("burst",), default="mxtw", help="training target S (data.TARGETS, or burst)")
     ap.add_argument("--lam_win", type=float, default=1.0, help="burst: weight of the window term")
     ap.add_argument("--lam_one", type=float, default=0.1, help="burst: weight of the one-step term")
@@ -276,6 +309,8 @@ def main():
         ap.error("--val_bursts / --patience: only with --target burst (held-out bursts are the validation set)")
     if a.patience and not a.val_bursts:
         ap.error("--patience needs --val_bursts")
+    if a.nbr != "none" and (a.model != "mlp" or a.target == "burst"):
+        ap.error("--nbr: only with --model mlp and a 2D-record target (not burst)")
     torch.manual_seed(a.seed); np.random.seed(a.seed)
     if a.device == "cpu":
         torch.set_num_threads(int(os.environ.get("SLURM_CPUS_PER_TASK", torch.get_num_threads())))
@@ -334,9 +369,10 @@ def main():
         f"threads {torch.get_num_threads()}; data {time.time() - t0:.0f}s")
     json.dump(dict(vars(a), train_cases=dcases, eval_cases=hcases, n_points=N), open(os.path.join(run, "config.json"), "w"), indent=1)
     if a.model == "mlp":
-        model = FlatExactMLP(a.mlp_width, a.mlp_depth).to(dev)
+        model = FlatExactMLP(a.mlp_width, a.mlp_depth, a.nbr, a.sigma).to(dev)
         Re_, Ca_, ang_ = FlatExactMLP.raw(C["p"][T["idx"]])
-        X = torch.stack([T["h"], T["q"], T["h_x"], T["q_x"], T["h_xx"], Re_, Ca_, ang_], 1)
+        X = torch.cat([torch.stack([T["h"], T["q"], T["h_x"], T["q_x"], T["h_xx"]], 1)]
+                      + ([T["ex"].to(T["h"].dtype)] if "ex" in T else []) + [torch.stack([Re_, Ca_, ang_], 1)], 1)
         model.set_scales(X, torch.sqrt((T["S"] ** 2).mean()))
         del X
     else:
@@ -360,7 +396,8 @@ def main():
         perm = torch.randperm(N, device=dev); acc = np.zeros(4)
         for b in range(nb):
             sl = perm[b * a.batch:(b + 1) * a.batch]; i = T["idx"][sl]
-            S, fl = model(T["h"][sl], T["q"][sl], T["h_x"][sl], T["q_x"][sl], T["h_xx"][sl], C["p"][i], C["Re"][i], C["cotb"][i])
+            S, fl = model(T["h"][sl], T["q"][sl], T["h_x"][sl], T["q_x"][sl], T["h_xx"][sl], C["p"][i], C["Re"][i], C["cotb"][i],
+                          **xk(T, sl))
             scale = N / (ncase * len(sl))
             lS = (C["wS"][i] * (S - T["S"][sl]) ** 2).sum() * scale
             loss = a.lam_one * lS if burst else lS

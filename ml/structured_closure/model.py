@@ -123,11 +123,20 @@ class FlatExactMLP(nn.Module):
     Parameters are recovered from the features p of data.pfeat (invertible)."""
     NAMES = ["h", "q", "h_x", "q_x", "h_xx", "Re", "Ca", "angle"]
 
-    def __init__(self, width=64, depth=2):
+    def __init__(self, width=64, depth=2, nbr="none", sigma=0.5):
+        """nbr != "none" (data.NBR): extra neighbourhood inputs (data.nbr_layout) between h_xx and Re; sigma is the
+        width of the local derivatives (for the general linearisation only)."""
         super().__init__()
-        self.register_buffer("xm", torch.zeros(8)); self.register_buffer("xs", torch.ones(8))
+        import data as D
+        en, ek = D.nbr_layout(nbr)
+        self.nbr, self.n_ex = nbr, len(en)
+        self.NAMES = FlatExactMLP.NAMES[:5] + en + FlatExactMLP.NAMES[5:]
+        self.lay = [("h", 0.0), ("q", 0.0), ("hx", sigma), ("qx", sigma), ("hxx", sigma)] + ek + \
+                   [("Re", 0), ("Ca", 0), ("ang", 0)]
+        nin = len(self.NAMES)
+        self.register_buffer("xm", torch.zeros(nin)); self.register_buffer("xs", torch.ones(nin))
         self.register_buffer("ys", torch.ones(()))
-        layers, n = [], 8
+        layers, n = [], nin
         for _ in range(depth):
             layers += [nn.Linear(n, width), nn.Tanh()]; n = width
         self.body = nn.Sequential(*layers); self.out = nn.Linear(n, 1)
@@ -137,17 +146,47 @@ class FlatExactMLP(nn.Module):
     def raw(p):
         return 60.0 * torch.exp(p[:, 0]), 0.01 * torch.exp(1.5 * p[:, 1]), 0.8 + 0.6 * p[:, 2]
 
-    def N(self, h, q, hx, qx, hxx, Re, Ca, ang):
-        x = (torch.stack([h, q, hx, qx, hxx, Re, Ca, ang], 1) - self.xm) / self.xs
-        return self.out(self.body(x))[:, 0] * self.ys
+    def Nx(self, x):
+        """N of raw input rows x (n, nin), columns in NAMES order."""
+        return self.out(self.body((x - self.xm) / self.xs))[:, 0] * self.ys
 
-    def forward(self, h, q, hx, qx, hxx, p, Re, cotb):
+    def N(self, h, q, hx, qx, hxx, Re, Ca, ang):
+        return self.Nx(torch.stack([h, q, hx, qx, hxx, Re, Ca, ang], 1))
+
+    def flat_rows(self, x):
+        """Flat reference of input rows x: local h, h^3 for every q (local or offset), every derivative 0."""
+        h = x[:, 0]; cols = []
+        for j, (kind, _) in enumerate(self.lay):
+            cols.append(h if kind == "h" else h ** 3 if kind == "q" else x[:, j] if kind in ("Re", "Ca", "ang")
+                        else torch.zeros_like(h))
+        return torch.stack(cols, 1)
+
+    def forward(self, h, q, hx, qx, hxx, p, Re, cotb, ex=None):
         Re_, Ca, ang = self.raw(p)
+        if self.n_ex:
+            x = torch.cat([torch.stack([h, q, hx, qx, hxx], 1), ex.to(h.dtype), torch.stack([Re_, Ca, ang], 1)], 1)
+            S = self.Nx(x) - self.Nx(self.flat_rows(x))
+            return S, torch.zeros_like(S)
         z = torch.zeros_like(h)
         S = self.N(h, q, hx, qx, hxx, Re_, Ca, ang) - self.N(h, h ** 3, z, z, z, Re_, Ca, ang)
         return S, torch.zeros_like(S)
 
+    def linear_g(self, p):
+        """g_j = dS/du_j at h = q = 1 (every derivative 0) for parameter features p (n, 3); columns as self.lay."""
+        Re_, Ca, ang = self.raw(p)
+        n = p.shape[0]
+        x0 = torch.zeros(n, len(self.lay), dtype=p.dtype, device=p.device)
+        for j, (kind, _) in enumerate(self.lay):
+            if kind in ("h", "q"):
+                x0[:, j] = 1.0
+        x0[:, -3] = Re_; x0[:, -2] = Ca; x0[:, -1] = ang
+        x0 = x0.detach().requires_grad_(True)
+        S = self.Nx(x0) - self.Nx(self.flat_rows(x0))
+        return torch.autograd.grad(S.sum(), x0, create_graph=True)[0]
+
     def linear(self, p, Re, cotb):
+        if self.n_ex:
+            raise NotImplementedError("FlatExactMLP with neighbourhood inputs: use linear_g and losses.lin_loss_g")
         single = p.dim() == 1
         P = p[None, :] if single else p
         n = P.shape[0]
@@ -164,7 +203,7 @@ class FlatExactMLP(nn.Module):
         return 4 * plav_h(h, Re, cotb) + 0 * u          # flux unchanged: Lavalle (Phi = 1)
 
     def set_scales(self, X, ys):
-        """X: (n, 8) raw inputs of the training data; ys: output scale (rms of S)."""
+        """X: (n, nin) raw inputs of the training data; ys: output scale (rms of S)."""
         self.xm.copy_(X.mean(0)); self.xs.copy_(X.std(0).clamp_min(1e-6)); self.ys.fill_(float(ys))
 
 
@@ -173,7 +212,7 @@ def load_run(run_dir, dtype=torch.float64):
     import json, os
     cfg = json.load(open(os.path.join(run_dir, "config.json")))
     if cfg.get("model", "v1") == "mlp":
-        m = FlatExactMLP(cfg.get("mlp_width", 64), cfg.get("mlp_depth", 2))
+        m = FlatExactMLP(cfg.get("mlp_width", 64), cfg.get("mlp_depth", 2), cfg.get("nbr", "none"), cfg.get("sigma", 0.5))
     else:
         m = StructuredV1(cfg["width"], cfg["depth"], use_g3=not cfg["no_g3"])
     m.load_state_dict(torch.load(os.path.join(run_dir, "model.pt"), map_location="cpu"))
