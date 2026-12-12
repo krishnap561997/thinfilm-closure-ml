@@ -171,6 +171,42 @@ Per held-out case (seed mean, base → both): Re20 0.47 → 0.38; Re40 Ca0.04 0.
 **Next (plan B2, step 1):** the linearisation of the new inputs in the OS penalty, then base and "both" retrained
 with λ_lin = 10 (3 seeds each). Only if the gain holds: the ROM implementation and the a posteriori tests.
 
+### 4.5 With the OS penalty (job 55433409, 12 Dec)
+
+**The linearisation.** For the OS penalty, the closure's linear response to a normal mode δh e^{i(kx−ωt)} is now
+written for any input. An input at offset a contributes e^{ika}. A derivative at width σ contributes its Gaussian
+factor G_σ(k) = e^{−k²σ²/2}. The long-wave coefficients (a, b, c in the drift D) are summed over all inputs. The
+derivatives of the network at the flat state come from autograd, with the flat-film subtraction included. For the 8
+base inputs this gives the same penalty as `train.py`: 2.0514974594e-01 both ways, relative difference 4e-15
+(`nbr_probe.py --selftest`). The penalty uses the same OS points as `train.py`: every case in
+`os_dispersion.json` whose parameters are not held out.
+
+| variant (λ_lin = 10) | held-out NRMSE (3 seeds) | training NRMSE | final OS loss |
+|---|---|---|---|
+| base | 0.288 ± 0.006 | 0.192 | 3.2e-4 |
+| both | **0.242 ± 0.009** | 0.151 | 4.2e-5 |
+
+| held-out case (seed mean) | base L10 | both L10 |
+|---|---|---|
+| Re20 Ca0.01 β45 | 0.361 | 0.331 |
+| Re40 Ca0.04 β45 | 0.244 | 0.152 |
+| Re80 Ca0.005 β6.4 | 0.815 | 0.786 |
+| Re80 Ca0.01 β90 | 0.117 | 0.069 |
+| Re120 Ca0.01 β45 | 0.124 | 0.068 |
+| Re120 Ca0.02 β90 | 0.152 | 0.119 |
+| Re200 Ca0.01 β6.4 | 0.204 | 0.167 |
+
+- **The probe reproduces production.** Base with the penalty (0.288) matches the current lumped OS model (0.289).
+- **The gain holds.** With the penalty the neighbourhood lowers held-out error by 0.046 (16%, about 5 times the
+  spread between seeds). Without the penalty it was 0.069, but the penalty alone already brings base from 0.327 to
+  0.288. It also helps "both" (0.258 → 0.242).
+- **Every held-out case improves.** The largest gains are on the β45 cases and Re80 β90. Re80 Ca0.005 β6.4 stays
+  poor (0.79), as for every model.
+- **The extra inputs make the dispersion constraint no harder to meet.** The final OS loss of "both" is about 7
+  times lower than for base.
+- **Caveat:** still a priori. Next: the ROM implementation and the a posteriori tests
+  (`docs/plans/nbr-inputs-rom-plan.md`).
+
 ## 5. Ideas 3 and 4 (not planned yet)
 
 - **Train where the errors are.** The model error is carried with the waves and sits on the front and the ripples
