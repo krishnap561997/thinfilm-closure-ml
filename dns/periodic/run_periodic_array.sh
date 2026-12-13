@@ -5,7 +5,7 @@
 #SBATCH --ntasks=1
 #SBATCH --cpus-per-task=4
 #SBATCH --mem=8gb
-#SBATCH -t 4-00:00:00
+#SBATCH -t 12:00:00
 #SBATCH --qos=bala1s-b
 # Periodic validation set (scripts/periodic/make_cases.py --write). One task per line of LIST (case names under DATA).
 # Usage: sbatch --array=0-25 dns/periodic/run_periodic_array.sh <list.txt>   (log also copied into the case dir)
