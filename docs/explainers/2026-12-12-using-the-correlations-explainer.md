@@ -304,16 +304,24 @@ production / "both"):
 |---|---|---|---|
 | Re20 Ca0.01 β45 (held out) | 0.041 / **0.026** | 0.095 / **0.067** | 0.154 / **0.127** |
 | Re120 Ca0.01 β45 (held out) | 0.055 / 0.059 | 0.136 / 0.238 | 0.273 / 0.474 |
-| Re40 Ca0.002 β45 (training) | 0.017 / 0.043 | 0.051 / 0.101 | 0.106 / 0.165 |
+| Re40 Ca0.002 β45 (extended, not trained on) | 0.017 / 0.043 | 0.051 / 0.101 | 0.106 / 0.165 |
 
 - **Re 20:** "both" is better at every time.
 - **Re 120:** "both" is fine to t = 2, then the crests grow too tall. ROM max h reaches 2.3–2.9 against about 1.9–2.0
   in the DNS, while production stays at 1.84–1.95. The oracle runs are at the same parameters and show the same
   trend.
-- **Re40 Ca0.002:** "both" is about 2.5× worse from t = 0.5, on a training case. Because it is worse from the start,
-  not later, the local closure differs from the one trained, rather than errors building up. A likely cause, not yet
-  tested: the offset inputs are interpolated between training points from raw DNS h in training, but read from ROM
-  cells in the ROM. The two differ most at steep capillary ripples.
+- **Re40 Ca0.002:** "both" is about 2.5× worse from t = 0.5. *Correction (12 Dec):* this is not a training case. It
+  is one of the extended cases (We 0.08), outside both models' 15-case training split. A priori both models are poor
+  there: NRMSE 0.830 for production seed 0, 0.837 for "both" seed 0. The gap is therefore in how the two models
+  extrapolate.
+- **Interpolation mismatch: ruled out** (`scripts/structured-closure/offset_interp_check.py`). Training points are
+  8 DNS cells (0.39 h_N) apart, so training interpolates the offsets linearly over 2.56, 5.12 and 7.68 points. In the
+  ROM (dx 0.2) they fall exactly on cells. We evaluated "both" seed 0 on the training points twice: with the training
+  offsets, and with offsets from the full-resolution DNS (what the ROM sees). The offset values differ by only
+  0.1–2% of std h. NRMSE is unchanged (±2%) on most of the 22 cases: Re120 β45 0.068 → 0.067, Re120 β90
+  0.116 → 0.118, Re40 Ca0.002 0.837 → 0.837. The largest rises are +14–15% on Re10 and Re40 at Ca0.1, both training
+  cases. So the Re120 crest overshoot is not an a priori input mismatch. It more likely builds up through feedback
+  from the neighbourhood inputs during the rollout (not tested).
 
 **Reading so far:** the a priori gain (−15% NRMSE) carries over at Re 20 and reverses at Re 120 and at low We. The
 7-case broadband runs (job 55456985, running) decide plan S5. Until then "both" is not adopted.
