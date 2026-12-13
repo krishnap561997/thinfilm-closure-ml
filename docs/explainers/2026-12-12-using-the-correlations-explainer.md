@@ -324,7 +324,7 @@ production / "both"):
   from the neighbourhood inputs during the rollout (not tested).
 
 **Reading so far:** the a priori gain (−15% NRMSE) carries over at Re 20 and reverses at Re 120 and at low We. The
-7-case broadband runs (job 55456985) decide plan S5; partial results in §4.9.
+7-case broadband runs (job 55456985) decide plan S5: not adopted (§4.9).
 
 ### 4.8 Side check: does the OS penalty help a posteriori? (broadband, 12 Dec)
 
@@ -351,41 +351,39 @@ metric is the PDF distance on h: the Wasserstein distance between ROM and DNS h 
 
 **Reading:** the OS penalty improves the ROM's accuracy as well as its robustness. Keep λ_lin = 10.
 
-### 4.9 "both" on broadband: 18 of 21 runs (job 55456985, 12 Dec)
+### 4.9 "both" on broadband: all 21 runs (job 55456985, 12 Dec)
 
 7 held-out cases, t_end 2000, `_sg2` safeguard, 3 seeds. The metric is the PDF distance on h (as in §4.8),
-compared seed by seed against production seeds 0–2. 18 runs have finished. Seed 1 Re80 β90 and seed 2 Re120 β45 and
-β90 were still running. No run has crashed or drained.
+compared seed by seed against production seeds 0–2. All 21 runs reached t_end; none crashed or drained.
 
-| seed | Re20 | Re40 | Re80b6 | Re80b90 | Re120b45 | Re120b90 | Re200b6 | mean (finished) |
+| seed | Re20 | Re40 | Re80b6 | Re80b90 | Re120b45 | Re120b90 | Re200b6 | mean |
 |---|---|---|---|---|---|---|---|---|
 | production 0 | 0.015 | 0.043 | 0.070 | 0.098 | 0.048 | 0.115 | 0.179 | 0.081 |
 | production 1 | 0.043 | 0.127 | 0.250 | 0.060 | 0.135 | 0.651 | 0.154 | 0.203 |
 | production 2 | 0.042 | 0.080 | 0.202 | 0.265 | 0.067 | 0.117 | 0.089 | 0.123 |
 | both 0 | 0.060 | 0.153 | 0.094 | 0.083 | 0.063 | 0.141 | 0.390 | 0.141 |
-| both 1 | 0.049 | 0.078 | 0.066 | – | 0.101 | 0.474 | 0.053 | 0.137 |
-| both 2 | 0.054 | 0.171 | 0.091 | 0.183 | – | – | 0.501 | 0.200 |
+| both 1 | 0.049 | 0.078 | 0.066 | 0.161 | 0.101 | 0.474 | 0.053 | 0.140 |
+| both 2 | 0.054 | 0.171 | 0.091 | 0.183 | 0.072 | 0.653 | 0.501 | 0.246 |
+| **seed mean, production** | **0.033** | **0.083** | 0.174 | **0.141** | 0.083 | **0.294** | **0.141** | **0.136** |
+| **seed mean, both** | 0.054 | 0.134 | **0.084** | 0.142 | **0.079** | 0.423 | 0.315 | 0.176 |
 
-| seed mean over finished pairs | Re20 | Re40 | Re80b6 | Re80b90 | Re120b45 | Re120b90 | Re200b6 |
-|---|---|---|---|---|---|---|---|
-| production | **0.033** | **0.083** | 0.174 | 0.181 | 0.091 | 0.383 | **0.141** |
-| both | 0.054 | 0.134 | **0.084** | **0.133** | **0.082** | **0.307** | 0.315 |
-| pairs | 3 | 3 | 3 | 2 | 2 | 2 | 3 |
-
-- **No overall gain.** "both" wins 8 of 18 matched (seed, case) pairs. The mean over all pairs is 0.156 for "both"
-  and 0.145 for production; the median is 0.092 and 0.107.
-- **It is not consistent across seeds.** Against production seed 0 (the best seed) "both" is worse on 6 of 7 cases.
-  Against seed 1 it is better on 5 of 6.
-- **Re200 β6.4 is a failure mode.** "both" seeds 0 and 2 give 0.39 and 0.50 against 0.18 and 0.09, and seed 2's
-  crests are 18% too tall. This fits the dense-restart crest overshoot at Re 120 (§4.7).
+- **"both" is worse overall.** Its seed-mean error is 0.176 against 0.136 (+29%), and it wins 8 of 21 matched
+  (seed, case) pairs. The medians are level (0.094 against 0.098).
+- **It is lower on only 2 of 7 cases.** It clearly wins Re80 β6.4 (0.084 against 0.174). Re120 β45 is a tie
+  (0.079 against 0.083), and so is Re80 β90 (0.142 against 0.141).
+- **It is not consistent across seeds.** Pairs won per seed: 1, 5 and 2 of 7. Against production seed 0 (the best
+  seed) it is worse on 6 of 7 cases.
+- **Some cases fail badly.** At Re200 β6.4, seeds 0 and 2 give 0.39 and 0.50 against 0.18 and 0.09, and seed 2's
+  crests are 18% too tall. At Re120 β90, seed 2 gives 0.65 against 0.12. Both fit the crest overshoot seen in the
+  dense restarts at Re 120 (§4.7).
 - **Re20 is worse on broadband** (0.054 against 0.033), although the short dense restarts favoured "both" there.
   Short-time accuracy does not predict long-time statistics.
 
-**Plan S5 decision (provisional; the 3 open runs cannot change it):** "both" is lower on 4 of 7 cases, but 3 of
-those 4 rest on 2 seeds. It roughly doubles the error at Re200 β6.4 and loses at Re20 and Re40. Not adopted.
-Production (`mlp_lumped_s0.5_L10`, `_sg2`) stays the paper-1 model. The a priori gain of the neighbourhood inputs
-(−15% NRMSE, §4.5) does not survive the rollout. The suspected cause, feedback from the neighbourhood inputs that
-grows crests (§4.7), is untested.
+**Plan S5 decision: "both" is not adopted.** It fails the rule (lower seed-mean error on most cases): it is lower on
+2 of 7 cases and higher on average by 29%. Production (`mlp_lumped_s0.5_L10`, `_sg2`) stays the paper-1 model. The
+a priori gain of the neighbourhood inputs (−15% NRMSE, §4.5) does not survive the rollout. The interpolation
+mismatch is ruled out (§4.7). Feedback from the neighbourhood inputs that grows crests is the remaining explanation;
+it is untested.
 
 ## 5. Ideas 3 and 4 (not planned yet)
 
