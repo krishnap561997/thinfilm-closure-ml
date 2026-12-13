@@ -16,6 +16,7 @@
 #   SWEEP=noos sbatch --export=ALL --array=0-1%2 ml/structured_closure/run_sweep.sh   # sigma 0.5, no OS constraint: dC, lumped
 #   SWEEP=burst sbatch --export=ALL --time=02:00:00 --array=0-3%2 ml/structured_closure/run_sweep.sh # burst window + one-step loss
 #   SWEEP=burst EPOCHS=400 ES=1 sbatch --export=ALL --time=02:00:00 --array=0-3%2 ml/structured_closure/run_sweep.sh  # longer, early stop
+#   SWEEP=ablation22 sbatch --export=ALL --time=02:00:00 --array=0-35%2 ml/structured_closure/run_sweep.sh  # paper ablation, 12 rows x 3 seeds (01-plan.md C1)
 #SBATCH --job-name=sc_sweep
 #SBATCH --account=bala1s
 #SBATCH --qos=bala1s
@@ -62,6 +63,20 @@ elif [ "${SWEEP:-base}" = qxx ]; then           # SWEEP=qxx (12 Dec, OS B.8 exte
   sigma=0.5; lam_lin=10; lam_F=0; lam_P=0; SEED=$(( i % 3 ))   # tasks 0-2 = --nbr qxx seeds 0-2, 3-5 = --nbr both_qxx seeds 0-2
   NB=(qxx qxx qxx both_qxx both_qxx both_qxx); EXTRA="--model mlp --lr 1e-2 --target lumped --nbr ${NB[$i]}"
   name="mlp_lumped_nbr${NB[$i]}_s${sigma}_L${lam_lin}_seed${SEED}"
+elif [ "${SWEEP:-base}" = ablation22 ]; then    # SWEEP=ablation22 (12 Dec, 01-plan.md C1): one-factor ablation about the final model
+  # (lumped, all inputs, 2x64, flat-exact, lam_lin 10, sigma 0.5, 22-case split); its seeds 0-2 are the existing
+  # mlp_lumped_s0.5_L10_ext22_seed{0,1,2}, so they are not rerun.  Task i = row i/3, seed i%3.  Rows:
+  #  0 mx (lam 0)  1 tw (lam 0)  2 mxtw = dC (lam 10)  3 inputs h,h_x  4 inputs h,q,h_x,q_x  5 + q_xx  6 + neighbours (both)
+  #  7 1x16  8 2x32  9 3x128  10 no constraint (no flat subtraction, lam 0)  11 flat-exact only (lam 0)
+  sigma=0.5; lam_F=0; lam_P=0; SEED=$(( i % 3 )); r=$(( i / 3 ))
+  RT=(mx tw mxtw lumped lumped lumped lumped lumped lumped lumped lumped lumped)
+  RL=(0 0 10 10 10 10 10 10 10 10 0 0)
+  RX=("" "" "" "--inputs h_hx" "--inputs no_hxx" "--nbr qxx" "--nbr both" "--mlp_width 16 --mlp_depth 1"
+      "--mlp_width 32 --mlp_depth 2" "--mlp_width 128 --mlp_depth 3" "--no_flat" "")
+  RN=(tgt_mx tgt_tw tgt_mxtw in_h_hx in_no_hxx in_qxx in_both arch_1x16 arch_2x32 arch_3x128 con_none con_flat)
+  lam_lin=${RL[$r]}
+  EXTRA="--model mlp --lr 1e-2 --target ${RT[$r]} ${RX[$r]} --extended --drop Re020_Ca0_002_theta90 Re040_Ca0_002_theta45 Re040_Ca0_002_theta6_4"
+  name="abl22_${RN[$r]}_seed${SEED}"
 elif [ "${SWEEP:-base}" = noos ]; then          # SWEEP=noos (9 Dec): flat MLP, sigma 0.5, lam_lin 0 (flat-film constraint only); task 0 = dC target, 1 = lumped
   sigma=0.5; lam_lin=0; lam_F=0; lam_P=0
   if [ "$i" = 0 ]; then EXTRA="--model mlp --lr 1e-2"; name="mlp_s${sigma}_L0_seed${SEED}"

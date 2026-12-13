@@ -94,6 +94,17 @@ def ranges(sigma, cases=None):
     return out
 
 
+def qxx_range(sigma, cases=None):
+    """Training range (PCT percentiles) of q_xx (data.load_qxx, zero-sum, local sigma) over the run's training cases."""
+    fn, dev = _cache("clip_qxx", sigma, cases)
+    if os.path.exists(fn):
+        return json.load(open(fn))
+    v = np.concatenate([D.load_qxx(c, sigma).ravel()[::7].astype(float) for c in dev])
+    out = [float(x) for x in np.nanpercentile(v, PCT)]
+    os.makedirs(os.path.dirname(fn), exist_ok=True); json.dump(out, open(fn, "w"), indent=1)
+    return out
+
+
 def config(run):
     """Safeguarded ROM config for a flat-MLP run (export_mlp output plus clip_/taper_h keys; for "_sg2" also the
     in-distribution fade keys)."""
@@ -113,6 +124,9 @@ def config(run):
     if nbr in ("ms", "both"):     # neighbourhood inputs: the sigma2 derivatives get their own training ranges
         R2, t = ranges(D.NBR_SIGMA, cases), f"{D.NBR_SIGMA:g}".replace(".", "p")
         body += "".join(f"clip_{k}_s{t} = {R2[k][0]:.6g} {R2[k][1]:.6g}\n" for k in ("h_x", "q_x", "h_xx"))
+    if D.nbr_has(nbr, "qxx"):   # q_xx (12 Dec): clamp to its own training range at the local sigma
+        Q = qxx_range(sigma, cases)
+        body += f"clip_q_xx = {Q[0]:.6g} {Q[1]:.6g}\n"
     if nbr in ("off", "both"):
         body += "# offset inputs h(x + a), q(x + a): clamped with clip_h and clip_dq, as the local h, q (FlatMLPClosure)\n"
     if v2:

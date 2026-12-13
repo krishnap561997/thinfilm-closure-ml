@@ -11,6 +11,14 @@ struct InputParameters
     // QINLET (11 Dec 2026): optional inlet flux factor; the inlet is the Nusselt state of flux q_inlet_scale
     // (h = q_inlet_scale^(1/3), q = q_inlet_scale (1 + F)), to match a DNS whose grid inlet carries q < 1. Default 1 = old path.
     double q_inlet_scale = 1.0;
+    // NOISESEED (12 Dec 2026): seed of the Chang inlet noise; default 1 = all earlier runs.
+    unsigned noise_seed = 1;
+    // PERIODIC (12 Dec 2026): periodic box instead of inlet/outlet (Paper 1 periodic validation).
+    // Initial state h = 1 + init_amp cos(2 pi init_nwaves x / L), q = h^3, r = sqrt(h/We) h_x.
+    // Uses periodic_ng wrapped ghost cells so every stencil (closure Gaussians, offsets) sees periodic data.
+    int periodic = 0;
+    double init_amp = 0.0;
+    int init_nwaves = 1;
 
     // Grid
     int N = 0;

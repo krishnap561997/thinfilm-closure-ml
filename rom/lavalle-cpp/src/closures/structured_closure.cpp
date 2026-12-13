@@ -101,12 +101,14 @@ FlatMLPClosure::FlatMLPClosure(const std::string& config_file, const Parameters&
     mlp_ = std::make_unique<MLP>(kv.at("flat_mlp"));
     if (kv.count("sigma")) sigma_ = std::stod(kv["sigma"]);
     if (kv.count("sigma2")) sigma2_ = std::stod(kv["sigma2"]);
+    if (kv.count("flat_subtract")) flat_ = std::stoi(kv["flat_subtract"]) != 0;  // FLATSUB (ablation)
     auto num = [](std::string t) { std::replace(t.begin(), t.end(), 'p', '.'); std::size_t k = 0;
                                    const double v = std::stod(t, &k); if (k != t.size()) throw std::invalid_argument(t); return v; };
     for (const auto& n : mlp_->inputs()) {
         if (n == "h" || n == "q" || n == "h_x" || n == "q_x" || n == "h_xx" || n == "Re" || n == "Ca" || n == "angle") continue;
         Extra e{n, EX_H, 0.0, false, 0.0, 0.0, -1};
         bool ok = false;
+        if (n == "q_xx") { e.kind = EX_QXX; ex_.push_back(e); continue; }  // QXX
         try {
             for (const auto& [pre, kind] : {std::pair<std::string, ExKind>{"h_xx_s", EX_HXX2}, {"h_x_s", EX_HX2}, {"q_x_s", EX_QX2}})
                 if (n.rfind(pre, 0) == 0) {
@@ -151,7 +153,7 @@ FlatMLPClosure::FlatMLPClosure(const std::string& config_file, const Parameters&
             clip_[k] = true; sg += std::string(" ") + cname[k] + " [" + std::to_string(clo_[k]) + ", " + std::to_string(chi_[k]) + "]";
         }
     for (auto& e : ex_)
-        if (e.kind == EX_HX2 || e.kind == EX_QX2 || e.kind == EX_HXX2) {
+        if (e.kind == EX_HX2 || e.kind == EX_QX2 || e.kind == EX_HXX2 || e.kind == EX_QXX) {  // QXX
             const std::string key = "clip_" + e.name;
             if (kv.count(key)) {
                 std::istringstream ss(kv[key]);
@@ -179,7 +181,7 @@ FlatMLPClosure::FlatMLPClosure(const std::string& config_file, const Parameters&
         if (!(ss >> fadeh1_ >> fadeh2_) || !(fadeh1_ < fadeh2_)) throw std::runtime_error("FlatMLPClosure: bad fade_h");
         fadeh_ = true; sg += " fade_h " + std::to_string(fadeh1_) + "-" + std::to_string(fadeh2_);
     }
-    desc_ = "Flat-film-exact source MLP: " + kv.at("flat_mlp") + ", sigma " + std::to_string(sigma_) +
+    desc_ = std::string(flat_ ? "" : "[flat_subtract = 0: plain MLP] ") + "Flat-film-exact source MLP: " + kv.at("flat_mlp") + ", sigma " + std::to_string(sigma_) +
             " (S = N(state) - N(h, h^3, 0, 0, 0))" +
             (tab ? ", N0 tabulated h " + std::to_string(t0_) + "-" + std::to_string(t0_ + (nt_ - 1) * tdh_) : ", N0 direct") +
             (ex_.empty() ? "" : "; " + std::to_string(ex_.size()) + " neighbourhood inputs (sigma2 " + std::to_string(sigma2_) + ")") +
@@ -234,6 +236,7 @@ std::vector<Field> FlatMLPClosure::extra_fields(const Field& h, const Field& q, 
     std::vector<Field> out;
     Field d2[3]; bool have[3] = {false, false, false};
     for (const auto& e : ex_) {
+        if (e.kind == EX_QXX) { out.push_back(gauss_deriv_hN(q, sigma_, p.dx, 2)); continue; }  // QXX
         if (e.kind == EX_HX2 || e.kind == EX_QX2 || e.kind == EX_HXX2) {
             const int k = int(e.kind);
             if (!have[k]) {
@@ -300,7 +303,7 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
                 w = s * s * (3.0 - 2.0 * s);
             }
             if ((env_ || fadeh_) && w > 0.0) w *= env_weight(h[i], q[i]);
-            if (w > 0.0) rhs_q[i] -= w * (mlp_->eval(c1, i, p) - n0_of(hc[i], p));
+            if (w > 0.0) rhs_q[i] -= w * (mlp_->eval(c1, i, p) - (flat_ ? n0_of(hc[i], p) : 0.0));  // FLATSUB
         }
         return;
     }
@@ -329,6 +332,7 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
             const int j = int(s); const double w = s - j;
             n0 = (w == 0.0) ? n0_[j] : (1 - w) * n0_[j] + w * n0_[j + 1];
         } else n0 = mlp_->eval(c0, i, p);
+        if (!flat_) n0 = 0.0;  // FLATSUB
         rhs_q[i] -= mlp_->eval(c1, i, p) - n0;
     }
 }

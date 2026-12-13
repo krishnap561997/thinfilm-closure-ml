@@ -29,15 +29,18 @@ def export_mlp(run):
         f.write("x_mean " + " ".join(f"{v:.12g}" for v in m.xm.tolist()) + "\n")
         f.write("x_std " + " ".join(f"{v:.12g}" for v in m.xs.tolist()) + "\n")
         f.write("y_mean 0\n" + f"y_std {float(m.ys):.12g}\n" + f"layers {len(lin)}\n")
-        for l in lin:
+        for j, l in enumerate(lin):
             W, b = l.weight.detach(), l.bias.detach()
+            if j == 0 and hasattr(m, "mask"):   # ablation input mask (12 Dec): dropped inputs get zero weights
+                W = W * m.mask[None, :]
             f.write(f"W {W.shape[0]} {W.shape[1]}\n" + " ".join(f"{v:.12g}" for v in W.flatten().tolist()) + "\n")
             f.write(f"b {b.numel()}\n" + " ".join(f"{v:.12g}" for v in b.tolist()) + "\n")
     cf = os.path.join(out, "sc_flatmlp.txt")
     txt = f"flat_mlp = {fn}\nsigma = {cfg['sigma']}\n"
+    if cfg.get("no_flat", False):   # ablation (12 Dec): plain MLP, FlatMLPClosure without the flat-film subtraction
+        txt += "flat_subtract = 0\n"
     if getattr(m, "n_ex", 0):      # neighbourhood inputs (train.py --nbr): second derivative width and offsets
-        if D.nbr_has(m.nbr, "qxx"):   # 12 Dec: FlatMLPClosure (C++) has no q_xx input yet
-            raise NotImplementedError(f"--nbr {m.nbr}: q_xx is not implemented in the ROM's FlatMLPClosure")
+        # q_xx (--nbr qxx / both_qxx): FlatMLPClosure input "q_xx" at the local sigma (12 Dec, QXX); no extra keys
         _, kinds = D.nbr_layout(m.nbr)
         offs = sorted({v for k, v in kinds if k == "h"})
         txt += f"# neighbourhood inputs (--nbr {m.nbr}): input names *_s<sigma2> and h_/q_ m|p <offset in h_N>\n"

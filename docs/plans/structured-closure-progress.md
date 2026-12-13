@@ -570,3 +570,38 @@ Lavalle, up to ~4.5 h for the learned closures). h-PDF distance / DNS std, t ≥
 - Suggestion for the open decision: keep q = 1 as the headline numbers and give `_qin` as a robustness footnote or appendix
   line. Still Krishna's call.
 - Per-closure CSVs: `rom/broadband/broadband_upd_*_qin.csv`.
+
+### Periodic-box DNS: driver and smoke run (12 Dec)
+
+- Decisions of 12 Dec (argument v2 §9): final model lumped + OS + `_sg2`, 22-case split; periodic set (~26 runs,
+  v2 §5) approved; a priori ablation to be redone on the final target and architecture.
+- `dns/periodic/filmflow_periodic.c` (+ Makefile, `run_periodic.sh`, README); summary
+  `scripts/periodic/periodic_summary.py`. Local 0.05-time-unit check: mean h conserved to 3e-9, initial mean q
+  1.000 after switching to cell-averaged initial velocity (centre sampling gave 0.984).
+- OS temporal, Re120 Ca0.01 β45: k_max ≈ 0.30 (growth 0.0338, c 1.718); growth 0.0082 at k = 0.8, cut-off ≈ 0.93.
+- **Smoke run: job 55491409** (qos bala1s, 4 cores, 12 h limit), Re120 Ca0.01 β45, K 0.3, 1 wave, AMP 0.01,
+  T_END 400, box 20.94 × 6.98 (384 × 128, dx 0.0545), in
+  `$THINFILM_DATA/BasC/DNS/periodic/Re120_Ca0_010_theta45_k0p300_n1/`. Check: linear growth and c vs OS
+  (expected 0.0338, 1.718), saturated wave, cost per time unit → cost estimate for the ~26-run set.
+
+## Paper-1 plan tasks A4, A5, D1, C2, C1 (12 Dec, code only, nothing submitted)
+
+- **A4** `scripts/periodic/make_cases.py`: OS temporal scan (k_max, k_c, growth and c at K), box sizing, T_END, fluid
+  per point; `--write` made 26 case dirs, `periodic_cases.csv` and `lists/{all,validation,test}.txt` (26/11/15) under
+  `$THINFILM_DATA/BasC/DNS/periodic/`. Total cost ≈ 34 × the smoke case. Submit after the smoke run passes.
+- **A5** ROM keys `periodic`, `init_amp`, `init_nwaves` (ng = 32 ghost cells, wrap). Flat film exact; mean h drift
+  1e-15; Lavalle growth 0.02063 vs analytic 0.02068 (c 1.7161 vs 1.7147); final model growth 0.0331 vs OS 0.0338.
+- **D1** ROM key `noise_seed` (default 1). Default path bit-identical.
+- **C2** q_xx input in `FlatMLPClosure` and `export_mlp.py` (+ `clip_q_xx` in `safeguard.py`): C++ vs numpy 4–5e-14,
+  vs torch 6–7e-9.
+- **C1** `train.py --inputs {all,no_hxx,h_hx}` (mask folded into first-layer W at export), `--no_flat` (needs
+  `--lam_lin 0`; exports `flat_subtract = 0`), targets `mx`, `tw` (single terms from cache_v2). `SWEEP=ablation22`:
+  12 rows × 3 seeds, `--array=0-35%2 --time=02:00:00`. Smoke: masked inputs have no effect, flat film exact unless
+  `--no_flat`, export = torch to 1e-8, `flatmlp_check` handles `flat_subtract`.
+- Installed `rom/lavalle-cpp/thinfilm` (backup `thinfilm.pre_periodic_20261212`): final model `_sg2`, broadband Re120,
+  2 time units, max |Δh| = 0 against the old binary.
+
+### 12 Dec: periodic smoke passed; arrays submitted
+- Smoke 55491409 (Re120 Ca0.01 β45 k0.30, nx384, 400 time units, 0.74 h, 4 cores): mass drift 3e-6, no NaN. Linear window t 15–52: growth 0.03267 vs OS 0.03376 (0.968), c 1.7099 vs 1.7179 (0.995). Passes (5% / 2%).
+- `periodic_summary.py`: linear fit now uses the first contiguous stretch below `--lin_max` (default 0.25 peak-to-peak) after `--tmin` (default 15); the old mask picked up late nonlinear dips.
+- Submitted: periodic DNS array 55497025 (26 cases, bala1s-b, logs in `$THINFILM_DATA/BasC/DNS/periodic/logs/`); ablation22 GPU array 55497026 (36 tasks, %2).

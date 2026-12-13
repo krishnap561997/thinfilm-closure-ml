@@ -123,10 +123,16 @@ class FlatExactMLP(nn.Module):
     Parameters are recovered from the features p of data.pfeat (invertible)."""
     NAMES = ["h", "q", "h_x", "q_x", "h_xx", "Re", "Ca", "angle"]
 
-    def __init__(self, width=64, depth=2, nbr="none", sigma=0.5):
+    INPUT_SETS = {"all": None, "no_hxx": (0, 1, 2, 3), "h_hx": (0, 2)}   # ablation (12 Dec): local inputs kept
+
+    def __init__(self, width=64, depth=2, nbr="none", sigma=0.5, inputs="all", flat=True):
         """nbr != "none" (data.NBR): extra neighbourhood inputs (data.nbr_layout) between h_xx and Re; sigma is the
-        width of the local derivatives (for the general linearisation only)."""
+        width of the local derivatives (for the general linearisation only).
+        inputs (ablation, 12 Dec): "all", "no_hxx" (h, q, h_x, q_x) or "h_hx" (h, h_x); dropped local inputs are
+        multiplied by 0 after standardisation (buffer `mask`; export_mlp folds it into the first layer, so the ROM is
+        unchanged). flat=False (ablation "no constraint"): S = N(h, q, ...) without the flat-film subtraction."""
         super().__init__()
+        self.inputs, self.flat = inputs, flat
         import data as D
         en, ek = D.nbr_layout(nbr, sigma)
         self.nbr, self.n_ex = nbr, len(en)
@@ -136,6 +142,12 @@ class FlatExactMLP(nn.Module):
         nin = len(self.NAMES)
         self.register_buffer("xm", torch.zeros(nin)); self.register_buffer("xs", torch.ones(nin))
         self.register_buffer("ys", torch.ones(()))
+        keep = FlatExactMLP.INPUT_SETS[inputs]
+        if keep is not None:   # only registered when used, so older checkpoints load unchanged
+            mk = torch.ones(nin)
+            for j in range(5):
+                if j not in keep: mk[j] = 0.0
+            self.register_buffer("mask", mk)
         layers, n = [], nin
         for _ in range(depth):
             layers += [nn.Linear(n, width), nn.Tanh()]; n = width
@@ -148,7 +160,9 @@ class FlatExactMLP(nn.Module):
 
     def Nx(self, x):
         """N of raw input rows x (n, nin), columns in NAMES order."""
-        return self.out(self.body((x - self.xm) / self.xs))[:, 0] * self.ys
+        z = (x - self.xm) / self.xs
+        if hasattr(self, "mask"): z = z * self.mask
+        return self.out(self.body(z))[:, 0] * self.ys
 
     def N(self, h, q, hx, qx, hxx, Re, Ca, ang):
         return self.Nx(torch.stack([h, q, hx, qx, hxx, Re, Ca, ang], 1))
@@ -165,10 +179,11 @@ class FlatExactMLP(nn.Module):
         Re_, Ca, ang = self.raw(p)
         if self.n_ex:
             x = torch.cat([torch.stack([h, q, hx, qx, hxx], 1), ex.to(h.dtype), torch.stack([Re_, Ca, ang], 1)], 1)
-            S = self.Nx(x) - self.Nx(self.flat_rows(x))
+            S = self.Nx(x) - (self.Nx(self.flat_rows(x)) if self.flat else 0.0)
             return S, torch.zeros_like(S)
         z = torch.zeros_like(h)
-        S = self.N(h, q, hx, qx, hxx, Re_, Ca, ang) - self.N(h, h ** 3, z, z, z, Re_, Ca, ang)
+        S = self.N(h, q, hx, qx, hxx, Re_, Ca, ang)
+        if self.flat: S = S - self.N(h, h ** 3, z, z, z, Re_, Ca, ang)
         return S, torch.zeros_like(S)
 
     def linear_g(self, p):
@@ -212,7 +227,8 @@ def load_run(run_dir, dtype=torch.float64):
     import json, os
     cfg = json.load(open(os.path.join(run_dir, "config.json")))
     if cfg.get("model", "v1") == "mlp":
-        m = FlatExactMLP(cfg.get("mlp_width", 64), cfg.get("mlp_depth", 2), cfg.get("nbr", "none"), cfg.get("sigma", 0.5))
+        m = FlatExactMLP(cfg.get("mlp_width", 64), cfg.get("mlp_depth", 2), cfg.get("nbr", "none"), cfg.get("sigma", 0.5),
+                         cfg.get("inputs", "all"), not cfg.get("no_flat", False))
     else:
         m = StructuredV1(cfg["width"], cfg["depth"], use_g3=not cfg["no_g3"])
     m.load_state_dict(torch.load(os.path.join(run_dir, "model.pt"), map_location="cpu"))

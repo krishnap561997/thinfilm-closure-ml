@@ -238,6 +238,16 @@ Parameters Parameters::from_file(const std::string& filename)
     if (has_key(values, "q_inlet_scale"))  // QINLET
         p.in.q_inlet_scale = get_double(values, "q_inlet_scale");
 
+    if (has_key(values, "noise_seed"))  // NOISESEED
+        p.in.noise_seed = static_cast<unsigned>(get_int(values, "noise_seed"));
+
+    if (has_key(values, "periodic"))  // PERIODIC
+        p.in.periodic = get_int(values, "periodic");
+    if (has_key(values, "init_amp"))
+        p.in.init_amp = get_double(values, "init_amp");
+    if (has_key(values, "init_nwaves"))
+        p.in.init_nwaves = get_int(values, "init_nwaves");
+
     p.in.N =
         get_int(values, "N");
 
@@ -425,7 +435,7 @@ Parameters Parameters::from_file(const std::string& filename)
     // Grid
     // =========================================================
 
-    p.ng = 1;
+    p.ng = p.in.periodic ? 32 : 1;  // PERIODIC: wide wrapped ghost layer (Gaussian radius <= 20 cells at dx 0.2)
 
     p.Nx =
         p.in.N + 2 * p.ng;

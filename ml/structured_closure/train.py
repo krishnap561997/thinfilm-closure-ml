@@ -279,6 +279,10 @@ def main():
                     help="--model mlp: neighbourhood inputs (data.nbr_layout): sigma-1 derivatives (ms), h and q at "
                          "x +- 1, 2, 3 (off), or both; qxx: + q_xx at the local sigma; both_qxx: both + q_xx; none = the 8 local inputs")
     ap.add_argument("--target", choices=D.TARGETS + ("burst",), default="mxtw", help="training target S (data.TARGETS, or burst)")
+    ap.add_argument("--inputs", choices=list(FlatExactMLP.INPUT_SETS), default="all",
+                    help="--model mlp ablation (12 Dec): local inputs kept (all | no_hxx | h_hx)")
+    ap.add_argument("--no_flat", action="store_true",
+                    help="--model mlp ablation (12 Dec): no flat-film subtraction (plain MLP); requires --lam_lin 0")
     ap.add_argument("--lam_win", type=float, default=1.0, help="burst: weight of the window term")
     ap.add_argument("--lam_one", type=float, default=0.1, help="burst: weight of the one-step term")
     ap.add_argument("--one_every", type=int, default=10, help="burst: one-step term on every n-th profile")
@@ -309,6 +313,10 @@ def main():
         ap.error("--val_bursts / --patience: only with --target burst (held-out bursts are the validation set)")
     if a.patience and not a.val_bursts:
         ap.error("--patience needs --val_bursts")
+    if (a.inputs != "all" or a.no_flat) and a.model != "mlp":
+        ap.error("--inputs / --no_flat: only with --model mlp")
+    if a.no_flat and a.lam_lin != 0:
+        ap.error("--no_flat: the OS penalty linearises about the flat film, which is then not an equilibrium; use --lam_lin 0")
     if a.nbr != "none" and (a.model != "mlp" or a.target == "burst"):
         ap.error("--nbr: only with --model mlp and a 2D-record target (not burst)")
     torch.manual_seed(a.seed); np.random.seed(a.seed)
@@ -369,7 +377,7 @@ def main():
         f"threads {torch.get_num_threads()}; data {time.time() - t0:.0f}s")
     json.dump(dict(vars(a), train_cases=dcases, eval_cases=hcases, n_points=N), open(os.path.join(run, "config.json"), "w"), indent=1)
     if a.model == "mlp":
-        model = FlatExactMLP(a.mlp_width, a.mlp_depth, a.nbr, a.sigma).to(dev)
+        model = FlatExactMLP(a.mlp_width, a.mlp_depth, a.nbr, a.sigma, a.inputs, not a.no_flat).to(dev)
         Re_, Ca_, ang_ = FlatExactMLP.raw(C["p"][T["idx"]])
         X = torch.cat([torch.stack([T["h"], T["q"], T["h_x"], T["q_x"], T["h_xx"]], 1)]
                       + ([T["ex"].to(T["h"].dtype)] if "ex" in T else []) + [torch.stack([Re_, Ca_, ang_], 1)], 1)

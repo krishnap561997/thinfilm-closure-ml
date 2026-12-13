@@ -46,7 +46,8 @@ private:
 //   h_m<a>, h_p<a>, q_m<a>, q_p<a>  h, q at x -+ a (h_N), linear interpolation between cells; where x + a leaves the
 //                                   interior the index is clamped to the first / last interior cell
 // The flat reference sets offset h to the local h and offset q to h^3 (so N0 stays a function of the local h).
-// Safeguard: clip_<name> for the sigma2 derivatives; offset h, q are clamped with clip_h, clip_dq.
+//   q_xx                            zero-sum D_G(sigma) second derivative of q at the local sigma (QXX, 12 Dec 2026)
+// Safeguard: clip_<name> for the sigma2 derivatives and q_xx; offset h, q are clamped with clip_h, clip_dq.
 class MLP;
 class FlatMLPClosure {
 public:
@@ -60,6 +61,7 @@ public:
 private:
     std::unique_ptr<MLP> mlp_;
     double sigma_ = 0.5;
+    bool flat_ = true;   // flat_subtract = 0 (ablation, 12 Dec): S = N(...) without the flat-film reference N0
     std::string desc_;
     // N0(h) = N(h, h^3, 0, 0, 0; p) tabulated once per run (p is fixed), linear interpolation; h = 1 is a node,
     // so the uniform film stays exact. Outside [t0_, t0_ + (nt_-1) dt_] the network is evaluated directly.
@@ -79,7 +81,7 @@ private:
     double env_weight(double h, double q) const;
     double n0_of(double h, const Parameters& p) const;
     // Neighbourhood inputs (empty: the 8 local inputs only).
-    enum ExKind { EX_HX2, EX_QX2, EX_HXX2, EX_H, EX_Q };
+    enum ExKind { EX_HX2, EX_QX2, EX_HXX2, EX_H, EX_Q, EX_QXX };  // EX_QXX: q_xx at the local sigma (QXX, 12 Dec)
     struct Extra { std::string name; ExKind kind; double off; bool clip; double lo, hi; int pair; };  // pair: EX_Q -> its EX_H
     std::vector<Extra> ex_; double sigma2_ = 0.0;
     std::vector<Field> extra_fields(const Field& h, const Field& q, const Parameters& p) const;

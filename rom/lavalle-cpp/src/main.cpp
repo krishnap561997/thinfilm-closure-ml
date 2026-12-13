@@ -71,7 +71,20 @@ int main(int argc,char** argv){      //Arguments let you run either ./thinfilm o
         else if(argc>3){ mlc=std::make_unique<MLClosure>(argv[3],p); MLClosure::set_active(mlc.get()); std::cout<<mlc->summary(); }  // MLCLOSURE
 
         // Inlet forcing. noise.value(t) gives forcing value at time t
-        ChangNoise noise(p.in.MNOISE,p.fcut_noise,p.in.F0_noise,1);
+        ChangNoise noise(p.in.MNOISE,p.fcut_noise,p.in.F0_noise,p.in.noise_seed);  // NOISESEED (default 1)
+        if (p.in.noise_seed != 1) std::cout << "NOISESEED: inlet noise seed " << p.in.noise_seed << std::endl;
+        if (p.in.periodic) {  // PERIODIC
+            if (oracle) throw std::runtime_error("periodic = 1 cannot be combined with an oracle file");
+            const double k = 2.0 * M_PI * p.in.init_nwaves / p.L;
+            for (int i = 0; i < p.in.N; ++i) {
+                const int I = p.ng + i; const double xc = (i + 0.5) * p.dx;
+                const double h = 1.0 + p.in.init_amp * std::cos(k * xc), hx = -p.in.init_amp * k * std::sin(k * xc);
+                state.h[I] = h; state.q[I] = h * h * h; state.r[I] = std::sqrt(h / p.We) * hx;
+            }
+            apply_periodic_bc(state, p.ng);
+            std::cout << "PERIODIC: L " << p.L << ", N " << p.in.N << ", ng " << p.ng << ", k " << k
+                      << ", init_amp " << p.in.init_amp << ", nwaves " << p.in.init_nwaves << std::endl;
+        }
         if (p.in.q_inlet_scale != 1.0) std::cout << "QINLET: inlet flux scale " << p.in.q_inlet_scale << " (h_in = " << std::cbrt(p.in.q_inlet_scale) << ")" << std::endl;  // QINLET
 
         // Analytical Closure terms. We can change it to ML closure terms later. 
@@ -125,7 +138,8 @@ int main(int argc,char** argv){      //Arguments let you run either ./thinfilm o
             // INLETFIX: the BC clamps the first physical cell (and ghosts) only in the RHS copy, so
             // the stored cell was integrated with an RHS that is never used and drifted in the
             // output. Re-impose the inlet state on the stored state; the dynamics are unchanged.
-            apply_white_noise_bc(state,p.ng,noise,t+p.dt,p.in.q_inlet_scale);  // QINLET
+            if(p.in.periodic) apply_periodic_bc(state,p.ng);  // PERIODIC
+            else apply_white_noise_bc(state,p.ng,noise,t+p.dt,p.in.q_inlet_scale);  // QINLET
             if(oracle) oracle->apply_inlet(state,t+p.dt,p);  // ORACLE
             // NANSTOP (3 Dec 2026): stop at the first non-finite h or q (otherwise the run keeps stepping on NaN
             // and exits 0). Throwing writes crash_states.h5 (last good state t_last) and returns 1.

@@ -36,7 +36,9 @@ CD = os.path.join(STORE, "datasets/BasC/DNS/param_space/ClosureData")
 #             q-RHS (check_momentum_budget.rom_rhs_q, mean of both states) on the ROM grid (N = 5 cells per h_N),
 #             Gaussian filter LUMPED_W h_N on the ROM grid, then interpolated to the training points.
 #             Equals the all_* targets up to extraction error and the ROM's own discretisation error.
-TARGETS = ("mxtw", "all_v1", "all_v2", "all_v2t", "lumped")
+#   mx, tw    S = dMx or dTw alone (12 Dec, ablation: separate models whose predictions are summed a priori; flat-film
+#             exact, lam_lin 0 only, since the OS targets are for the whole closure)
+TARGETS = ("mxtw", "all_v1", "all_v2", "all_v2t", "lumped", "mx", "tw")
 LUMPED_W = 0.5
 TAPER_A0, TAPER_A1 = 0.05, 0.10
 
@@ -205,12 +207,24 @@ def load_case(case, sigma=0.5, x0=50.0, t0=300.0, stride=8, target="mxtw"):
     out = dict(_load_raw(case, sigma, x0, t0, stride))
     if target == "lumped":
         out["S"] = lumped_target(case, x0, t0, stride)
+    elif target in ("mx", "tw"):
+        out["S"] = single_term(case, x0, t0, stride, "delta_Mx_ML" if target == "mx" else "delta_Tw_ML")
     elif target != "mxtw":
         out["S"] = (out["S"] + extra_target(case, x0, t0, stride, target)).astype(np.float32)
     dx = float(np.median(np.diff(out["x"]))) / stride
     if sigma > 0:
         out["h_xx"] = (out["h_xx"] - c0_second(sigma, dx) * out["h"]).astype(np.float32)   # zero-sum operator
     return out
+
+
+def single_term(case, x0, t0, stride, name):
+    """One closure term (delta_Mx_ML or delta_Tw_ML) on the load_case points (same selection as _load_raw)."""
+    import h5py
+    with h5py.File(os.path.join(CACHE, f"{case}.h5")) as f:
+        x, t = f["x"][:], f["t"][:]
+        ix = np.where((x > x0) & (x < x[0] + 0.95 * (x[-1] - x[0])))[0][::stride]
+        it = np.where(t >= t0 - 1e-9)[0]
+        return f[name][it[0]:it[-1] + 1][it - it[0]][:, ix].astype(np.float32)
 
 
 def _load_raw(case, sigma, x0, t0, stride):

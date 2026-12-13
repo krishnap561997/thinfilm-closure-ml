@@ -42,6 +42,8 @@ def inputs(h, q, cl, names, dx, ng, clamp):
     for nm in names:
         if nm in X or nm in ("Re", "Ca", "angle"):
             continue
+        if nm == "q_xx":   # QXX (12 Dec): local-sigma zero-sum second derivative of q
+            X[nm] = c(G(q, sig, 2), "clip_q_xx"); continue
         s2 = float(cl.get("sigma2", "nan"))
         for pre, f, m in (("h_xx_s", h, 2), ("h_x_s", h, 1), ("q_x_s", q, 1)):
             if nm.startswith(pre):
@@ -78,6 +80,8 @@ def replica(h, q, cl, par, dx, ng, table):
         N0 = np.where(inside, np.where(w == 0, T0[j], (1 - w) * T0[j] + w * T0[j + 1]), net(**F, **par))
     else:
         N0 = net(**F, **par)
+    if cl.get("flat_subtract", "1").strip() == "0":   # ablation: no flat-film subtraction
+        N0 = np.zeros_like(h)
     w = np.ones_like(h)
     if "taper_h" in cl:
         a, b = (float(v) for v in cl["taper_h"].split()); w = ss((h - a) / (b - a))
@@ -122,7 +126,10 @@ def main():
         h = np.concatenate([[h0[0]] * a.ng, h0, [h0[-1]] * a.ng]); q = np.concatenate([[q0[0]] * a.ng, q0, [q0[-1]] * a.ng])
         I = slice(a.ng, len(h) - a.ng)
         for tag in ("sc_flatmlp.txt", "sc_flatmlp_sg2.txt"):
-            cf = os.path.join(rd, "rom", tag); cl = kv(cf)
+            cf = os.path.join(rd, "rom", tag)
+            if not os.path.exists(cf):
+                continue
+            cl = kv(cf)
             Sc0 = cpp(cf, h, q, dx, par, a.ng, "n0_table = 0\n"); Sp0 = replica(h, q, cl, par, dx, a.ng, False)
             Sc1 = cpp(cf, h, q, dx, par, a.ng); Sp1 = replica(h, q, cl, par, dx, a.ng, True)
             rms = np.sqrt(np.mean(Sp0[I] ** 2))
