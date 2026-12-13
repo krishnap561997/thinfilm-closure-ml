@@ -318,6 +318,31 @@ production / "both"):
 **Reading so far:** the a priori gain (−15% NRMSE) carries over at Re 20 and reverses at Re 120 and at low We. The
 7-case broadband runs (job 55456985, running) decide plan S5. Until then "both" is not adopted.
 
+### 4.8 Side check: does the OS penalty help a posteriori? (broadband, 12 Dec)
+
+The penalty is part of every model above, so we checked that it pays off in the ROM, not only a priori. We used
+broadband runs already on disk (7 held-out cases, t_end 2000, `broadband_table.py`) and computed no new runs. The
+metric is the PDF distance on h: the Wasserstein distance between ROM and DNS h PDFs, divided by the DNS std.
+
+**Lumped s0.5 models, `_sg2` safeguard, 5 seeds each.** All 70 runs reach t_end; none crash. Seed means:
+
+| | Re20 | Re40 | Re80b6 | Re80b90 | Re120b45 | Re120b90 | Re200b6 | mean |
+|---|---|---|---|---|---|---|---|---|
+| Lavalle | 0.136 | 0.195 | 0.106 | 0.316 | 0.293 | 0.277 | 0.291 | 0.230 |
+| λ_lin 10 (production) | **0.035** | **0.093** | 0.159 | **0.115** | **0.088** | **0.216** | 0.144 | **0.121** |
+| λ_lin 0 | 0.148 | 0.333 | **0.127** | 0.387 | 0.191 | 0.363 | **0.078** | 0.232 |
+
+- **The penalty halves the a posteriori error** (0.121 against 0.232) and wins 5 of 7 cases. Every λ_lin 10 seed
+  (means 0.081–0.203) beats every λ_lin 0 seed (0.165–0.322).
+- **Without the penalty the model is no better than Lavalle** on average (0.232 against 0.230). Single cases are
+  erratic (0.55–0.84 at Re80 β90 and Re120 β90).
+- **λ_lin 0 wins only the two β 6.4 cases** (Re80 Ca0.005, Re200).
+- **An older result pointed the other way.** The older s0.25 non-lumped single seed (job 54653955) had λ_lin 0
+  ahead on the 6 cases it survived (0.093 against 0.145). But it crashed on Re40 Ca0.04, plain and safeguarded,
+  because its waves overgrew. Across 5 seeds of the lumped models that apparent advantage disappears.
+
+**Reading:** the OS penalty improves the ROM's accuracy as well as its robustness. Keep λ_lin = 10.
+
 ## 5. Ideas 3 and 4 (not planned yet)
 
 - **Train where the errors are.** The model error is carried with the waves and sits on the front and the ripples
