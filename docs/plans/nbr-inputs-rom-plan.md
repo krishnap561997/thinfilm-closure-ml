@@ -5,6 +5,10 @@ the OS penalty (λ_lin = 10), the "both" inputs lower held-out a priori NRMSE fr
 Every held-out case improves, and the final OS loss is lower. The question this plan answers is whether the gain
 carries over to the ROM.
 
+**Status (12 Dec): done, outcome negative. "both" is not adopted** (S5, explainer §4.7–4.9). S1–S4 passed. On
+broadband the seed-mean error is 0.176 against 0.136 for production, lower on 2 of 7 cases. Production
+(`mlp_lumped_s0.5_L10`, `_sg2`) stays the paper-1 model.
+
 ## 1. The model
 
 Inputs (23): h, q, h_x, q_x, h_xx at σ 0.5; h_x, q_x, h_xx at σ 1.0; h and q at x + a for a = ±1, ±2, ±3 (in
@@ -49,6 +53,16 @@ target, σ = 0.5 cache, λ_lin = 10.
 - **Decision:** adopt the model if the seed-mean broadband error is lower on most held-out cases and no case blows
   up or drains. The broadband seed spread (± 0.049) is large, so the decision uses seed means and per-case signs,
   not one number.
+- **Outcome (12 Dec):**
+  - **Broadband** (job 55456985, all 21 runs reached t_end, no crash or drain): seed-mean PDF distance 0.176 for
+    "both" against 0.136 for production. "both" is lower on 2 of 7 cases (Re80 β6.4 clearly; Re120 β45 a tie) and
+    wins 8 of 21 matched pairs. It is much worse at Re200 β6.4 (0.315 against 0.141) and Re120 β90 (0.423 against
+    0.294).
+  - **Dense restarts** (job 55456986): better at Re20, worse at Re120 (crest overshoot) and at Re40 Ca0.002 (an
+    extended case, outside training).
+  - **Oracle:** no gain.
+  - **Decision: not adopted.** The interpolation mismatch between training and ROM offsets is ruled out
+    (`offset_interp_check.py`). Crest growth from feedback through the neighbourhood inputs is untested.
 
 **Side test, q_xx as an input (12 Dec, job 55452510; explainer §4.6):** adding q_xx to "both" makes the held-out
 NRMSE worse (0.248 → 0.262), so the plan continues with "both" unchanged.
