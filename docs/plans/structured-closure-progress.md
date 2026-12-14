@@ -625,3 +625,11 @@ Lavalle, up to ~4.5 h for the learned closures). h-PDF distance / DNS std, t ≥
 - Broadband `_sg2` (PDF distance, mean over 7 cases, then over seeds): Lavalle 0.230; final 0.104 (5 seeds, 0.062-0.148; seeds 0-2 0.082); ΔC (tgt_mxtw) 0.124; + q_xx 0.161; both 0.152; flat-exact only (λ 0) 0.174 (0.106-0.245). No crashes (84/84). Noise floor (D) not yet measured.
 - Re20 k0.285 n2 AR 8 (55542712): growth 0.972, c 1.001 of OS; forced mode identical to the n1 run (t 5-20: 0.0537 vs 0.0536; AR 7: 0.0371). Odd modes still seeded ~1e-6 but grow slowly (m1 8.6e-5 at t 40 vs 3.6e-2 with AR 7). The AR 7 run is defective; A8 uses the AR 8 run (DNS_ALIAS).
 - A8 `scripts/periodic/periodic_compare.py` (CSV `rom/periodic/compare.csv`, DNS cache `rom/periodic/dns_cache/`). Mean |rel. error| val/test: growth Lavalle 0.37/0.38, final 0.11/0.16, ΔC 0.13/0.17, q_xx 0.10/0.20, both 0.07/0.14, λ0 0.32/0.44; crest height Lavalle 0.17/0.13, final 0.05/0.04; crest-aligned profile e_h Lavalle 0.19/0.17, final 0.11/0.10. Final model over-predicts growth near cut-off (k/kc 0.75: Re120 k0.701 0.024 vs DNS 0.014, Re200 k0.745 0.015 vs 0.008); Lavalle there is near neutral/stable and stays flat. Re250 (outside training Re) seed spread ±0.012. ROM n2 runs do not coarsen (no odd-mode seed; F0 0) while the Re20 n2 DNS does, so its saturated metrics compare different states. Figure `docs/figures/periodic/a8_profiles.png`.
+
+## 14 Dec 2026: broadband noise floor (P5, D2–D3)
+
+- Job 55634086: Lavalle and final seed 0 (`_sg2`) with inlet `noise_seed` 2–5 (`broadband.py` suffix `_ns<k>`), all 7 held-out cases. 56/56 exit 0, at most ~4 h each.
+- `ml/structured_closure/noise_floor.py` reads `rom/broadband/broadband_noise_floor.csv` (5 realisations: seed 1 plus 2–5).
+- Case-mean PDF distance over the noise realisations: Lavalle 0.231 ± 0.005 (0.226–0.240); final s0 0.068 ± 0.006 (0.062–0.077). Paired gap 0.163 ± 0.010.
+- Per-case sd: pdf_dist ≈ 0.009, crest ratio ≤ 0.025, wavelength ratio 0.02–0.06 (Lavalle Re120 Ca0.02 β90: 0.15).
+- The inlet-noise floor (sd ≈ 0.006) is about 6× smaller than the training-seed spread of the final model (5 seeds 0.062–0.148, sd 0.034). Ablation gaps (final 0.104 vs ΔC 0.124, both 0.152, q_xx 0.161, λ0 0.174) are therefore limited by the training-seed spread, not by inlet noise.
