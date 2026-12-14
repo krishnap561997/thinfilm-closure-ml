@@ -19,6 +19,9 @@ struct InputParameters
     int periodic = 0;
     double init_amp = 0.0;
     int init_nwaves = 1;
+    // SUBSEED (14 Dec 2026): + init_sub_amp cos(2 pi x / L), the box's longest mode (seeds the subharmonic /
+    // coarsening of an init_nwaves > 1 box, as grid noise does in the DNS). Default 0: initial state unchanged.
+    double init_sub_amp = 0.0;
 
     // Grid
     int N = 0;

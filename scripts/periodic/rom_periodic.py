@@ -30,6 +30,10 @@ def params(case):
     return kv
 
 
+SUB_AMP = 1e-5  # NWAVES > 1: seed of the box's longest mode (ROM key init_sub_amp), the level grid noise gives it
+                # in the n2 DNS over t 5-20 (1-3e-5); without it the ROM n2 boxes cannot coarsen (14 Dec 2026)
+
+
 def box_length(case):
     """LX as the DNS used it: 2 pi NWAVES / K."""
     import math
@@ -37,24 +41,25 @@ def box_length(case):
     return 2 * math.pi * int(p["NWAVES"]) / float(p["K"])
 
 
-def input_txt(case, dx=0.2):  # RHO_L, MU_L default to the DNS driver values (1072, 0.00673)
+def input_txt(case, dx=0.2, sub_amp=SUB_AMP):  # RHO_L, MU_L default to the DNS driver values (1072, 0.00673)
     p = params(case); LX = box_length(case); N = max(16, int(round(LX / dx)))
+    sub = f"init_sub_amp = {sub_amp:g}\n" if int(p["NWAVES"]) > 1 and sub_amp else ""
     return (f"# periodic ROM run of DNS case {case} (scripts/periodic/rom_periodic.py)\n"
             f"fcut_dim  = 28.0\nMNOISE    = 1000\nF0_noise  = 0.0\n\n"
-            f"periodic    = 1\ninit_amp    = {float(p['AMP']):g}\ninit_nwaves = {int(p['NWAVES'])}\n\n"
+            f"periodic    = 1\ninit_amp    = {float(p['AMP']):g}\ninit_nwaves = {int(p['NWAVES'])}\n{sub}\n"
             f"t_end  = {float(p['T_END']):g}\ndt     = 0.005\nt_save = {float(p.get('T_PROF', '0.1')):g}\n\n"
             f"L = {LX:.6f}\nN = {N}\n\n"
             f"Re_input  = {float(p['RE']):g}\ntheta_deg = {float(p['ANGLE_DEG']):g}\nrho       = {p.get('RHO_L', '1072')}\n"
             f"mu        = {p.get('MU_L', '0.00673')}\nCa_input  = {float(p['CA']):g}\n")
 
 
-def make(closures, cases, listname, dx):
+def make(closures, cases, listname, dx, sub_amp=SUB_AMP):
     dirs = []
     for name in closures:
         cf = BB.closure_file(name, None)   # flat MLP / safeguard configs do not depend on the case
         for case in cases:
             d = os.path.join(OUT, name, case); os.makedirs(d, exist_ok=True)
-            open(os.path.join(d, "input.txt"), "w").write(input_txt(case, dx))
+            open(os.path.join(d, "input.txt"), "w").write(input_txt(case, dx, sub_amp))
             if cf: shutil.copy(cf, os.path.join(d, "closure.txt"))
             elif os.path.exists(os.path.join(d, "closure.txt")): os.remove(os.path.join(d, "closure.txt"))
             dirs.append(d)
@@ -70,6 +75,7 @@ if __name__ == "__main__":
     ap.add_argument("--cases", nargs="+", default=None, help="default: lists/all.txt")
     ap.add_argument("--list", default="runs.txt")
     ap.add_argument("--dx", type=float, default=0.2)
+    ap.add_argument("--sub_amp", type=float, default=SUB_AMP, help="NWAVES > 1 boxes: init_sub_amp (0: none)")
     a = ap.parse_args()
     cases = a.cases or [l.strip() for l in open(os.path.join(DNS, "lists", "all.txt")) if l.strip()]
-    make(a.closure, cases, a.list, a.dx)
+    make(a.closure, cases, a.list, a.dx, a.sub_amp)

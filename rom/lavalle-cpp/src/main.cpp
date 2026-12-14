@@ -78,12 +78,17 @@ int main(int argc,char** argv){      //Arguments let you run either ./thinfilm o
             const double k = 2.0 * M_PI * p.in.init_nwaves / p.L;
             for (int i = 0; i < p.in.N; ++i) {
                 const int I = p.ng + i; const double xc = (i + 0.5) * p.dx;
-                const double h = 1.0 + p.in.init_amp * std::cos(k * xc), hx = -p.in.init_amp * k * std::sin(k * xc);
+                double h = 1.0 + p.in.init_amp * std::cos(k * xc), hx = -p.in.init_amp * k * std::sin(k * xc);
+                if (p.in.init_sub_amp != 0.0) {  // SUBSEED
+                    const double k1 = 2.0 * M_PI / p.L;
+                    h += p.in.init_sub_amp * std::cos(k1 * xc); hx -= p.in.init_sub_amp * k1 * std::sin(k1 * xc);
+                }
                 state.h[I] = h; state.q[I] = h * h * h; state.r[I] = std::sqrt(h / p.We) * hx;
             }
             apply_periodic_bc(state, p.ng);
             std::cout << "PERIODIC: L " << p.L << ", N " << p.in.N << ", ng " << p.ng << ", k " << k
-                      << ", init_amp " << p.in.init_amp << ", nwaves " << p.in.init_nwaves << std::endl;
+                      << ", init_amp " << p.in.init_amp << ", nwaves " << p.in.init_nwaves
+                      << (p.in.init_sub_amp != 0.0 ? ", init_sub_amp " + std::to_string(p.in.init_sub_amp) : std::string()) << std::endl;
         }
         if (p.in.q_inlet_scale != 1.0) std::cout << "QINLET: inlet flux scale " << p.in.q_inlet_scale << " (h_in = " << std::cbrt(p.in.q_inlet_scale) << ")" << std::endl;  // QINLET
 

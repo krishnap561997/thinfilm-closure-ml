@@ -247,6 +247,8 @@ Parameters Parameters::from_file(const std::string& filename)
         p.in.init_amp = get_double(values, "init_amp");
     if (has_key(values, "init_nwaves"))
         p.in.init_nwaves = get_int(values, "init_nwaves");
+    if (has_key(values, "init_sub_amp"))  // SUBSEED
+        p.in.init_sub_amp = get_double(values, "init_sub_amp");
 
     p.in.N =
         get_int(values, "N");
