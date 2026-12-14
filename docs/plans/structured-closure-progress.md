@@ -633,3 +633,11 @@ Lavalle, up to ~4.5 h for the learned closures). h-PDF distance / DNS std, t ≥
 - Case-mean PDF distance over the noise realisations: Lavalle 0.231 ± 0.005 (0.226–0.240); final s0 0.068 ± 0.006 (0.062–0.077). Paired gap 0.163 ± 0.010.
 - Per-case sd: pdf_dist ≈ 0.009, crest ratio ≤ 0.025, wavelength ratio 0.02–0.06 (Lavalle Re120 Ca0.02 β90: 0.15).
 - The inlet-noise floor (sd ≈ 0.006) is about 6× smaller than the training-seed spread of the final model (5 seeds 0.062–0.148, sd 0.034). Ablation gaps (final 0.104 vs ΔC 0.124, both 0.152, q_xx 0.161, λ0 0.174) are therefore limited by the training-seed spread, not by inlet noise.
+
+## 14 Dec 2026: two-wave (n2) periodic ROM runs with a seeded merging mode
+
+- In the n2 DNS boxes grid noise seeds mode 1 (box mode) at ~1e-6 by t = 1, 1–3e-5 over t 5–20; the unseeded ROM had it at ~1e-11 and could not merge. New ROM key `init_sub_amp` (+ A cos(2πx/L); default 0, final state byte-identical to the old binary; old binary kept as `rom/lavalle-cpp/thinfilm.pre_subseed_20261214`). `rom_periodic.py` seeds NWAVES > 1 at 1e-5 (`--sub_amp`). Re20 n2 check: mode 1 3.8e-5 at t = 20 vs DNS 3.0e-5. Commit b750cff.
+- 54 runs (3 n2 cases × 18 closures) redone in place: job 55667663, all exit 0. Unseeded comparison kept as `rom/periodic/compare_nosub.csv`; `compare.csv` is now seeded.
+- Merging (mode 1 ≈ 0.3–0.5): Re20 DNS t ≈ 400–500, Lavalle ≈ 500, final 400–550 (matches). Re120 DNS never (mode 1 saturates ~0.04), Lavalle ≈ 300–400, final ≈ 200–300. Re200 DNS ≈ 700, Lavalle not by 700 (0.08), final ≈ 300.
+- Final model saturated wave unseeded → seeded: Re20 h_max 1.32 → 1.66 (DNS 1.74), e_h 0.29 → 0.06; Re120 h_max 1.37 → 1.63 (DNS 1.42), e_h 0.05 → 0.38; Re200 e_h 0.12 → 0.16. Test-subset means for the final model: h_max error 0.042 → 0.036, e_h 0.096 → 0.106; growth unchanged.
+- New limitation for the paper: at higher Re the final model's merging (subharmonic) mode grows far too fast. Explainer `2026-12-14-periodic-runs-and-noise-floor-explainer.md` §6 updated.

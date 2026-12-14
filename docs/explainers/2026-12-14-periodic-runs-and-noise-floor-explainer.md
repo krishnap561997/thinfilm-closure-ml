@@ -1,6 +1,6 @@
 # Periodic runs, ROM comparison, ablation and noise floor (12–14 Dec 2026)
 
-What we ran over the last two days for Paper 1, what came out, and what it means for the paper. The task labels
+What we ran over the last two days for Paper 1 (updated 14 Dec with the seeded two-wave ROM runs, §6), what came out, and what it means for the paper. The task labels
 (A4–A8, C1–C5, D1–D3, P1–P6) are those of `docs/paper-writing/01-plan.md`. Day-by-day notes with job IDs:
 `docs/plans/structured-closure-progress.md` (12–14 Dec sections).
 
@@ -27,8 +27,9 @@ What we ran over the last two days for Paper 1, what came out, and what it means
    defective box (Re20 n2, odd aspect ratio); the box rerun at aspect ratio 8 agrees with OS (0.972 growth).
 2. **The final model is much better than Lavalle on the periodic boxes.** Mean relative error, validation / test:
    linear growth 0.11 / 0.16 against 0.37 / 0.38; crest height 0.05 / 0.04 against 0.17 / 0.13; crest-aligned
-   profile 0.11 / 0.10 against 0.19 / 0.17. Wave speed is within 1–3 % for every closure.
-3. **Its weak spot is near cut-off.** At k/k_c ≈ 0.75 it over-predicts growth (up to about 2× the DNS value).
+   profile 0.11 / 0.11 against 0.19 / 0.17. Wave speed is within 1–3 % for every closure.
+3. **Two weak spots.** Near cut-off (k/k_c ≈ 0.75) it over-predicts growth (up to about 2× the DNS value). In
+   two-wave boxes at Re120 and Re200 it merges the two waves far too early (Re120 does not merge in the DNS).
 4. **The ablation supports the final model's design choices.** Constraints (flat-film exactness plus the OS penalty)
    matter most, a posteriori and a priori; the extra inputs (q_xx, neighbourhood) do not pay off broadband.
 5. **The broadband noise floor is small.** Inlet-noise realisations move the case-mean PDF distance by
@@ -115,12 +116,13 @@ same box length, initial amplitude, end time and output interval as the DNS, dx 
 Smoke: Re120 k0.30, final seed 0 growth 0.0327 against DNS 0.0327; Lavalle 0.0199.
 
 **A8.** `scripts/periodic/periodic_compare.py` fits the ROM exactly as the DNS (same mode, same window rules), then
-compares the late saturated wave crest-aligned. Mean |relative error|, validation / test:
+compares the late saturated wave crest-aligned. Mean |relative error|, validation / test (two-wave boxes seeded,
+see below):
 
 | Closure | Linear growth | Crest height h_max | Profile error e_h |
 |---|---|---|---|
 | Lavalle | 0.37 / 0.38 | 0.17 / 0.13 | 0.19 / 0.17 |
-| Final model (5 seeds) | 0.11 / 0.16 | 0.05 / 0.04 | 0.11 / 0.10 |
+| Final model (5 seeds) | 0.11 / 0.16 | 0.05 / 0.04 | 0.11 / 0.11 |
 | ΔC (tgt_mxtw) | 0.13 / 0.17 | | |
 | + q_xx | 0.10 / 0.20 | | |
 | Both (q_xx + neighbourhood) | 0.07 / 0.14 | | |
@@ -150,6 +152,36 @@ is a different one. On test the two overlap fully. + q_xx and ΔC lie within the
   Lavalle is nearly neutral there and stays almost flat, which is also wrong, but in the other direction.
 - *Re250 (outside the training Re range):* seed spread ±0.012 in growth; the model extrapolates, but not reliably.
 - *Re80 Ca0.04:* the back of the saturated wave has the wrong shape.
+- *Two-wave boxes at higher Re merge too early* (next paragraph).
+
+**Two-wave boxes: seeding the merging mode.** In the DNS, grid noise seeds mode 1 of a two-wave box (the mode that
+lets one wave overtake and absorb the other) at about 1e-6 by t = 1 and 1–3e-5 over t 5–20. The first ROM runs had no
+noise, so mode 1 stayed at round-off (about 1e-11) and the ROM could not merge. The ROM now takes `init_sub_amp`
+(adds A cos(2πx/L); default 0, bit-identical), and `rom_periodic.py` seeds every two-wave box at 1e-5 (Re20 check:
+mode 1 is 3.8e-5 at t = 20 against 3.0e-5 in the DNS). The 54 two-wave runs were redone (job 55667663, all exit 0);
+the unseeded comparison is kept as `rom/periodic/compare_nosub.csv`. All two-wave boxes are in the test subset;
+growth rates do not change.
+
+When the two waves merge (mode 1 reaching about 0.3–0.5):
+
+| Two-wave box | DNS | Lavalle | Final model (5 seeds) |
+|---|---|---|---|
+| Re20 Ca0.01 β45 | t ≈ 400–500 | t ≈ 500 | t ≈ 400–550, matches the DNS |
+| Re120 Ca0.01 β45 | never: mode 1 levels off at about 0.04 | t ≈ 300–400 | t ≈ 200–300 |
+| Re200 Ca0.01 β6.4 | t ≈ 700 | not by t = 700 (mode 1 at 0.08) | t ≈ 300, about 400 time units early |
+
+Saturated wave of the final model, unseeded → seeded:
+
+| Two-wave box | Crest height h_max (DNS) | Profile error e_h |
+|---|---|---|
+| Re20 | 1.32 → 1.66 (1.74) | 0.29 → 0.06 |
+| Re120 | 1.37 → 1.63 (1.42) | 0.05 → 0.38 |
+| Re200 | 1.33 → 1.36 (1.32) | 0.12 → 0.16 |
+
+At Re20 every closure improves (Lavalle e_h 0.30 → 0.11). The good unseeded Re120 score was an artefact: it held only
+because the ROM could not merge. Test-subset means for the final model move little (crest height 0.042 → 0.036,
+e_h 0.096 → 0.106). The seeded runs expose a second failure: at higher Re the final model's merging mode grows far too
+fast. Lavalle is also wrong at Re120 (merges, though later) and too slow at Re200.
 
 Figure: `docs/figures/periodic/a8_profiles.png` (local; rebuild with `periodic_compare.py --fig`).
 
@@ -226,6 +258,9 @@ comparable to the training-seed spread and should be presented as such.
   about 3× relative to Lavalle, on validation and test alike.
 - **State the near-cut-off weakness openly.** The growth over-prediction at k/k_c 0.75 is the clearest failure, and
   a likely cause is that the training data hold few waves this close to cut-off (not yet checked).
+- **State the merging weakness too.** In two-wave boxes at Re120 and Re200 the final model merges the waves far too
+  early (at Re120 the DNS never merges). It is right at Re20. This is a nonlinear, long-time test that neither the
+  training data nor the OS penalty constrains directly.
 - **Error bars from training seeds.** Report the final model as the 5-seed mean ± sd; mention the noise floor in one
   sentence (inlet noise contributes sd ≈ 0.006) so readers know it was measured.
 - **Ablation conclusion.** Constraints (flat exactness and the OS penalty) are what make the model work a posteriori;
@@ -239,9 +274,9 @@ comparable to the training-seed spread and should be presented as such.
 
 ## 11. Known gaps and caveats
 
-- **Re20 n2 in the ROM does not coarsen.** The ROM runs have no noise and no odd-mode seed, so the two waves never
-  merge, while in the DNS they eventually do. The linear stage compares fine; the saturated metrics compare different
-  states. Fix if needed: seed a small odd mode in the ROM initial state.
+- **Merge timing depends on the seed amplitude** (logarithmically). The ROM seed (1e-5) matches the DNS level within
+  about 30 % at t = 20, so differences of a few hundred time units are real, but quote merge times as approximate.
+  Compare the saturated two-wave states at matching times, not by a single merge time.
 - **`wave_shape.py` substrate metric** measures flatness from the deepest ripple trough and under-reports the flat
   thin film ahead of a solitary wave. The solitary/non-solitary calls above were checked on the profiles by eye.
 - **Fit windows.** DNS/OS growth ratios at k/k_c 0.15 and 0.75 (0.88–0.91) are partly windowing; ROM and DNS use the
