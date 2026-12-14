@@ -128,6 +128,22 @@ compares the late saturated wave crest-aligned. Mean |relative error|, validatio
 
 Wave speed: 1–3 % error for every closure, Lavalle included. Speed is not where closures differ.
 
+**Seed spread of the growth error.** Mean |growth error| over the cases of each subset, computed per training seed,
+then mean ± sd over seeds (range of the per-seed means in brackets; from `rom/periodic/compare.csv`):
+
+| Row | Seeds | Validation | Test |
+|---|---|---|---|
+| Final | 5 | 0.114 ± 0.036 (0.059–0.147) | 0.163 ± 0.040 (0.113–0.213) |
+| Both | 3 | 0.072 ± 0.006 (0.067–0.078) | 0.137 ± 0.054 (0.077–0.182) |
+| + q_xx | 3 | 0.099 ± 0.018 | 0.195 ± 0.024 |
+| ΔC | 3 | 0.131 ± 0.017 | 0.171 ± 0.084 |
+| λ0 | 3 | 0.323 ± 0.131 | 0.437 ± 0.204 |
+
+Only λ0 is clearly separated (worse). On validation "both" leads the final model by 0.042, about 1.2 of the final
+model's seed sd, and its three seeds agree closely; but the ranges overlap (final seed 0, 0.059, beats every "both"
+seed). Paired by seed (0–2), "both" wins 2 of 3 on validation and 2 of 3 on test, and in each set the seed it loses
+is a different one. On test the two overlap fully. + q_xx and ΔC lie within the final model's spread.
+
 **Where the final model goes wrong.**
 
 - *Near cut-off it grows too fast.* Re120 k0.701: 0.024 against DNS 0.014. Re200 k0.745: 0.015 against 0.008.
@@ -215,9 +231,11 @@ comparable to the training-seed spread and should be presented as such.
 - **Ablation conclusion.** Constraints (flat exactness and the OS penalty) are what make the model work a posteriori;
   inputs beyond (h, q, h_x, q_x, h_xx) improve a priori scores without improving the ROM; capacity beyond 2 × 64 adds
   nothing. "Comparable within the seed spread" for the closer rows (plan fallback for P5).
-- **Model selection (P6).** On the periodic validation subset "both" is ahead on growth (0.07 against 0.11) but
-  behind broadband (0.152 against 0.104). Whether the growth gap exceeds the seed spread is not yet computed; if it
-  does not, the final model stays as decided on 12 Dec.
+- **Model selection (P6).** On the periodic validation subset "both" is ahead on growth (0.072 ± 0.006 against
+  0.114 ± 0.036 over seeds, §6) but behind broadband (0.152 against 0.104). The growth gap only just exceeds one seed
+  sd of the final model, the seed ranges overlap, and broadband points the other way, so this is not a clear
+  preference: the final model stays as decided on 12 Dec, and the paper shows "both" in the ablation as better on
+  periodic growth and worse broadband.
 
 ## 11. Known gaps and caveats
 
