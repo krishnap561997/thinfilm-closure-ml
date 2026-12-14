@@ -15,7 +15,7 @@ analyse [--closure NAME ...] [--cases ...] [--t0 1000] [--csv out.csv]
     DNS: envelope error (rms over x of std_ROM(x) - std_DNS(x), relative to mean std_DNS), PDF distance
     (Wasserstein-1 of h over std_DNS) and crest-height ratio.
 """
-import argparse, json, math, os, shutil, sys
+import argparse, json, math, os, re, shutil, sys
 import numpy as np
 
 HERE = os.path.dirname(os.path.abspath(__file__)); sys.path.insert(0, HERE)
@@ -40,6 +40,7 @@ def dns_params(case):
     return kv
 
 
+NS = re.compile(r"_ns(\d+)$")  # closure-name suffix _ns<k> (P5 noise floor): same closure, ROM inlet noise_seed = k
 QIN = "_qin"  # closure-name suffix (11 Dec 2026, exploratory): same closure, ROM inlet flux matched to the DNS
 
 
@@ -56,9 +57,16 @@ def dns_qin(case, t0=1000.0):
     return c[case]
 
 
-def input_txt(case, qin=False):  # RHO_L, MU_L default to filmflow0.c (1072, 0.00673) when params.in omits them
+def split_ns(name):
+    """'<closure>_ns<k>' -> ('<closure>', k); no suffix -> (name, None)."""
+    m = NS.search(name)
+    return (name[:m.start()], int(m.group(1))) if m else (name, None)
+
+
+def input_txt(case, qin=False, ns=None):  # RHO_L, MU_L default to filmflow0.c (1072, 0.00673) when params.in omits them
     p = dns_params(case)
     extra = f"\nq_inlet_scale = {dns_qin(case):.6f}\n" if qin else ""
+    if ns is not None: extra += f"\nnoise_seed = {ns}\n"
     return (f"fcut_dim  = {p.get('FCUT_DIM', '28.0')}\nMNOISE    = {p.get('MNOISE', '1000')}\n"
             f"F0_noise  = {p.get('F0_NOISE', '0.025')}\n\nt_end  = {p.get('T_END', '2000')}\ndt     = 0.005\n"
             f"t_save = {p.get('T_OUT', '10')}\n\nL = {p.get('LX', '800')}\nN = {int(round(float(p.get('LX', '800')) / 0.2))}\n\n"
@@ -68,6 +76,7 @@ def input_txt(case, qin=False):  # RHO_L, MU_L default to filmflow0.c (1072, 0.0
 
 def closure_file(name, case):
     """Config file for the ROM's third argument, or None (Lavalle)."""
+    name = split_ns(name)[0]
     if name.endswith(QIN): name = name[:-len(QIN)]
     if name == "lavalle":
         return None
@@ -90,7 +99,8 @@ def make(closures, cases, listname="runs.txt"):
     for name in closures:
         for case in cases:
             d = os.path.join(OUT, name, case); os.makedirs(d, exist_ok=True)
-            open(os.path.join(d, "input.txt"), "w").write(input_txt(case, qin=name.endswith(QIN)))
+            base, ns = split_ns(name)
+            open(os.path.join(d, "input.txt"), "w").write(input_txt(case, qin=base.endswith(QIN), ns=ns))
             cf = closure_file(name, case)
             if cf: shutil.copy(cf, os.path.join(d, "closure.txt"))
             elif os.path.exists(os.path.join(d, "closure.txt")): os.remove(os.path.join(d, "closure.txt"))
