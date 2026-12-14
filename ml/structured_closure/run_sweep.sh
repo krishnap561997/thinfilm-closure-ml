@@ -18,6 +18,7 @@
 #   SWEEP=burst EPOCHS=400 ES=1 sbatch --export=ALL --time=02:00:00 --array=0-3%2 ml/structured_closure/run_sweep.sh  # longer, early stop
 #   SWEEP=ablation22 sbatch --export=ALL --time=02:00:00 --array=0-35%2 ml/structured_closure/run_sweep.sh  # paper ablation, 12 rows x 3 seeds (01-plan.md C1)
 #   LR=2e-3 SWEEP=ablation22 sbatch --export=ALL --time=02:00:00 --array=27-29%2 ml/structured_closure/run_sweep.sh  # 3x128 at lower lr
+#   SWEEP=osfull sbatch --export=ALL --time=02:00:00 --array=0-2%2 ml/structured_closure/run_sweep.sh  # final model, OS band to 0.95 omega_c, seeds 0-2
 #SBATCH --job-name=sc_sweep
 #SBATCH --account=bala1s
 #SBATCH --qos=bala1s
@@ -79,6 +80,12 @@ elif [ "${SWEEP:-base}" = ablation22 ]; then    # SWEEP=ablation22 (12 Dec, 01-p
   # LR=x overrides the learning rate (default 1e-2) and adds _lr<x> to the name (13 Dec: 3x128 diverged at 1e-2)
   EXTRA="--model mlp --lr ${LR:-1e-2} --target ${RT[$r]} ${RX[$r]} --extended --drop Re020_Ca0_002_theta90 Re040_Ca0_002_theta45 Re040_Ca0_002_theta6_4"
   name="abl22_${RN[$r]}${LR:+_lr$LR}_seed${SEED}"
+elif [ "${SWEEP:-base}" = osfull ]; then        # SWEEP=osfull (14 Dec, argument v3 limitation 1): the final model with the OS
+  # penalty over the full band (omega up to 0.95 omega_c, os_dispersion.py --band full --out os_dispersion_full.json)
+  # instead of omega <= 2 omega_max; task i = seed i
+  sigma=0.5; lam_F=0; lam_P=0; lam_lin=10; SEED=$i
+  EXTRA="--model mlp --lr 1e-2 --target lumped --os_file os_dispersion_full.json --extended --drop Re020_Ca0_002_theta90 Re040_Ca0_002_theta45 Re040_Ca0_002_theta6_4"
+  name="mlp_lumped_s${sigma}_L10_ext22_osfull_seed${SEED}"
 elif [ "${SWEEP:-base}" = noos ]; then          # SWEEP=noos (9 Dec): flat MLP, sigma 0.5, lam_lin 0 (flat-film constraint only); task 0 = dC target, 1 = lumped
   sigma=0.5; lam_lin=0; lam_F=0; lam_P=0
   if [ "$i" = 0 ]; then EXTRA="--model mlp --lr 1e-2"; name="mlp_s${sigma}_L0_seed${SEED}"

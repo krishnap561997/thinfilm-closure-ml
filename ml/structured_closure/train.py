@@ -157,8 +157,11 @@ def evaluate_window(model, W, C, meta, B=4096):
     return {m["case"]: float(torch.sqrt(se[j] / m["nW"]) / m["rmsY"]) for j, m in enumerate(meta)}
 
 
+OS_FILE = "os_dispersion.json"   # --os_file (14 Dec: os_dispersion_full.json, band up to 0.95 omega_c)
+
+
 def os_targets(meta, dev):
-    js = json.load(open(os.path.join(D.BASE, "os_dispersion.json")))
+    js = json.load(open(os.path.join(D.BASE, OS_FILE)))
     out = []
     for m in meta:
         r = js[m["case"]]
@@ -262,6 +265,7 @@ def main():
     ap.add_argument("--name", required=True)
     ap.add_argument("--sigma", type=float, default=0.5)
     ap.add_argument("--lam_lin", type=float, default=1.0)
+    ap.add_argument("--os_file", default="os_dispersion.json", help="OS targets under D.BASE (os_dispersion.py --out)")
     ap.add_argument("--lam_F", type=float, default=0.0)
     ap.add_argument("--lam_P", type=float, default=0.0, help="weight of the whole-snapshot power penalty")
     ap.add_argument("--pow_snaps", type=int, default=2, help="snapshots per case per step for the power penalty")
@@ -309,6 +313,7 @@ def main():
     ap.add_argument("--device", default="cuda" if torch.cuda.is_available() else "cpu")
     ap.add_argument("--max_minutes", type=float, default=0, help="stop training after this wall time (0: off)")
     a = ap.parse_args()
+    global OS_FILE; OS_FILE = a.os_file
     if (a.val_bursts or a.patience) and a.target != "burst":
         ap.error("--val_bursts / --patience: only with --target burst (held-out bursts are the validation set)")
     if a.patience and not a.val_bursts:
@@ -348,7 +353,7 @@ def main():
     TH, CH, metaH = build(hcases, aH, dev) if hcases else (None, None, [])
     tg, tgH = os_targets(meta, dev), os_targets(metaH, dev)
     if a.lin_cases == "os":
-        js = json.load(open(os.path.join(D.BASE, "os_dispersion.json")))
+        js = json.load(open(os.path.join(D.BASE, OS_FILE)))
         key = lambda Re, Ca, bdeg: (round(Re, 2), round(Ca, 5), round(bdeg, 1))      # cache attrs are float32
         hold = {key(m["Re"], m["Ca"], math.degrees(m["beta"])) for m in metaH}
         lmeta = []

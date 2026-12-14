@@ -7,8 +7,10 @@ the flux part of the closure is differentiated by the finite-volume scheme (unfi
 relaxation part sees the Gaussian-filtered gradients D_G(sigma), so the two parts of b, c, d carry
 different factors at finite k (see losses.dispersion_residual).
 
-Output: $THINFILM_STORE/codes/ml-models/structured_closure/os_dispersion.json
-Usage: python os_dispersion.py [--cases ... | --all] [--ncpu N]
+--band full (14 Dec 2026, argument v3 limitation 1): omega up to 0.95 omega_c (near cut-off), --nw points (30).
+
+Output: $THINFILM_STORE/codes/ml-models/structured_closure/os_dispersion.json (--out for another name)
+Usage: python os_dispersion.py [--cases ... | --all] [--ncpu N] [--band forced|full] [--nw N] [--out NAME.json]
 """
 import argparse, csv, json, math, os, sys, time
 from multiprocessing import Pool
@@ -23,14 +25,18 @@ OUT = os.path.join(STORE, "codes/ml-models/structured_closure")
 NW = 20
 
 
+BAND = "forced"
+
+
 def one(row):
     t0 = time.time()
     Re, Ca, beta = float(row["Re"]), float(row["Ca"]), float(row["beta_deg"])
     cotb = 1 / math.tan(math.radians(beta))
     wc, wm = float(row["os_omega_c"]), float(row["os_omega_max"])
-    om = np.linspace(0.05 * wc, min(2 * wm, 0.95 * wc), NW)
+    top = 0.95 * wc if BAND == "full" else min(2 * wm, 0.95 * wc)
+    om = np.linspace(0.05 * wc, top, NW)
     out = dict(case=row["case"], Re=Re, Ca=Ca, beta_deg=beta, delta_lin=float(row["delta_lin"]),
-               omega_c=wc, omega_max=wm, D_os=1.2 * Re - cotb, omega=om.tolist())
+               omega_c=wc, omega_max=wm, D_os=1.2 * Re - cotb, band=BAND, omega=om.tolist())
     try:
         K, _ = osv.spatial_curve(om, Re, Ca, cotb)
         K = np.asarray(K)
@@ -48,17 +54,25 @@ def main():
     ap.add_argument("--cases", nargs="*")
     ap.add_argument("--all", action="store_true", help="every case of the OS case table (85), not only cache-v2 cases")
     ap.add_argument("--ncpu", type=int, default=int(os.environ.get("SLURM_CPUS_PER_TASK", 1)))
+    ap.add_argument("--band", choices=["forced", "full"], default="forced")
+    ap.add_argument("--nw", type=int, default=None, help="frequencies per case (default 20 forced, 30 full)")
+    ap.add_argument("--out", default="os_dispersion.json")
     A = ap.parse_args()
+    global BAND, NW
+    BAND = A.band; NW = A.nw or (30 if A.band == "full" else 20)
     rows = list(csv.DictReader(open(os.path.join(STORE, "analysis/orr_sommerfeld/case_table.csv"))))
     if A.cases:
         rows = [r for r in rows if r["case"] in A.cases]
     elif not A.all:   # every case that has a cache-v2 file
         man = json.load(open(os.path.join(STORE, "codes/ml-models/cache_v2/manifest.json")))
         rows = [r for r in rows if r["case"] in man["cases"]]
-    with Pool(max(1, A.ncpu)) as p:
-        res = p.map(one, rows, chunksize=1)
+    res = []
+    with Pool(max(1, A.ncpu)) as p:   # progress per case as it finishes (a slow case is visible in the log)
+        for r in p.imap_unordered(one, rows, chunksize=1):
+            res.append(r)
+            print(f"[{len(res)}/{len(rows)}] {r['case']} {r.get('wall_s', 0):.0f}s" + (" ERROR" if "error" in r else ""), flush=True)
     os.makedirs(OUT, exist_ok=True)
-    fn = os.path.join(OUT, "os_dispersion.json")
+    fn = os.path.join(OUT, A.out)
     old = json.load(open(fn)) if os.path.exists(fn) else {}
     old.update({r["case"]: r for r in res})
     json.dump(old, open(fn, "w"), indent=1)
