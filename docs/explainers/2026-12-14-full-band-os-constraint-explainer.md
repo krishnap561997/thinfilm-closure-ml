@@ -331,6 +331,38 @@ grid, 20 < x < 760):
 - A proper Level 15 oracle would need a Level 15 restart with in-situ profile output over 100 time units (the same
   pipeline as `run_t1800`). It has not been costed or run.
 
+### 6c. Dense restarts and the seed ensemble (15 Dec)
+
+**Dense restarts with the final model.** The ROM restarts from the DNS state of three dense restarts (profiles every
+0.01) and runs 10 time units with the DNS inlet (`dense_aposteriori.py`, job 55791994, double precision, all 15 runs
+exit 0). Relative h error at t = 10, seed 0 with the range over seeds 0–4 in brackets:
+
+| Case | Lavalle | Full band, seed 0 (seeds 0–4) | at t = 1: Lavalle / seed 0 |
+|---|---|---|---|
+| Re20 Ca0.01 β45 | 0.280 | 0.107 (0.107–0.169) | 0.060 / 0.012 |
+| Re120 Ca0.01 β45 | 0.589 | 0.163 (0.163–0.218) | 0.096 / 0.030 |
+| Re40 Ca0.002 β45 | 0.390 | 0.061 (0.047–0.077) | 0.034 / 0.007 |
+
+Every seed beats Lavalle by 2–6 times on all three cases, and seed 0 is the best or near-best. The errors are small
+enough that the aligned (shape) error was not computed. csv: `rom/dense/dense_final_osfull.csv`.
+
+**Seed ensemble (running).** Two of five seeds fail at Re120 β90 on broadband (§6a, §8). To test whether averaging
+removes the failures, the ROM now accepts an ensemble config, `ensemble = cfg1 ... cfgN`. Each member is a full
+FlatMLPClosure with its own `_sg2` safeguard, scaled by 1/N, so the ROM adds the mean of the members' safeguarded S.
+The `_sg2` weight depends only on (h, q) and the training envelope, which is the same for all seeds, so this equals
+the weight times the mean S.
+
+- **Checks.** On a dense restart (t = 0.5) the new binary with one closure gives a final state identical to the old
+  binary's, and so does a 1-member ensemble. Two copies of seed 0 differ from seed 0 alone by 2e-15. A 5-member smoke
+  test on Re120 β90 ran 20 time units in 150 s on 4 threads, about 5 times the cost of a single network.
+- **Runs.** `mlp_lumped_s0.5_L10_ext22_osfull_ens5_sg2` (seeds 0–4) on the 7 broadband cases, with `fast_mlp = 1`
+  (single precision, for cost; seed 0 broadband was within 0.001 per case of double precision). Job 55792727
+  (bala1s-b, 16 CPUs, 3 h 40 min, sized to finish before the 05:00 15 Dec maintenance; runs that hit the limit are
+  rerun afterwards).
+- **What it decides.** If the ensemble matches the DNS at Re120 β90 and stays near seed 0 elsewhere, limitation 3
+  reports it as a tested remedy at 5 times the network cost. If not, it is reported as tested and insufficient. Results
+  go here when the job finishes.
+
 ## 7. Ablation with the full band
 
 Rows retrained with `--os_file os_dispersion_full.json` (`OSF=full`), seeds 0–2, against the same rows with the old
@@ -383,7 +415,7 @@ Merging is a secondary instability of the saturated wave. The OS penalty is line
 its band, it cannot constrain this. It stays a limitation (argument v3, limitation 2).
 
 **Seed sensitivity** is not reduced. Periodic growth sd is 0.024 / 0.029 against 0.036 / 0.040. Broadband sd is
-0.046 against 0.034, and two seeds fail at Re120 β90.
+0.046 against 0.034, and two seeds fail at Re120 β90. A 5-seed ensemble average of S is being tested (§6c).
 
 ## 9. Decision and what follows
 
@@ -428,6 +460,8 @@ Jobs (all complete):
 | 55706935 | Uniform, comb and oracle, full band, seeds 3–4 |
 | 55721125 | Broadband, full-band ΔC row |
 | 55721503 / 55721504 | Broadband / periodic, full-band + q_xx and + both rows |
+| 55791994 | Dense restarts, full band, seeds 0–4 (15 Dec, §6c) |
+| 55792727 | Broadband, 5-seed ensemble (15 Dec, §6c; running) |
 
 Not run: the full-band ΔC row on the periodic set. Optional: the noise floor with the new final seed 0 (it barely
 depended on the closure: sd 0.005 Lavalle, 0.006 old final).
@@ -454,5 +488,7 @@ For the paper:
 | Periodic comparison | `scripts/periodic/periodic_compare.py`; `rom/periodic/compare.csv` |
 | Comb and oracle | `ml/structured_closure/rom_tests.py analyse` (needs `module load gcc/14.2.0` for scipy); `rom/<run>/oracle_summary.csv` |
 | Broadband | `rom/broadband/runs_osfull.txt`, `runs_osfull34.txt`, `runs_dc_osfull.txt`, `runs_inp_osfull.txt`; `scripts/structured-closure/broadband_table.py` (`--update` takes exact closure names, not globs) |
+| Dense restarts | `rom/dense/<closure>/<case>/`, `rom/dense/runs.txt`, `rom/dense/dense_final_osfull.csv`; `ml/structured_closure/dense_aposteriori.py` (`make` copies closures with `fast_mlp = 1`; set 0 for double precision) |
+| Ensemble | config key `ensemble` (`FlatMLPClosure`, `main.cpp`, `rhs.cpp`); `broadband.py make --closure <run>_ens5_sg2 --list runs_ens5.txt`; `rom/broadband/mlp_lumped_s0.5_L10_ext22_osfull_ens5_sg2/` (`ensemble.txt` lists the members); old binary `rom/lavalle-cpp/thinfilm.pre_ensemble_20261215` |
 
 `runs/` and `rom/` are under `$THINFILM_STORE/codes/ml-models/structured_closure/`.

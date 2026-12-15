@@ -181,6 +181,8 @@ Update this file in the same commit as any change that moves the science forward
   - **Bursts:** 470 DNS bursts (1 time unit, profiles every 0.01) and a window-integrated target. No gain a priori or a posteriori over the one-step lumped model (σ 0.25 tie, σ 0.5 worse). Δ study: with the σ 0.5 filter the one-step target is already as clean as the window target in 13 of 14 cases. Window loss alone dropped.
   - **Drain-out crash** (burst σ 0.5 λ₁ 1 `_sg`, Re120 Ca0.02 β90): clamping h and q − h³ separately evaluates the network at the corner (h 2.73, q − h³ −14.59) of the training data, where it gives a backward force −0.5 on thick backflowing pools; positive feedback drains the film. The safeguard needs to switch the closure off out of range rather than clamp each input.
 
+- **15 Dec: dense restarts and the seed ensemble (final full-band model).** Dense restarts (10 time units from the DNS state, job 55791994): seed 0 relative h error at t = 10 is 0.107 / 0.163 / 0.061 against Lavalle 0.280 / 0.589 / 0.390 (Re20 β45, Re120 β45, Re40 Ca0.002); all five seeds beat Lavalle. The ROM now takes an ensemble config (mean of N safeguarded members, default path bit-identical); the 5-seed ensemble on the 7 broadband cases (job 55792727) tests whether averaging removes the Re120 β90 seed failures. Details: `docs/explainers/2026-12-14-full-band-os-constraint-explainer.md` §6c.
+
 ## Next steps
 
 **Now (9 Dec):** safeguard fixed (`_sg2`: fade the closure to zero outside the training band in (h, q); 21 of 21 broadband runs finish, lumped σ 0.5 0.081, burst drain-out case survives; explainer §8.8). `_sg2` is the reported safeguard.
