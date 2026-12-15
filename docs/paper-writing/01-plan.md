@@ -6,7 +6,7 @@ _12 Dec 2026. Follows `00-argument_v2.md` (story, structure, decisions of 12 Dec
 
 | # | Decision | Source |
 |---|---|---|
-| D1 | Final model: flat-film-exact MLP (64 × 2, tanh), lumped target, inputs (h, q, h_x, q_x, h_xx; Re, Ca, β) at σ 0.5, OS penalty λ_lin = 10, `_sg2` safeguard, 22-case training split, seeds 0–4 (`mlp_lumped_s0.5_L10_ext22_seed*`). Report the seed mean ± sd; seed 0 is not singled out | Krishna, 12 Dec |
+| D1 | Final model: flat-film-exact MLP (64 × 2, tanh), lumped target, inputs (h, q, h_x, q_x, h_xx; Re, Ca, β) at σ 0.5, OS penalty λ_lin = 10 **over the full band (ω 0.05–0.95 ω_c, 30 points; `os_dispersion_full.json`)**, `_sg2` safeguard, 22-case training split, seeds 0–4 (`mlp_lumped_s0.5_L10_ext22_osfull_seed*`). Report the seed mean ± sd; seed 0 is not singled out. The old final (forced band ω ≤ 2 ω_max, `mlp_lumped_s0.5_L10_ext22_seed*`) is the "old band" ablation row. **Under review (14 Dec, 20:00):** broadband is 0.128 ± 0.046, against 0.104 ± 0.034 for the old band (paired +0.024 ± 0.028, all from Re120 β90 in seeds 3–4); periodic growth is 0.074 / 0.073, against 0.114 / 0.163. See `docs/explainers/2026-12-14-full-band-os-constraint-explainer.md` §9 | Krishna, 12 Dec; band changed 14 Dec |
 | D2 | Periodic DNS set (~26 runs) and its validation/test split, as in v2 §5 | Krishna, 12 Dec |
 | D3 | Extra inputs (neighbourhood, q_xx) are kept only if they improve a posteriori results. Neighbourhood: tested, not adopted. q_xx: tested in the ablation (C below) | Krishna, 12 Dec |
 | D4 | The a priori ablation is redone on the final target, split and architecture | Krishna, 12 Dec |
@@ -51,7 +51,7 @@ Periodic points (v2 §5, D2): P1 wavenumber sweeps k/k_c ≈ 0.15, 0.3, 0.5, 0.7
 
 | Task | What | Status |
 |---|---|---|
-| B1 | Final model D1 exists (ext22 seeds 0–4, broadband 0.104 ± 0.034). Run its oracle, combs and dense restarts with 5 seeds if any are missing | check existing runs |
+| B1 | Final model D1 exists (ext22 seeds 0–4, broadband 0.104 ± 0.034). Run its oracle, combs and dense restarts with 5 seeds if any are missing | check existing runs. Full-band D1 (14 Dec): oracle, comb, periodic and broadband done for seeds 0–4 (oracle seed 4 crashed, no `_sg2`); dense restarts not yet run |
 | B2 | Validation table: final model vs ablation rows on the validation set (periodic validation subset, oracle, dense). Apply P6 | after A7, C |
 | B3 | Freeze: write the final configuration (training command, export, safeguard keys, git commit) into `docs/paper-writing/final-model.md` | after B2 |
 

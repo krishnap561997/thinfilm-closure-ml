@@ -1,5 +1,12 @@
 # Periodic runs, ROM comparison, ablation and noise floor (12–14 Dec 2026)
 
+> **Note (14 Dec, evening): the final model has changed.** "Final model" below means the old final model,
+> `mlp_lumped_s0.5_L10_ext22_seed*`, whose OS penalty covers only the forced band (ω ≤ 2 ω_max). Since 14 Dec the final
+> model is the full-band OS model, `mlp_lumped_s0.5_L10_ext22_osfull_seed*`. Its periodic growth error is
+> 0.074 / 0.073 (val / test), against 0.114 / 0.163 here, and its broadband score is 0.128 ± 0.046, against 0.104 ± 0.034
+> here. That decision is under review. The numbers here stay valid for the old band. See
+> `2026-12-14-full-band-os-constraint-explainer.md`.
+
 What we ran over the last two days for Paper 1 (updated 14 Dec with the seeded two-wave ROM runs, §6), what came out, and what it means for the paper. The task labels
 (A4–A8, C1–C5, D1–D3, P1–P6) are those of `docs/paper-writing/01-plan.md`. Day-by-day notes with job IDs:
 `docs/plans/structured-closure-progress.md` (12–14 Dec sections).

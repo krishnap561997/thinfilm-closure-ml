@@ -641,3 +641,30 @@ Lavalle, up to ~4.5 h for the learned closures). h-PDF distance / DNS std, t ≥
 - Merging (mode 1 ≈ 0.3–0.5): Re20 DNS t ≈ 400–500, Lavalle ≈ 500, final 400–550 (matches). Re120 DNS never (mode 1 saturates ~0.04), Lavalle ≈ 300–400, final ≈ 200–300. Re200 DNS ≈ 700, Lavalle not by 700 (0.08), final ≈ 300.
 - Final model saturated wave unseeded → seeded: Re20 h_max 1.32 → 1.66 (DNS 1.74), e_h 0.29 → 0.06; Re120 h_max 1.37 → 1.63 (DNS 1.42), e_h 0.05 → 0.38; Re200 e_h 0.12 → 0.16. Test-subset means for the final model: h_max error 0.042 → 0.036, e_h 0.096 → 0.106; growth unchanged.
 - New limitation for the paper: at higher Re the final model's merging (subharmonic) mode grows far too fast. Explainer `2026-12-14-periodic-runs-and-noise-floor-explainer.md` §6 updated.
+
+## 14 Dec 2026: full-band OS penalty, now the final model (under review)
+
+Details: `docs/explainers/2026-12-14-full-band-os-constraint-explainer.md`.
+
+- **OS targets.** `os_dispersion.py --band full --nw 30 --out os_dispersion_full.json`: ω 0.05–0.95 ω_c, 85 cases, 0 errors (bala1s job 55681295, 59 s). The old forced band reached only 0.45–0.57 ω_c.
+- **Training** (`train.py --os_file`, `run_sweep.sh SWEEP=osfull`):
+  - `mlp_lumped_s0.5_L10_ext22_osfull_seed0–4` (jobs 55681477 and 55705521).
+  - Held-out NRMSE 0.276 ± 0.007, against 0.277 ± 0.005 for the old band.
+- **Ablation retrained with the full band** (`OSF=full`, jobs 55705522 and 55705523).
+  - A priori NRMSE, old → full band: final 0.275 → 0.278; ΔC 0.159 → 0.162; h, h_x 0.405 → 0.417; no h_xx 0.323 → 0.319; + q_xx 0.283 → 0.282; both 0.231 → 0.233; 1×16 0.351 → 0.341; 2×32 0.286 → 0.281; 3×128 (lr 2e-3) 0.274 → 0.276.
+- **Periodic**, all runs exit 0 (jobs 55682036, 55706933 and 55721504). Growth error (val / test, 5 seeds):
+  - full band 0.074 ± 0.024 / 0.073 ± 0.029; old band 0.114 ± 0.036 / 0.163 ± 0.040;
+  - e_h 0.085 / 0.087 (old 0.106 / 0.106);
+  - near cut-off (k/k_c 0.75): Re120 0.0125 against DNS 0.0137 (old 0.0240); Re200 β6.4 0.0068 against 0.0078 (old 0.0151);
+  - full-band ablation rows: + q_xx 0.083 / 0.103; both 0.064 / 0.159 (e_h val 0.132). ΔC not run.
+- **Comb and oracle** (jobs 55682038 and 55706935).
+  - Comb median / max at Re120: 0.11–0.12 / 0.23–0.25 (old 0.06–0.07 / 0.33–0.38); at Re200: 0.15–0.16 / 0.22–0.31 (old 0.08–0.09 / 0.31).
+  - Oracle h_rel at t = 5 / 20 / 100: 0.104 / 0.441 / 0.684 (seeds 0–3; old 0.104 / 0.431 / 0.662).
+  - The seed 4 oracle crashes at elapsed 13.1: q non-finite after the crest overshoots to 3.1. The oracle runs without `_sg2`.
+- **Broadband** `_sg2`, all 35 + 63 runs exit 0 (jobs 55682037, 55706934, 55721125 and 55721503).
+  - Final: 0.115, 0.098, 0.076, 0.178, 0.173, so 0.128 ± 0.046 (old 0.104 ± 0.034; paired +0.024 ± 0.028).
+  - Seeds 3–4 fail at Re120 β90 (0.711 and 0.536). Without that case the two bands are equal (0.093 against 0.094).
+  - Ablation rows, full band (3 seeds): ΔC 0.126 ± 0.029; + q_xx 0.151 ± 0.053; both 0.156 ± 0.038. The final model's seeds 0–2 score 0.096 ± 0.020.
+- **Merging** is not fixed: Re120 still merges at t ≈ 200–300 (the DNS never merges), and Re200 at ≈ 400 (DNS ≈ 700).
+- **Decision.** The full band is the final model (14 Dec). After the broadband result it is flagged for review: keep it, revert to the old band, or try a middle-ground weighting. Argument v3, `01-plan.md` D1 and both explainers have been updated.
+- **Tooling.** `broadband_table.py --update` takes exact closure names; a glob writes an empty `broadband_upd_*seed*_sg2.csv`, which has been deleted.
