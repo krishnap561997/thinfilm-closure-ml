@@ -67,7 +67,7 @@
 
 7. **"Better on the oracle case" holds for amplitude and shape; the long-time pointwise error is mostly phase** (see the 14 Dec evening decisions, item 6). Full-band oracle runs (raw closure, no `_sg2`; seeds 0–3): h error relative to the wave amplitude 0.10 vs Lavalle 0.54 at t = 5, 0.44 vs 0.59 at t = 20, 0.68 vs 1.07 at t = 100 (old final, seeds 0–2: 0.10 / 0.43 / 0.66). Seed 4 crashes at t ≈ 13 (crest overshoot to 3.1, then q non-finite); `_sg2` is off in the oracle. Earlier three-seed runs on the old split gave 0.11 / 0.40 / 1.09. Crest height and shape are clearly better (max h 2.1–2.2 vs DNS 2.1 vs Lavalle 1.45). The long-time pointwise error is phase drift (learned waves 3–6 % slow on the oracle). Note the periodic boxes show wave speed within 1–3 % of DNS for every closure, so the oracle's phase drift is specific to the forced open-domain wave train; the phase/shape split is still to compute.
 
-8. **Three things the outline missed (still true):** the exact-correction oracle test; the lumped target; the cost (learned ROM ~10× slower than Lavalle: DNS/ROM CPU ratio median 30 vs 320).
+8. **Three things the outline missed (still true):** the exact-correction oracle test; the lumped target; the cost (learned ROM about 2× Lavalle with `fast_mlp`, DNS/ROM CPU ratio median 150 vs 322; about 10× before the speed-up, median 31).
 
 9. **Selection on the test set is partly fixed.** The periodic validation subset now exists and was used: it does not prefer another configuration by more than the seed spread ("both" leads on growth by about one seed sd and loses broadband), so the final model stands. The full-band decision was made after looking at the periodic test and comb results as well. The validation subset alone supports it (growth 0.074 vs 0.114, better in 4 of 5 seed pairs), so say that it was chosen on validation and confirmed on test. What remains: the training split (22 cases) and the target (lumped vs ΔC) were chosen on broadband results before the validation set existed. State this in the methods; the periodic test subset is untouched by any choice.
 
@@ -229,7 +229,7 @@ Trough height: 0.15 / 0.10 (old 0.20 / 0.13; Lavalle 0.33 / 0.24). Wave speed 1�
 | 13 | Broadband metrics per case: seeds, noise floor, ablations | headline and ablations | data complete (`broadband_table.py`, ± noise rows) |
 | 14 | Remaining error: crest-conditioned error on fronts and ripples | what is left | to make |
 | 15 | **OS band: growth vs k/k_c, old and full band, with both bands marked (result); box-mode history in two-wave boxes (limitation)** | band matters; where it still fails | data exist; to make |
-| 16 | Cost | ROM value | numbers exist (`cost_table.py`) |
+| 16 | Cost | ROM value | numbers exist (`cost_table.py`; add the `fast_mlp` closure: median DNS/ROM ratio 150 vs double 31, Lavalle 322) |
 
 ## 8. Still to do
 
@@ -239,7 +239,7 @@ Done since v2: periodic DNS and ROM (A4–A8); broadband noise floor (D); redone
 2. ~~Near-cut-off check~~ **Done (14 Dec):** the full band fixes it; the full-band model is the final model (under review, section 9). Optional: an OS weight concentrated near ω_max or a larger λ_lin, to recover the old comb median and broadband robustness. Not run: full-band ΔC on the periodic set.
 3. **Merging analysis:** box-mode growth rate on the saturated wave, DNS vs ROM, for the three two-wave boxes; a sentence on why OS cannot constrain it.
 4. **Figures 3, 8, 9, 10, 15** from existing data.
-5. **ROM speed-up** (float32 or batched MLP), or state the cost as a limitation.
+5. ~~**ROM speed-up** (float32 or batched MLP), or state the cost as a limitation.~~ Done 14 Dec: `fast_mlp`, about 2× Lavalle.
 6. **Re ≤ 200 justification:** literature, with verified citations.
 7. **DNS wave-speed offset (3–7 % slow in open domains):** state it, give the inlet-flux part (~1 %), and note that the periodic boxes match OS speed to 1 %.
 8. **Denner C6:** a second forcing amplitude, or report as is.
@@ -266,7 +266,7 @@ Done since v2: periodic DNS and ROM (A4–A8); broadband noise floor (D); redone
 1. **Full band is the final model.** ROM broadband inlet noise checked: 28 Hz cutoff, the same as the DNS, in all 7 cases (dimensionless cutoffs agree). The review flag is closed; report the broadband trade-off (section 10, items 1 and 3).
 2. **One model, chosen by a stated rule.** The best seed on the periodic validation subset, reported with the 5-seed mean ± sd alongside. For the full band that is **seed 0** (validation growth 0.044, test 0.039, broadband 0.115). State the rule in the methods. Seed 2 has the best broadband (0.076) but is not chosen, because that would be selecting on test.
 3. **Merging** is a limitation (section 10, item 2).
-4. **ROM speed-up** attempted (`fast_mlp`, single precision and blocked network evaluation). Report the new cost.
+4. **ROM speed-up** done (`fast_mlp`, single precision and blocked network evaluation; speed-up explainer). Broadband seed 0 unchanged (case mean 0.115 in both; per case within 0.001, noise floor 0.009). New cost: 0.76–0.83 h per broadband case on 4 cores vs 3.76–4.26 h in double and 0.36–0.39 h for Lavalle; DNS/ROM CPU ratio median 150 (Lavalle 322, double 31). Installed as the default binary (14 Dec, late).
 5. **Denner C6** reported as is, or left out. **ΔP_x**: one sentence that it cannot be extracted reliably. **DNS validation** kept brief.
 6. **Oracle reported as shape plus phase** (full-band explainer §6b). The aligned shape error of the learned models (0.16–0.29 to t = 50, 0.27–0.40 at t = 100) is close to that of the exact DNS corrections (0.15–0.20, 0.38), and the Level 14 / Level 15 meshes differ in shape by 0.19–0.24 on the same metric. Pointwise, the two meshes differ by 0.85–0.92, mostly phase, so the long-time pointwise error is not a headline.
 
@@ -284,6 +284,6 @@ Write each as a result: what fails, by how much, the likely cause, and what woul
 
 5. **Reliance on the run-time safeguard.** Without `_sg2` the ROM crashes when a trough drains to a near-dry state outside the training range. With it every run finishes (70/70 broadband, 84/84 ablation, 468/468 periodic; full band 35/35 broadband, 130/130 periodic, 63/63 ablation broadband), but the correction is faded in those states, so they are effectively Lavalle there. The oracle runs without `_sg2`. There the full-band seed 4 crashes through a crest overshoot (max h 3.1 at t ≈ 10), not a drain, so the safeguard covers more than one failure mode. State the fraction of cell-time the fade is active, if cheap to measure.
 
-6. **Cost.** The learned ROM is ~10× slower than Lavalle (DNS/ROM CPU ratio median 30 vs 320). Still much cheaper than DNS; speed-up (float32, batched evaluation) not attempted.
+6. **Cost.** With single-precision blocked evaluation of the network (`fast_mlp`) the learned ROM costs about 2× Lavalle (0.76–0.83 h vs 0.36–0.39 h per broadband case on 4 cores; DNS/ROM CPU-time ratio median 150 vs 322). In double precision it was about 10× (median 31); the broadband statistics are unchanged by the switch (case mean 0.115 in both). The remaining overhead is the network itself (about 57 % of run time) and the Gaussian derivative filters (about 14 %). Results in the paper were computed in double precision; the cost figure uses `fast_mlp`.
 
 7. **Scope.** 2D, passive gas, Re ≤ 200 (justification to add), DNS waves 3–7 % slow against experiments in open domains (inlet flux explains ~1 %; periodic boxes match OS speed to 1 %), ΔP_x extraction limited at low We. Model selection: the split and the target were chosen on broadband results before the periodic validation set existed (section 1, item 9).

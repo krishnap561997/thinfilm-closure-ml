@@ -5,9 +5,12 @@ code does line by line, what did not work on the way, how the result was checked
 learned ROM was about 10× the cost of Lavalle (argument v3, limitation 6), and the paper decision on 14 Dec was to
 attempt a speed-up rather than only report the cost.
 
-**Status:** done and verified on a short broadband run, the uniform film and the full oracle run. Built as
-`rom/lavalle-cpp/thinfilm_fast`; the installed `thinfilm` is unchanged. Full broadband check for seed 0 is running (job
-55776174). Once it passes, the fast binary can replace the installed one.
+**Status (14 Dec, late): installed and the default.** Verified on a short broadband run, the uniform film, the full
+oracle run and the full broadband set for seed 0 (job 55776174: case mean 0.115, identical to double precision; per case
+within 0.001). `thinfilm_fast` is now installed as `rom/lavalle-cpp/thinfilm` (backup of the old binary:
+`thinfilm.pre_fastmlp_20261214`), and `export_mlp.py` writes `fast_mlp = 1` into every flat-MLP config, so all new
+broadband, periodic and ROM-test runs use it. Production cost: 0.76–0.83 h per broadband case on 4 cores, against
+3.76–4.26 h in double precision and 0.36–0.39 h for Lavalle.
 
 **Contents**
 1. The short version
@@ -385,7 +388,7 @@ Checked: max |h − 1| = 0 and max |q − 1| = 0 after 100 time units of the uni
 The oracle difference grows roughly exponentially, as any perturbation does in this unstable flow, but after 100 time
 units it is still about 10⁴ times smaller than the model's own error against the DNS (0.1–0.8). In broadband runs
 with inlet noise the two paths will eventually decorrelate pointwise, as any two runs do, so the right check there is
-the statistics. That check is job 55776174 (§9).
+the statistics. That check is job 55776174 (§7, broadband table below).
 
 **Speed** (Re120 β45, closure seed 0 `_sg2`, 400 steps, 2 threads, homebase node):
 
@@ -399,7 +402,27 @@ the statistics. That check is job 55776174 (§9).
 | Lavalle | 1.33 s | 1× |
 
 The oracle run (20 000 steps) took 192 s with `fast_mlp`, against 1761 s for the original oracle job. The hardware
-and thread count differ, so treat that as indicative. The production cost on 4 threads comes from job 55776174.
+and thread count differ, so treat that as indicative.
+
+**Broadband, seed 0, all 7 held-out cases (job 55776174, t = 0–2000, 4 cores):**
+
+| Run | Re20 | Re40 | Re80 β6.4 | Re80 β90 | Re120 β45 | Re120 β90 | Re200 β6.4 | Mean | Crest ratio |
+|---|---|---|---|---|---|---|---|---|---|
+| Double precision | 0.041 | 0.084 | 0.156 | 0.051 | 0.172 | 0.165 | 0.138 | 0.115 | 0.98 |
+| `fast_mlp` | 0.041 | 0.085 | 0.156 | 0.051 | 0.172 | 0.165 | 0.139 | 0.115 | 0.98 |
+
+PDF distance (Wasserstein distance of the h PDFs over DNS std). The largest per-case change is 0.001, against an
+inlet-noise floor of about 0.009 per case and 0.006 on the case mean: the statistics are unchanged.
+
+**Production cost** (`scripts/structured-closure/cost_table.py`, wall time per case, 4 cores):
+
+| Closure | ROM wall time per case | DNS/ROM CPU-time ratio, median (range) | Against Lavalle |
+|---|---|---|---|
+| Lavalle | 0.36–0.39 h | 322 (221–783) | 1× |
+| Learned, double | 3.76–4.26 h | 31 (20–82) | about 10× |
+| **Learned, `fast_mlp`** | **0.76–0.83 h** | **150 (102–379)** | **about 2.1×** |
+
+About 0.007 s per step in production, a 5× speed-up.
 
 **Profile after:** `mlp_block_avx2` 57 %, the Gaussian derivative filters about 14 % (two entries of about 7 %),
 the Lavalle flux and characteristics about 4 %, libm about 5 % (Lavalle's own maths).
@@ -423,25 +446,19 @@ the Lavalle flux and characteristics about 4 %, libm about 5 % (Lavalle's own ma
 
    The run log's closure summary then ends with `; fast_mlp (single precision, blocks)`.
 
-3. Run with the fast binary, for example for broadband:
-   `sbatch --export=ALL,LIST=<list>,BIN=.../rom/lavalle-cpp/thinfilm_fast run_broadband.sh`.
+3. Run as usual. Since 14 Dec (late) the installed `rom/lavalle-cpp/thinfilm` is this build, so no `BIN=` override
+   is needed (job 55776174 used `BIN=.../thinfilm_fast` before the install).
 
-For a new set of runs, the run makers (`broadband.py make`, `rom_tests.py make`, `rom_periodic.py make`) still write
-closure files without the key. Adding it there, or making it the default, is the step after the broadband check.
+Since 14 Dec (late) this is automatic: `export_mlp.py` writes `fast_mlp = 1` into `sc_flatmlp.txt`, and
+`safeguard.py config` (the `_sg`/`_sg2` configs) and the run makers (`broadband.py make`, `rom_tests.py make`,
+`rom_periodic.py make`) all re-export through it. Run directories made before then keep their old closure files
+(no key, double precision) until they are remade. To force the double-precision path, set `fast_mlp = 0`.
 
 ## 9. What is left
 
-- **Broadband check (job 55776174):** all 7 held-out cases, seed 0, `fast_mlp`. Pass criterion: the per-case PDF
-  distance within the inlet-noise floor of the double-precision run (sd about 0.009 per case, 0.006 on the case
-  mean). It also gives the production cost on 4 threads.
-- **Then:**
-  1. Install `thinfilm_fast` as `thinfilm`. The backup of the current binary is `thinfilm.pre_fastmlp_20261214`.
-  2. Have the run makers write `fast_mlp = 1`.
-  3. Update the cost table (`scripts/structured-closure/cost_table.py`) and argument v3, limitation 6.
-- **Further speed-ups, not attempted:**
-  - The network is still 57 % of the time. One option is a blocked kernel that keeps several neurons' accumulators in
-    registers at once, so each activation load feeds more FMAs. That could give another 1.5–2×.
-  - Evaluating the 4 RK stages' networks together is not possible: each stage depends on the previous one.
-  - The Gaussian derivative filters (about 14 %) are direct convolutions with a 21-point stencil, applied 3 times per
-    stage. They could be fused into one pass over h and q.
-  - A rough ceiling for the learned ROM is about 1.5–2× Lavalle.
+- **Done (14 Dec, late):** the broadband check passed (§7); `thinfilm_fast` is installed as `thinfilm`; new configs
+  carry `fast_mlp = 1`; the cost table and argument v3 (limitation 6, cost figure) are updated.
+- **Not redone:** earlier results (broadband, periodic, oracle, ablation) were run in double precision and stay as
+  they are; the broadband check shows the two paths give the same statistics.
+- **Possible further gains, not pursued:** the Gaussian derivative filters (about 14 % of the time now) and a
+  wider block for AVX-512 nodes. The learned ROM is now about 2× Lavalle, which is enough for the paper.

@@ -6,6 +6,8 @@ y_mean, y_std, layers, W, b; tanh hidden layers) and <run>/rom/sc_flatmlp.txt wi
     sigma = <sigma>        D_G width of the gradients (zero-sum operator), as in training
     sigma2 = <sigma2>      (--nbr ms/both) D_G width of the extra derivative inputs h_x_s*, q_x_s*, h_xx_s*
     offsets = <a ...>      (--nbr off/both) offsets (h_N) of the inputs h_m*/h_p*, q_m*/q_p* (h, q at x + a)
+    fast_mlp = 1           single-precision block evaluation of the MLP (14 Dec; same broadband result as double,
+                           about 5x faster; set fast_mlp = 0 in the config for the double-precision path)
 The model takes Re, Ca, angle from the ROM parameters, so one file serves every case.
 Usage: python export_mlp.py RUN
 """
@@ -36,7 +38,7 @@ def export_mlp(run):
             f.write(f"W {W.shape[0]} {W.shape[1]}\n" + " ".join(f"{v:.12g}" for v in W.flatten().tolist()) + "\n")
             f.write(f"b {b.numel()}\n" + " ".join(f"{v:.12g}" for v in b.tolist()) + "\n")
     cf = os.path.join(out, "sc_flatmlp.txt")
-    txt = f"flat_mlp = {fn}\nsigma = {cfg['sigma']}\n"
+    txt = f"flat_mlp = {fn}\nsigma = {cfg['sigma']}\nfast_mlp = 1\n"
     if cfg.get("no_flat", False):   # ablation (12 Dec): plain MLP, FlatMLPClosure without the flat-film subtraction
         txt += "flat_subtract = 0\n"
     if getattr(m, "n_ex", 0):      # neighbourhood inputs (train.py --nbr): second derivative width and offsets

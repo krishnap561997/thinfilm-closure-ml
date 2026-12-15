@@ -92,11 +92,13 @@ About 14 distinct rows × 3 seeds ≈ 42 trainings of 1–4 min each: one GPU ar
 | E2 | Broadband metrics beyond the h PDF: wave speed (crest tracking on the saved snapshots where the output interval allows, otherwise spectral), along-x spectrum; one table, no single-number ranking |
 | E3 | Crest-conditioned error of S on fronts and ripples (Fig. 14), from the 11 Dec correlation outputs |
 | E4 | Failure-mode figure (Fig. 7): spurious equilibria and linear growth of the unconstrained model, crash sequence (drainage) without the safeguard |
-| E5 | Cost table refresh for the final model (and after P7 if done) |
+| E5 | Cost table refresh for the final model (and after P7 if done). **Done** (14 Dec): `cost_table.py lavalle <final> <final>_fast`; median DNS/ROM CPU ratio 322 / 31 / 150 |
 
 ### F. ROM speed-up (P7)
 
 One attempt: batch the MLP over cells in float32 (or reuse the N0 table approach for the full network on a coarse lattice if batching gives < 2×). Check bit-level agreement against the current binary on the oracle (max |Δh| < 1e-6 over 400 steps). Stop after one working day of effort.
+
+**Done (14 Dec).** `fast_mlp` (float32 blocks of 16 cells, vector types, rational tanh, AVX2 dispatch): about 5× in production, learned ROM about 2× Lavalle. Broadband seed 0 unchanged (0.115). Installed as the default binary; `export_mlp.py` writes `fast_mlp = 1`. Details: `docs/explainers/2026-12-14-rom-speedup-explainer.md`.
 
 ### G. Literature and DNS write-up items
 
