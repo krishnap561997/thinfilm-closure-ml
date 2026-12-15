@@ -39,13 +39,21 @@ public:
     explicit MLP(const std::string& file);
     // cols[k] points to the field of input k (nullptr for Re, Ca, angle, taken from p).
     double eval(const std::vector<const double*>& cols, int i, const Parameters& p) const;
+    // FASTMLP (14 Dec 2026): cells i0 .. i0+n-1 (n <= BLK) at once, single precision, vectorisable exp-based tanh
+    // (AVX2/FMA when the CPU has it). Every lane does the same arithmetic, so the result for a given input does not
+    // depend on its position in the block (partial blocks repeat the last cell). out[j] for j < n.
+    static constexpr int BLK = 16, MAXW = 256;
+    void eval_block(const std::vector<const double*>& cols, int i0, int n, double* out, const Parameters& p) const;
+    bool fast_ok() const { return fast_ok_; }   // false if a layer is wider than MAXW
+    MLP(const MLP&) = delete; MLP& operator=(const MLP&) = delete;   // fw_, fb_ point into layers_
     const std::vector<std::string>& inputs() const { return names_; }
 private:
     std::vector<std::string> names_;
     std::vector<double> xm_, xs_;
     double ym_ = 0, ys_ = 1;
-    struct Layer { int rows, cols; std::vector<double> W, b; };
+    struct Layer { int rows, cols; std::vector<double> W, b; std::vector<float> Wf, bf; };
     std::vector<Layer> layers_;
+    std::vector<int> fr_, fc_; std::vector<const float*> fw_, fb_; bool fast_ok_ = true;   // FASTMLP
 };
 
 class MLClosure {

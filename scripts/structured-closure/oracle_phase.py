@@ -32,6 +32,27 @@ def xcorr_shift(a, b, maxlag):
     return l + d, e
 
 
+def local_align(hr, hd, x, lam, x0=20.0, x1=760.0):
+    """Per-window alignment: windows of one wavelength over x0 < x < x1; in each, the integer-cell shift
+    |s| <= lam/2 minimising rms(h_ROM(x + s) - h_DNS(x)). Returns the error after the local shifts (relative to std
+    h_DNS over x0 < x < x1) and the window shifts (positive = ROM ahead)."""
+    dx = x[1] - x[0]; L = int(0.5 * lam / dx); n = len(x)
+    m = (x > x0) & (x < x1); sd = hd[m].std()
+    edges = np.arange(x0, x1 - 0.5 * lam + 1e-9, lam)
+    sq, cnt, shifts = 0.0, 0, []
+    for a in edges:
+        b = min(a + lam, x1)
+        i = np.where((x >= a) & (x < b))[0]
+        best = None
+        for s in range(-L, L + 1):
+            j = i + s
+            if j[0] < 0 or j[-1] >= n: continue
+            e = np.sum((hr[j] - hd[i]) ** 2)
+            if best is None or e < best[0]: best = (e, s)
+        sq += best[0]; cnt += len(i); shifts.append(best[1] * dx)
+    return np.sqrt(sq / cnt) / sd, np.array(shifts)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--forcing", required=True)
@@ -59,13 +80,16 @@ def main():
                 for i in range(0, len(tR), a.every):
                     k = int(np.argmin(abs(tD - tR[i])))
                     if abs(tD[k] - tR[i]) > 1e-6: continue
-                    hd, hr = f["dns/h"][k][m], r["h"][i][m]
+                    hdf, hrf = f["dns/h"][k], r["h"][i]
+                    hd, hr = hdf[m], hrf[m]
                     s, es = xcorr_shift(hr, hd, maxlag)
                     e = np.sqrt(np.mean((hr - hd) ** 2)) / hd.std()
-                    out.append((tR[i] - tD[0], s * dx, e, es, hr.max() / hd.max()))
-                    rows.append(dict(run=name, elapsed=out[-1][0], shift=s * dx, err=e, err_shifted=es, hmax_ratio=out[-1][4]))
+                    el, sl = local_align(hrf, hdf, x, lam)
+                    out.append((tR[i] - tD[0], s * dx, e, es, hr.max() / hd.max(), el, sl.min(), sl.max()))
+                    rows.append(dict(run=name, elapsed=out[-1][0], shift=s * dx, err=e, err_shifted=es, hmax_ratio=out[-1][4],
+                                     err_local=el, shift_local_min=sl.min(), shift_local_max=sl.max()))
             res[name] = np.array(out)
-    show = [10, 20, 30, 50, 75, 100]
+    show = [5, 10, 20, 30, 50, 75, 100]
     print(f"\nshift (positive = ROM ahead) | error | error after shift | max h ROM/DNS")
     print(f"{'run':>10s} " + "".join(f"{'t=' + str(t):>24s}" for t in show) + "   drift/c (t<50, t<100)")
     for name, R in res.items():
@@ -75,6 +99,14 @@ def main():
             line += f"  {R[j,1]:+5.1f} {R[j,2]:.2f} {R[j,3]:.2f} {R[j,4]:.2f}"
         sl = [np.polyfit(R[R[:, 0] < T, 0], R[R[:, 0] < T, 1], 1)[0] / c for T in (50, 101)]
         print(line + f"   {sl[0]:+.3f} {sl[1]:+.3f}")
+    print(f"\nper-wavelength alignment: error after local shifts | range of window shifts (min..max)")
+    print(f"{'run':>10s} " + "".join(f"{'t=' + str(t):>20s}" for t in show))
+    for name, R in res.items():
+        line = f"{name:>10s} "
+        for t in show:
+            j = int(np.argmin(abs(R[:, 0] - t)))
+            line += f"  {R[j,5]:.2f} {R[j,6]:+5.1f}..{R[j,7]:+5.1f}"
+        print(line)
     fig, axs = plt.subplots(1, 3, figsize=(15, 4.2))
     for j, (name, R) in enumerate(res.items()):
         col = COLORS[j % len(COLORS)]; ls = "--" if name == "exact" else "-"

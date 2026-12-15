@@ -102,6 +102,8 @@ FlatMLPClosure::FlatMLPClosure(const std::string& config_file, const Parameters&
     if (kv.count("sigma")) sigma_ = std::stod(kv["sigma"]);
     if (kv.count("sigma2")) sigma2_ = std::stod(kv["sigma2"]);
     if (kv.count("flat_subtract")) flat_ = std::stoi(kv["flat_subtract"]) != 0;  // FLATSUB (ablation)
+    if (kv.count("fast_mlp")) fast_ = std::stoi(kv["fast_mlp"]) != 0;            // FASTMLP (14 Dec 2026)
+    if (fast_ && !mlp_->fast_ok()) throw std::runtime_error("FlatMLPClosure: fast_mlp = 1 but a layer is wider than MLP::MAXW");
     auto num = [](std::string t) { std::replace(t.begin(), t.end(), 'p', '.'); std::size_t k = 0;
                                    const double v = std::stod(t, &k); if (k != t.size()) throw std::invalid_argument(t); return v; };
     for (const auto& n : mlp_->inputs()) {
@@ -142,7 +144,10 @@ FlatMLPClosure::FlatMLPClosure(const std::string& config_file, const Parameters&
             c0.push_back(k == EX_H ? hh.data() : k == EX_Q ? h3.data() : (n == "Re" || n == "Ca" || n == "angle") ? nullptr : zero.data());
         }
         n0_.resize(nt_);
-        for (int j = 0; j < nt_; ++j) n0_[j] = mlp_->eval(c0, j, p);
+        if (fast_)   // same arithmetic as the cell loop, so N(1, 1, 0, 0, 0) - N0(1) is exactly 0 (uniform film exact)
+            for (int j = 0; j < nt_; j += MLP::BLK) mlp_->eval_block(c0, j, std::min(MLP::BLK, nt_ - j), &n0_[j], p);
+        else
+            for (int j = 0; j < nt_; ++j) n0_[j] = mlp_->eval(c0, j, p);
     }
     std::string sg;
     const char* cname[NCLIP] = {"clip_h", "clip_dq", "clip_h_x", "clip_q_x", "clip_h_xx"};
@@ -185,7 +190,7 @@ FlatMLPClosure::FlatMLPClosure(const std::string& config_file, const Parameters&
             " (S = N(state) - N(h, h^3, 0, 0, 0))" +
             (tab ? ", N0 tabulated h " + std::to_string(t0_) + "-" + std::to_string(t0_ + (nt_ - 1) * tdh_) : ", N0 direct") +
             (ex_.empty() ? "" : "; " + std::to_string(ex_.size()) + " neighbourhood inputs (sigma2 " + std::to_string(sigma2_) + ")") +
-            (sg.empty() ? "" : "; safeguard:" + sg) + "\n";
+            (sg.empty() ? "" : "; safeguard:" + sg) + (fast_ ? "; fast_mlp (single precision, blocks)" : "") + "\n";
 }
 
 double FlatMLPClosure::n0_of(double h, const Parameters& p) const {
@@ -200,6 +205,7 @@ double FlatMLPClosure::n0_of(double h, const Parameters& p) const {
         const ExKind k = flat_kind(n);
         c0.push_back(k == EX_H ? &h : k == EX_Q ? &h3 : (n == "Re" || n == "Ca" || n == "angle") ? nullptr : &zero);
     }
+    if (fast_) { double v; mlp_->eval_block(c0, 0, 1, &v, p); return v; }
     return mlp_->eval(c0, 0, p);
 }
 
@@ -295,6 +301,13 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
             for (std::size_t k = 0; k < ex_.size(); ++k) if (ex_[k].name == n) c = E[k].data();
             c1.push_back(c);
         }
+        Field S;   // FASTMLP: network output for every interior cell, in blocks of MLP::BLK
+        if (fast_) {
+            S.assign(nx, 0.0);
+            const int i0 = p.ng, i1 = nx - p.ng, nb = (i1 - i0 + MLP::BLK - 1) / MLP::BLK;
+            #pragma omp parallel for schedule(static)
+            for (int b = 0; b < nb; ++b) { const int s = i0 + b * MLP::BLK; mlp_->eval_block(c1, s, std::min(MLP::BLK, i1 - s), &S[s], p); }
+        }
         #pragma omp parallel for schedule(static)
         for (int i = p.ng; i < nx - p.ng; ++i) {
             double w = 1.0;
@@ -303,7 +316,7 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
                 w = s * s * (3.0 - 2.0 * s);
             }
             if ((env_ || fadeh_) && w > 0.0) w *= env_weight(h[i], q[i]);
-            if (w > 0.0) rhs_q[i] -= w * (mlp_->eval(c1, i, p) - (flat_ ? n0_of(hc[i], p) : 0.0));  // FLATSUB
+            if (w > 0.0) rhs_q[i] -= w * ((fast_ ? S[i] : mlp_->eval(c1, i, p)) - (flat_ ? n0_of(hc[i], p) : 0.0));  // FLATSUB
         }
         return;
     }
@@ -324,6 +337,13 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
             c1.push_back(c); c0.push_back(f0);
         }
     }
+    Field S;   // FASTMLP
+    if (fast_) {
+        S.assign(nx, 0.0);
+        const int i0 = p.ng, i1 = nx - p.ng, nb = (i1 - i0 + MLP::BLK - 1) / MLP::BLK;
+        #pragma omp parallel for schedule(static)
+        for (int b = 0; b < nb; ++b) { const int s = i0 + b * MLP::BLK; mlp_->eval_block(c1, s, std::min(MLP::BLK, i1 - s), &S[s], p); }
+    }
     #pragma omp parallel for schedule(static)
     for (int i = p.ng; i < nx - p.ng; ++i) {
         double n0;
@@ -331,8 +351,9 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
         if (nt_ > 1 && s >= 0.0 && s < nt_ - 1) {
             const int j = int(s); const double w = s - j;
             n0 = (w == 0.0) ? n0_[j] : (1 - w) * n0_[j] + w * n0_[j + 1];
-        } else n0 = mlp_->eval(c0, i, p);
+        } else if (fast_) mlp_->eval_block(c0, i, 1, &n0, p);
+        else n0 = mlp_->eval(c0, i, p);
         if (!flat_) n0 = 0.0;  // FLATSUB
-        rhs_q[i] -= mlp_->eval(c1, i, p) - n0;
+        rhs_q[i] -= (fast_ ? S[i] : mlp_->eval(c1, i, p)) - n0;
     }
 }

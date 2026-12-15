@@ -62,6 +62,7 @@ private:
     std::unique_ptr<MLP> mlp_;
     double sigma_ = 0.5;
     bool flat_ = true;   // flat_subtract = 0 (ablation, 12 Dec): S = N(...) without the flat-film reference N0
+    bool fast_ = false;  // fast_mlp = 1 (FASTMLP, 14 Dec): MLP::eval_block (single precision, blocks); default off = old path bit for bit
     std::string desc_;
     // N0(h) = N(h, h^3, 0, 0, 0; p) tabulated once per run (p is fixed), linear interpolation; h = 1 is a node,
     // so the uniform film stays exact. Outside [t0_, t0_ + (nt_-1) dt_] the network is evaluated directly.

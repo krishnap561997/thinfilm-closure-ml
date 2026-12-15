@@ -188,6 +188,149 @@ to t = 50 (2.05–2.13 against 2.01–2.12) and overshoots slightly by t = 100 (
   seeds 0–2.
 - Still well ahead of Lavalle (0.230) on every seed, but no longer better than the old final model.
 
+### 6a. Why Re120 β90 fails in seeds 3–4 (diagnosis, 14 Dec evening)
+
+Re120 β90 is Re 120, Ca 0.02, vertical, a held-out case. Seeds 3 and 4 fail there **in opposite ways**. The runs are
+steady in time, so neither is a slow blow-up.
+
+**How each seed fails** (t ≥ 1000; `broadband_upd_*.csv` and `scripts/structured-closure/bb_case_profile.py`):
+
+| | Mean h | std h | Skew | Mean crest | Wavelength | Tall crests (h p99), x > 300 | Thinnest film, x > 300 |
+|---|---|---|---|---|---|---|---|
+| DNS | 0.960 | 0.331 | 1.12 | 1.57 | 36.9 | ≈ 1.95 | 0.20 |
+| Full band, seed 2 (fine) | 0.964 | 0.397 | 1.12 | 1.60 | 30.6 | ≈ 2.15 | 0.15 |
+| Full band, seed 3 | 0.906 | 0.612 | 1.71 | 2.41 | 34.5 | ≈ 2.80 | 0.22–0.27 |
+| Full band, seed 4 | 1.080 | 0.478 | 0.36 | 1.53 | 42.4 | ≈ 2.30 | 0.04–0.05 |
+
+- **Seed 3 overgrows.** The waves are too large from x ≈ 100–200 on: std 0.37 against 0.21 in the DNS, and the
+  99th percentile 2.27 against 1.74. They saturate as solitary-like waves about 40 % too tall. The big waves carry
+  more of the fixed inlet flux, so the mean film thins (0.87 for x > 300).
+- **Seed 4 makes thick, slow humps.** From x ≈ 200 on, the mean film is 1.09–1.12. The waves are too sinusoidal
+  (skew 0.36) and too long, and the troughs reach h ≈ 0.04–0.05.
+- **Neither one drifts.** In 250-unit windows from t = 1000 to 2000 the statistics are constant (seed 3 std
+  0.70–0.72; seed 4 0.53–0.56). Each seed settles early into its own wrong saturated state.
+
+**Earlier checks do not flag these seeds.**
+- *A priori* at this case (`metrics.json`): NRMSE 0.149–0.151, against 0.147–0.159 for seeds 0–2. Power error and
+  linear errors are also inside the range of the good seeds. Seed 1 has the same growth error as seed 3 (0.26) and
+  is fine on broadband.
+- *Periodic box at this point* (Re120 Ca0.02 β90, k = 0.389, validation): the same tendencies, but mild.
+  - Seed 3 has the highest growth (0.0447 against DNS 0.0381, +17 %) and the tallest crest (1.47 against 1.45).
+  - Seed 4 has the deepest trough (0.25 against 0.44).
+  - That box holds one short wave near the most unstable wavelength. The broadband waves coarsen into longer,
+    larger solitary-like waves, where these errors grow.
+- **The weakness is not new.** With the old band, seeds 3 and 4 were also the two worst on this case (0.264 and
+  0.199). Old seed 3 already had near-dry troughs (0.07) and tall crests (h p99 ≈ 2.6). Each seed starts from the
+  same initial network in both bands. The full band appears to push the same seeds further.
+
+**Safeguard activity** (`scripts/structured-closure/sg_activity.py`). The script rebuilds the `_sg2` weight w(h, q)
+from each run's `closure.txt` and the saved snapshots, with no rerun. Cell-time fractions over t ≥ 1000 and
+20 < x < 760:
+
+| Model | w < 0.99 | w < 0.5 | w = 0 | Main cause |
+|---|---|---|---|---|
+| Full band, seeds 0–2 | 0.1–0.2 % | 0 | 0 | — |
+| Full band, seed 3 | 1.9 % | 0 | 0 | fade above h = 2.73 (tall crests) |
+| **Full band, seed 4** | **24 %** | **9.1 %** | **1.8 %** | **q below the training envelope** |
+| Old band, seed 3 | 3.6 % | 1.4 % | 0.7 % | q envelope |
+| Old band, seed 4 | 0 | 0 | 0 | — |
+
+At Re120 β45 the same seed 4 has w < 0.99 in only 0.4 % of cell-time, so the problem belongs to this case.
+
+- **In seed 4 it is the q-envelope fade, not the thin-film taper.** The taper accounts for 0.9 %, and h < 0.15 occurs
+  in only 0.4 % of cell-time.
+- **It is on the thick parts of the film, not the troughs.**
+
+  | h range | Share of cells | q outside the envelope |
+  |---|---|---|
+  | below 1.2 | 63 % | ≤ 5 % |
+  | 1.2–2 | 35 % | 62 % |
+  | above 2 | 2 % | 71 % |
+
+  q is almost always **below** the envelope (24.5 % below against 0.4 % above). These are thick regions carrying
+  too little flux: at h 1.2–2 the median q is 1.65, against an envelope of about 1.7–3.9. Seed 2 has q outside the
+  envelope in 0.1 % of cells.
+- **It starts at x ≈ 200 and spreads downstream.** The out-of-envelope share is 0 for x 20–100, 3 % for 100–200,
+  25 % for 200–300, 29 % for 300–500 and 38 % for 500–760. In a typical snapshot w < 0.5 covers 9 % of the domain
+  (up to 20 %).
+- The input clamps are minor everywhere (any clamp active: seed 4 2.1 %, seed 3 5.1 %, seeds 0–2 0.4–1.0 %). The
+  derivatives use scipy's Gaussian at σ = 0.5 rather than the ROM's zero-sum operator, so the clamp fractions are
+  approximate. The weights depend only on h and q, so the weight figures are exact.
+
+**Reading.**
+- **Seed 4.** The thick, low-flux humps are a state the DNS never visits. In 9 % of the film the correction is
+  mostly or fully off, so those humps run on plain Lavalle. That is consistent with the too-thick mean film (1.08).
+  The most likely sequence is that the network pushes q down on thick parts at this held-out parameter point, and
+  `_sg2` then switches the correction off there. That prevents a crash, but it leaves an unphysical state. The
+  near-dry troughs are a side effect. Cause and effect are not yet separated.
+- **Seed 3.** The safeguard barely acts, so the overgrown waves come from the closure itself.
+- **Common thread.** Nothing in training pins down the closure's large-amplitude behaviour at this point. The OS
+  penalty only constrains infinitesimal waves, and the nearby training cases leave room for seeds to land in
+  different nonlinear wave states. The band changes where they land.
+
+**Not yet run:**
+1. Seed 4, Re120 β90 only, with `_sg` (clamps and taper, no q-envelope fade): does the closure alone drive q down,
+   or crash? One CPU job, about 4 h.
+2. A priori S of seed 4 against seeds 0–2 on DNS states at Re120 β90, conditioned on wave phase (thick parts against
+   troughs). This is cheap.
+3. A long periodic box (solitary-like wave) at Re120 Ca0.02 β90, to see whether the periodic set can catch this
+   before broadband does.
+
+### 6b. Oracle: phase against shape, and the Level 15 mesh (14 Dec evening)
+
+The pointwise oracle error (h error relative to std h_DNS) grows to 0.6–0.8 by t = 100 while the crest height stays
+right. `scripts/structured-closure/oracle_phase.py` splits it into phase and shape:
+- **global:** one best-fit x-shift of the whole ROM profile against the DNS;
+- **per wavelength (new, `local_align`):** one shift per window of one wavelength (89.8) over 20 < x < 760,
+  |shift| ≤ λ/2.
+
+What remains after the shift is the shape error. Reference: the Level 14 oracle DNS (restart at t = 1800).
+
+| | t = 5 | t = 10 | t = 20 | t = 50 | t = 100 |
+|---|---|---|---|---|---|
+| Lavalle, pointwise / per-wavelength aligned | — / 0.39 | 0.61 / 0.44 | 0.59 / 0.51 | 0.59 / 0.49 | 1.06 / 0.54 |
+| Exact DNS corrections | — / 0.11 | 0.17 / 0.16 | 0.20 / 0.20 | 0.19 / 0.15 | 0.55 / 0.38 |
+| Full band seed 0 (selected) | — / 0.09 | 0.28 / 0.18 | 0.48 / 0.27 | 0.50 / 0.29 | 0.81 / 0.40 |
+| Full band seeds 0–3 (aligned, range) | 0.07–0.09 | 0.16–0.18 | 0.22–0.27 | 0.27–0.29 | 0.28–0.40 |
+| Old band seeds 0–2 (aligned, range) | 0.08–0.09 | 0.16–0.17 | 0.23–0.26 | 0.22–0.28 | 0.27–0.36 |
+
+- **One global shift explains little** (seed 0 at t = 100: 0.81 → 0.62). The best global shift is only −3 to +5
+  units, but the waves drift by different amounts in different parts of the domain. The per-wavelength shifts span up to
+  about −6 to +8 units at t = 100, ahead in some windows and behind in others.
+- **Per wavelength, about half the long-time error is phase.** The shape error of the learned models at t = 100
+  (0.27–0.40) matches the exact DNS corrections (0.38) and is well below Lavalle (0.54). Up to t ≈ 50 it is
+  0.16–0.29, against 0.15–0.20 for the exact corrections and 0.44–0.51 for Lavalle.
+- **The two bands are equal on the oracle,** pointwise and after alignment.
+- **Caveat.** Shifting each window by up to λ/2 can only lower the error, so the aligned value is a lower bound on
+  the shape error. The aligned error of the exact DNS corrections (0.11–0.38) shows how large that floor is.
+
+**Level 15.** The Level 15 run (`length-check/L800_Level15`, mesh study, `docs/results/mesh-sensitivity.md`) stopped
+at t = 650. It saved full snapshots every 10 time units only, with no inlet history every 0.01, so it cannot drive an
+oracle run as it stands, and it has no data over the oracle's window (t = 1800–1900). What it can give is the DNS's
+own uncertainty on the same metric. Level 14 against Level 15 over t = 550–650 (11 snapshots, interpolated to the ROM
+grid, 20 < x < 760):
+
+| t | Pointwise | After one global shift | Per-wavelength aligned | Window shifts (L14 behind) | Max h L14 / L15 |
+|---|---|---|---|---|---|
+| 550 | 0.89 | 0.47 (shift −4.5) | 0.21 | −7.8 … −1.8 | 2.04 / 2.00 |
+| 590 | 0.92 | 0.46 (−4.7) | 0.19 | −8.0 … −1.2 | 2.10 / 2.08 |
+| 650 | 0.87 | 0.48 (−4.8) | 0.24 | −8.0 … −1.8 | 2.01 / 2.00 |
+
+(All six even-numbered snapshots from t = 550 to 650: pointwise 0.85–0.92, aligned 0.19–0.24.)
+
+- **The two meshes differ pointwise by more than the learned ROM differs from Level 14 at t = 100** (0.85–0.92
+  against 0.57–0.81 for the full band, 0.56–0.84 for the old band). It is almost all phase: the Level 14 waves lag, by more downstream (mesh study: crest celerity
+  +1.2 % at Level 15).
+- **Their shapes agree to about 0.2.** That is the DNS shape uncertainty on this metric, and the learned ROM's shape
+  error (0.16–0.29 to t = 50, 0.27–0.40 at t = 100) is about 1–2 times it.
+- **The windows differ.** Level 14 and 15 developed independently from t = 0, while the oracle restarts from the DNS
+  state, so the two numbers are not the same quantity. They are of the same kind, though: pointwise h errors beyond a
+  few wave periods mostly measure phase, which the DNS itself pins down only to this level.
+- **For the paper:** report the oracle as shape (aligned) error with the Level 14/15 shape difference as the floor,
+  plus the drift as a phase error. Drop the pointwise long-time error as a headline.
+- A proper Level 15 oracle would need a Level 15 restart with in-situ profile output over 100 time units (the same
+  pipeline as `run_t1800`). It has not been costed or run.
+
 ## 7. Ablation with the full band
 
 Rows retrained with `--os_file os_dispersion_full.json` (`OSF=full`), seeds 0–2, against the same rows with the old
@@ -258,6 +401,21 @@ options are:
    cut-off but costs broadband robustness.
 3. Look for a middle ground that keeps both, for example more weight near ω_max or a larger λ_lin. This needs new
    training.
+
+**Decided (14 Dec, evening):**
+
+1. **The full band is the final model.** The ROM broadband inlet noise uses the same cutoff as the DNS: every DNS
+   `params.in` has `FCUT_DIM = 28.0`, and every ROM `input.txt` has `fcut_dim = 28.0`. The dimensionless cutoffs agree
+   (Re120 β90: DNS T0 = 0.0012716, 28 T0 = 0.03560; ROM `fcut_noise` 0.0356). Nothing to rerun.
+2. **One model, chosen by a stated rule.** The rule is the best seed on the periodic validation subset, with the
+   5-seed mean ± sd reported alongside. For the full band that is **seed 0**: validation growth 0.044 (seeds 0.044–0.108),
+   test growth 0.039, and broadband 0.115 (third of five; 5-seed mean 0.128 ± 0.046). Seed 2 is best on broadband
+   (0.076), but choosing it would be selecting on the test set.
+3. **Merging** is presented as a limitation (§8).
+4. **ROM speed-up**: being implemented (`fast_mlp`, see the progress doc).
+5. **Denner C6**: report as is, or leave out.
+6. **ΔP_x**: one sentence, that it cannot be extracted reliably.
+7. **DNS validation**: kept brief.
 
 Jobs (all complete):
 

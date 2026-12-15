@@ -668,3 +668,32 @@ Details: `docs/explainers/2026-12-14-full-band-os-constraint-explainer.md`.
 - **Merging** is not fixed: Re120 still merges at t ≈ 200–300 (the DNS never merges), and Re200 at ≈ 400 (DNS ≈ 700).
 - **Decision.** The full band is the final model (14 Dec). After the broadband result it is flagged for review: keep it, revert to the old band, or try a middle-ground weighting. Argument v3, `01-plan.md` D1 and both explainers have been updated.
 - **Tooling.** `broadband_table.py --update` takes exact closure names; a glob writes an empty `broadband_upd_*seed*_sg2.csv`, which has been deleted.
+
+## 14 Dec 2026 (evening): decisions, Re120 β90 diagnosis, oracle phase/shape and Level 15, ROM speed-up
+
+- **Decisions:**
+  - full band kept as the final model;
+  - single model = best seed on periodic validation (seed 0), with the 5-seed mean ± sd;
+  - merging is a limitation;
+  - speed-up attempted;
+  - Denner C6 as is or omitted; ΔP_x: one sentence; DNS validation kept brief.
+- **Inlet-noise cutoff:** every DNS `params.in` and ROM `input.txt` uses 28 Hz. The dimensionless cutoffs agree (Re120 β90: 0.0356).
+- **Re120 β90 diagnosis** (full-band explainer §6a; `scripts/structured-closure/bb_case_profile.py`, `sg_activity.py`):
+  - seed 3 overgrows (mean crest 2.41 against 1.57 in the DNS);
+  - seed 4 forms thick, low-flux humps, with q below the training envelope in 62–71 % of cells with h > 1.2;
+  - in seed 4 the `_sg2` fade is active in 24 % of cell-time, against 0.1–0.2 % for seeds 0–2.
+- **Oracle phase/shape** (`oracle_phase.py`, new per-wavelength alignment; explainer §6b): the aligned shape error at t = 100 is 0.27–0.40 for the learned models, 0.38 for the exact DNS corrections and 0.54 for Lavalle.
+- **Level 14 against Level 15** (t = 550–650): pointwise 0.85–0.92, aligned 0.19–0.24. The Level 15 run has no data after t = 650, so it cannot serve as an oracle reference.
+- **ROM speed-up (`fast_mlp = 1`, FASTMLP)** in `rom/lavalle-cpp/src/ml/ml_closure.cpp` and `structured_closure.cpp`:
+  - The network is evaluated for 16 cells at a time in single precision, using GCC vector types. `tanh` is a rational approximation (max error 3.4e-7). The code is compiled for AVX2/FMA with a runtime check and a generic fallback, under `no-trapping-math` in that block only.
+  - The flat-film table is built with the same code, so the uniform film stays exact.
+  - With the key off, the default path is unchanged.
+  - Built as `rom/lavalle-cpp/thinfilm_fast`. The installed `thinfilm` is untouched; backup `thinfilm.pre_fastmlp_20261214`.
+  - **Profile before:** `MLP::eval` plus libm `tanh` took more than 80 % of the run time. The learned ROM was 10× the cost of Lavalle (3.46e-2 against 3.44e-3 s/step on 4 threads).
+  - **Checks** (Re120 β45 broadband, 2 time units, 2 threads):
+    - default path bit-identical to the installed binary (max diff 0);
+    - `fast_mlp` against double: max |Δh| 3.4e-8 and |Δq| 1.6e-7, against a disturbance of 0.012;
+    - uniform film exact (max |h − 1| = 0 at t = 100).
+  - **Timing** on the same test: double 24.0 s, fast 3.7–3.9 s (6.5×), Lavalle 1.33 s. The learned ROM drops from about 18× to 2.9× the cost of Lavalle on this test.
+  - **Oracle, seed 0, full 100 units:** fast against the existing double run. Relative rms Δh is 4.9e-7 at t = 5, 2.3e-6 at t = 20 and 2.4e-5 at t = 100 (max |Δh| 7.3e-5), against model errors of 0.1–0.8. Run time 192 s against 1761 s for the original oracle job. The hardware differs (homebase, 2 threads), so this is indicative only.
+  - **Pending:** full broadband for seed 0 with `fast_mlp` (job 55776174, bala1s, 7 tasks, `rom/broadband/runs_fast.txt`, closure `mlp_lumped_s0.5_L10_ext22_osfull_seed0_sg2_fast`). The broadband run checks that the statistics are unchanged (noise floor sd 0.006) and measures the production cost.

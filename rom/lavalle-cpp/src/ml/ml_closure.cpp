@@ -2,6 +2,7 @@
 #include "numerics/derivatives.hpp"
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 #include <fstream>
 #include <set>
 #include <sstream>
@@ -27,6 +28,97 @@ MLP::MLP(const std::string& file) {
     }
     if (L == 0 || int(layers_.size()) != L || xm_.size() != names_.size())
         throw std::runtime_error("ml: incomplete model file " + file);
+    for (auto& l : layers_) {   // FASTMLP: single-precision copies for eval_block
+        l.Wf.assign(l.W.begin(), l.W.end()); l.bf.assign(l.b.begin(), l.b.end());
+    }
+    for (const auto& l : layers_) {
+        fr_.push_back(l.rows); fc_.push_back(l.cols); fw_.push_back(l.Wf.data()); fb_.push_back(l.bf.data());
+        if (l.rows > MAXW || l.cols > MAXW) fast_ok_ = false;
+    }
+    if (names_.size() > std::size_t(MAXW)) fast_ok_ = false;
+}
+
+// ------------------------------------------------------------------------------------------------ FASTMLP
+// no-trapping-math (FP exception flags only; values unchanged) lets GCC if-convert floating-point compares into
+// selects. It was needed by the first, scalar-loop version of the tanh clamp; the vector-type code below uses explicit
+// vector selects, but the option is kept as a guard. Restricted to this block; the rest of the file keeps the default
+// flags, so the default (double) path is unchanged bit for bit.
+#pragma GCC push_options
+#pragma GCC optimize("no-trapping-math")
+#pragma GCC diagnostic ignored "-Wpsabi"   // vf only crosses always_inline, file-local calls (GCC reports it at EOF)
+namespace {
+// Lanes as GCC vector types: vf = 8 floats (one AVX2 register; two SSE registers in the generic build).
+typedef float vf __attribute__((vector_size(32)));
+constexpr int VW = 8;
+
+// tanh(x): rational minimax approximation x P(x^2) / Q(x^2), x clamped to [-9, 9] (the float tanh of Eigen 3.3,
+// generic_fast_tanh_float). Max absolute error 3.4e-7 on [-12, 12] (checked against numpy in float32). Only
+// multiply-add, compare-select and one division per lane.
+__attribute__((always_inline)) inline vf vtanh(vf x) {
+    const vf p9 = vf{} + 9.0f, m9 = vf{} - 9.0f;
+    x = x < p9 ? x : p9; x = x > m9 ? x : m9;
+    const vf x2 = x * x;
+    vf pz = vf{} + -2.76076847742355e-16f;
+    pz = pz * x2 + 2.00018790482477e-13f; pz = pz * x2 + -8.60467152213735e-11f; pz = pz * x2 + 5.12229709037114e-08f;
+    pz = pz * x2 + 1.48572235717979e-05f; pz = pz * x2 + 6.37261928875436e-04f; pz = pz * x2 + 4.89352455891786e-03f;
+    vf qz = vf{} + 1.19825839466702e-06f;
+    qz = qz * x2 + 1.18534705686654e-04f; qz = qz * x2 + 2.26843463243900e-03f; qz = qz * x2 + 4.89352518554385e-03f;
+    return x * pz / qz;
+}
+
+// One block of BLK = NV * VW cells: a = normalised inputs, a[c * BLK + j] (64-byte aligned); layers in single
+// precision; every lane does the same operations. The result ends in o[0 .. BLK).
+template <int NV>
+__attribute__((always_inline)) inline void mlp_block(const std::vector<int>& rows, const std::vector<int>& cols,
+                                                     const std::vector<const float*>& W, const std::vector<const float*>& B,
+                                                     float* a, float* o) {
+    const int L = int(rows.size());
+    for (int k = 0; k < L; ++k) {
+        const int R = rows[k], C = cols[k]; const float* w = W[k]; const float* b = B[k];
+        const bool hidden = k + 1 < L;
+        const vf* av = reinterpret_cast<const vf*>(a);
+        vf* ov = reinterpret_cast<vf*>(o);
+        for (int r = 0; r < R; ++r) {
+            vf acc[NV];
+            for (int v = 0; v < NV; ++v) acc[v] = vf{} + b[r];
+            const float* wr = w + std::size_t(r) * C;
+            for (int c = 0; c < C; ++c) {
+                const float wc = wr[c];
+                for (int v = 0; v < NV; ++v) acc[v] += wc * av[c * NV + v];
+            }
+            for (int v = 0; v < NV; ++v) ov[r * NV + v] = hidden ? vtanh(acc[v]) : acc[v];
+        }
+        std::swap(a, o);
+    }
+    std::memcpy(o, a, sizeof(float) * NV * VW);   // a and o are the caller's two buffers; result into o[0 .. BLK)
+}
+
+__attribute__((target("avx2,fma"))) void mlp_block_avx2(const std::vector<int>& R, const std::vector<int>& C,
+        const std::vector<const float*>& W, const std::vector<const float*>& B, float* a, float* o) {
+    mlp_block<MLP::BLK / VW>(R, C, W, B, a, o);
+}
+void mlp_block_generic(const std::vector<int>& R, const std::vector<int>& C,
+        const std::vector<const float*>& W, const std::vector<const float*>& B, float* a, float* o) {
+    mlp_block<MLP::BLK / VW>(R, C, W, B, a, o);
+}
+const bool kHasAvx2 = __builtin_cpu_supports("avx2") && __builtin_cpu_supports("fma");
+}  // namespace
+#pragma GCC pop_options
+
+void MLP::eval_block(const std::vector<const double*>& cols, int i0, int n, double* out, const Parameters& p) const {
+    constexpr int B = BLK;
+    alignas(64) float a[MAXW * B], o[MAXW * B];
+    const std::size_t ni = names_.size();
+    for (std::size_t k = 0; k < ni; ++k) {
+        double pv = 0.0; const bool par = !cols[k];
+        if (par) pv = names_[k] == "Re" ? p.Re : names_[k] == "Ca" ? p.Ca : p.theta;
+        for (int j = 0; j < B; ++j) {
+            const double v = par ? pv : cols[k][i0 + std::min(j, n - 1)];
+            a[k * B + j] = float((v - xm_[k]) / xs_[k]);
+        }
+    }
+    if (kHasAvx2) mlp_block_avx2(fr_, fc_, fw_, fb_, a, o); else mlp_block_generic(fr_, fc_, fw_, fb_, a, o);
+    for (int j = 0; j < n; ++j) out[j] = double(o[j]) * ys_ + ym_;
 }
 
 double MLP::eval(const std::vector<const double*>& cols, int i, const Parameters& p) const {
