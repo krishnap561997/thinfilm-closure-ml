@@ -1,0 +1,11 @@
+{"date": "2026-12-15", "tool": "reference-lookup verify_reference / search_works", "purpose": "red source notes in main_v3.tex (not in ref.bib)",
+ "results": [
+  {"ref": "Ling, Kurzawski & Templeton 2016, J. Fluid Mech. 807, Reynolds averaged turbulence modelling using deep neural networks with embedded invariance", "doi": "10.1017/jfm.2016.615", "status": "verified"},
+  {"ref": "Raissi, Perdikaris & Karniadakis 2019, J. Comput. Phys. 378, Physics-informed neural networks", "doi": "10.1016/j.jcp.2018.10.045", "status": "verified (online 2018)"},
+  {"ref": "Lakshminarayanan, Pritzel & Blundell 2017, NeurIPS, Simple and scalable predictive uncertainty estimation using deep ensembles", "arxiv": "1612.01474", "status": "verified"},
+  {"ref": "Wu, Xiao & Paterson 2018, Phys. Rev. Fluids 3, 074602", "doi": "10.1103/PhysRevFluids.3.074602", "status": "verified"},
+  {"ref": "Duraisamy, Iaccarino & Xiao 2019, Annu. Rev. Fluid Mech. 51, Turbulence modeling in the age of data", "doi": "10.1146/annurev-fluid-010518-040547", "status": "verified"},
+  {"ref": "Ling & Templeton 2015, Phys. Fluids 27, 085103", "doi": "10.1063/1.4927765", "status": "verified"},
+  {"ref": "Brevdo, Laure, Dias & Bridges 1999, J. Fluid Mech., Linear pulse structure and signalling in a film flow on an inclined plane", "doi": "10.1017/s0022112099005790", "status": "found (search)"}
+ ],
+ "earlier": "Beck 2019, Bar-Sinai 2019, Kochkov 2021, Um 2020, List 2022, Sirignano 2020, Duraisamy 2021, Taghizadeh 2020 verified 15 Dec (docs/paper-writing/02-formulation.md)"}
