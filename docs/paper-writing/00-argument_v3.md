@@ -229,7 +229,7 @@ Trough height: 0.15 / 0.10 (old 0.20 / 0.13; Lavalle 0.33 / 0.24). Wave speed 1�
 | 13 | Broadband metrics per case: seeds, noise floor, ablations | headline and ablations | data complete (`broadband_table.py`, ± noise rows) |
 | 14 | Remaining error: crest-conditioned error on fronts and ripples | what is left | to make |
 | 15 | **OS band: growth vs k/k_c, old and full band, with both bands marked (result); box-mode history in two-wave boxes (limitation)** | band matters; where it still fails | data exist; to make |
-| 16 | Cost | ROM value | numbers exist (`cost_table.py`; add the `fast_mlp` closure: median DNS/ROM ratio 150 vs double 31, Lavalle 322) |
+| 16 | Cost | ROM value | **made** (14 Dec): `scripts/structured-closure/cost_fig.py` → `structured_closure/figures/cost.png`. (a) CPU hours per case: DNS 336–1225, Lavalle 1.4–1.6, learned double 15–17, learned `fast_mlp` 3.1–3.3; (b) broadband PDF distance vs CPU hours, median DNS/ROM 322 / 31 / 150. DNS timing missing for Re120 β45 |
 
 ## 8. Still to do
 

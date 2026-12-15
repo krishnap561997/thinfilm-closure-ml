@@ -1,4 +1,4 @@
-"""Cost table for the paper (Fig. 13): DNS vs ROM (Lavalle, learned closure) wall time for the held-out broadband cases.
+"""Cost table for the paper (figure: cost_fig.py): DNS vs ROM (Lavalle, learned closure) wall time for the held-out broadband cases.
 
 DNS: last '# Multigrid, N steps, CPU, real' line of each param_space/<case>/run_*.out (t = 0-2000).
 ROM: '# N steps, T s real, ...' line of rom/broadband/<closure>/<case>/run.log (t = 0-2000), job cores from run_broadband.sh.
