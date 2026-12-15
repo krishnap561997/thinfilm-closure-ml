@@ -66,7 +66,12 @@ int main(int argc,char** argv){      //Arguments let you run either ./thinfilm o
         std::unique_ptr<MLClosure> mlc;  // MLCLOSURE
         std::unique_ptr<StructuredClosure> scl;  // STRUCTCLOSURE (argv[3] with a structured_table key)
         std::unique_ptr<FlatMLPClosure> fml;  // STRUCTCLOSURE (argv[3] with a flat_mlp key)
-        if(argc>3 && FlatMLPClosure::is_config(argv[3])){ fml=std::make_unique<FlatMLPClosure>(argv[3],p); FlatMLPClosure::set_active(fml.get()); std::cout<<fml->summary(); }  // STRUCTCLOSURE
+        std::vector<std::unique_ptr<FlatMLPClosure>> fens;  // ENSEMBLE (15 Dec): members, each scaled by 1/N
+        if(argc>3 && FlatMLPClosure::is_ensemble(argv[3])){ const auto files=FlatMLPClosure::ensemble_files(argv[3]);
+            for(const auto& f: files){ fens.push_back(std::make_unique<FlatMLPClosure>(f,p)); fens.back()->set_scale(1.0/double(files.size())); std::cout<<fens.back()->summary(); }
+            FlatMLPClosure::set_active(fens[0].get()); for(std::size_t k=1;k<fens.size();++k) FlatMLPClosure::add_extra(fens[k].get());
+            std::cout<<"ENSEMBLE: "<<files.size()<<" members, S averaged"<<std::endl; }
+        else if(argc>3 && FlatMLPClosure::is_config(argv[3])){ fml=std::make_unique<FlatMLPClosure>(argv[3],p); FlatMLPClosure::set_active(fml.get()); std::cout<<fml->summary(); }  // STRUCTCLOSURE
         else if(argc>3 && StructuredClosure::is_structured_config(argv[3])){ scl=std::make_unique<StructuredClosure>(argv[3],p); StructuredClosure::set_active(scl.get()); std::cout<<scl->summary(); }  // STRUCTCLOSURE
         else if(argc>3){ mlc=std::make_unique<MLClosure>(argv[3],p); MLClosure::set_active(mlc.get()); std::cout<<mlc->summary(); }  // MLCLOSURE
 

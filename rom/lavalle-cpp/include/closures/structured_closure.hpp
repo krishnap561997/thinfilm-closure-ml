@@ -58,6 +58,14 @@ public:
     static bool is_config(const std::string& file);
     static const FlatMLPClosure* active() { return active_; }
     static void set_active(const FlatMLPClosure* s) { active_ = s; }
+    // Ensemble (ENSEMBLE, 15 Dec): a config with "ensemble = cfg1 cfg2 ..." (no flat_mlp key) builds one member per
+    // file, each scaled by 1/N, so the ROM adds mean_k S_k (each member keeps its own safeguard weight). Members after
+    // the first are applied through extra(); a single closure leaves extra() empty and scale_ = 1 (bit-identical).
+    static bool is_ensemble(const std::string& file);
+    static std::vector<std::string> ensemble_files(const std::string& file);
+    void set_scale(double s) { scale_ = s; }
+    static const std::vector<const FlatMLPClosure*>& extra() { return extra_; }
+    static void add_extra(const FlatMLPClosure* s) { extra_.push_back(s); }
 private:
     std::unique_ptr<MLP> mlp_;
     double sigma_ = 0.5;
@@ -89,4 +97,6 @@ private:
     // Flat-reference role of an input: EX_H (local or offset h -> h), EX_Q (q -> h^3), anything else -> 0 or parameter.
     ExKind flat_kind(const std::string& n) const;
     static inline const FlatMLPClosure* active_ = nullptr;
+    static inline std::vector<const FlatMLPClosure*> extra_;
+    double scale_ = 1.0;
 };

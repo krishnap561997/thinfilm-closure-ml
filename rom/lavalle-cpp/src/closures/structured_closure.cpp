@@ -96,6 +96,17 @@ bool FlatMLPClosure::is_config(const std::string& file) {
     try { return read_kv(file).count("flat_mlp") > 0; } catch (...) { return false; }
 }
 
+bool FlatMLPClosure::is_ensemble(const std::string& file) {
+    try { return read_kv(file).count("ensemble") > 0; } catch (...) { return false; }
+}
+
+std::vector<std::string> FlatMLPClosure::ensemble_files(const std::string& file) {
+    std::istringstream ss(read_kv(file).at("ensemble")); std::vector<std::string> v; std::string t;
+    while (ss >> t) v.push_back(t);
+    if (v.empty()) throw std::runtime_error("FlatMLPClosure: empty ensemble in " + file);
+    return v;
+}
+
 FlatMLPClosure::FlatMLPClosure(const std::string& config_file, const Parameters& p) {
     auto kv = read_kv(config_file);
     mlp_ = std::make_unique<MLP>(kv.at("flat_mlp"));
@@ -316,7 +327,7 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
                 w = s * s * (3.0 - 2.0 * s);
             }
             if ((env_ || fadeh_) && w > 0.0) w *= env_weight(h[i], q[i]);
-            if (w > 0.0) rhs_q[i] -= w * ((fast_ ? S[i] : mlp_->eval(c1, i, p)) - (flat_ ? n0_of(hc[i], p) : 0.0));  // FLATSUB
+            if (w > 0.0) rhs_q[i] -= scale_ * w * ((fast_ ? S[i] : mlp_->eval(c1, i, p)) - (flat_ ? n0_of(hc[i], p) : 0.0));  // FLATSUB
         }
         return;
     }
@@ -354,6 +365,6 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
         } else if (fast_) mlp_->eval_block(c0, i, 1, &n0, p);
         else n0 = mlp_->eval(c0, i, p);
         if (!flat_) n0 = 0.0;  // FLATSUB
-        rhs_q[i] -= (fast_ ? S[i] : mlp_->eval(c1, i, p)) - n0;
+        rhs_q[i] -= scale_ * ((fast_ ? S[i] : mlp_->eval(c1, i, p)) - n0);
     }
 }

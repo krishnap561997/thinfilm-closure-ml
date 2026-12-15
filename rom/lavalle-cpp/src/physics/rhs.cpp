@@ -34,6 +34,7 @@ RHS evaluate_rhs(const State& input, double t, const Parameters& p,
     if(const auto* m=MLClosure::active()) m->add_source(rhs.q,s.h,s.q,p);  // MLCLOSURE
     if(const auto* sc=StructuredClosure::active()) sc->add_source(rhs.q,s.h,s.q,p);  // STRUCTCLOSURE
     if(const auto* fm=FlatMLPClosure::active()) fm->add_source(rhs.q,s.h,s.q,p);  // STRUCTCLOSURE
+    for(const auto* fm: FlatMLPClosure::extra()) fm->add_source(rhs.q,s.h,s.q,p);  // ENSEMBLE
     // Ghost RHS stays zero by construction.
     return rhs;
 }

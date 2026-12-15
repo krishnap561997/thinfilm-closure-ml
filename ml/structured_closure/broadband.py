@@ -8,7 +8,8 @@ and 20 < x < 760.
 make [--closure NAME ...] [--cases ...]
     writes $THINFILM_STORE/codes/ml-models/structured_closure/rom/broadband/<closure>/<case>/ (input.txt,
     closure.txt) and rom/broadband/runs.txt. Closures: lavalle, ml_sum_hhx (the 1x16 (h, h_x) sum MLP of
-    ml-a-posteriori.md), and any structured_closure run name (V1: tables per case; flat MLP: one file).
+    ml-a-posteriori.md), and any structured_closure run name (V1: tables per case; flat MLP: one file);
+    <run>_ens<N>[_sg2] averages S over <run>_seed0..N-1 (ensemble.txt listing the member configs).
     Run with run_broadband.sh.
 analyse [--closure NAME ...] [--cases ...] [--t0 1000] [--csv out.csv]
     per case: h mean/std/skewness, main-crest height (prominence >= std h; mean, p90), mean wavelength (spectral centroid), and three distances to the
@@ -83,6 +84,13 @@ def closure_file(name, case):
     if name == "ml_sum_hhx":
         return ML_SUM
     from safeguard import config, sg_suffix
+    m = re.search(r"_ens(\d+)(_sg2?)?$", name)
+    if m:   # ensemble (15 Dec): <run>_ens<N>[_sg*] = mean S of <run>_seed0..N-1[_sg*] (FlatMLPClosure key ensemble)
+        members = [config(f"{name[:m.start()]}_seed{k}{m.group(2) or ''}") if m.group(2) else export_member(f"{name[:m.start()]}_seed{k}")
+                   for k in range(int(m.group(1)))]
+        out = os.path.join(OUT, name, "ensemble.txt"); os.makedirs(os.path.dirname(out), exist_ok=True)
+        open(out, "w").write("ensemble = " + " ".join(members) + "\n")
+        return out
     if sg_suffix(name):   # flat MLP + safeguard (_sg: clamp and thin-film taper; _sg2: plus in-distribution fade)
         return config(name)
     cfg = json.load(open(os.path.join(D.BASE, "runs", name, "config.json")))
@@ -92,6 +100,11 @@ def closure_file(name, case):
     from export_tables import export
     export(name, case)
     return os.path.join(D.BASE, "runs", name, "tables", f"sc_{case}.txt")
+
+
+def export_member(run):
+    from export_mlp import export_mlp
+    return export_mlp(run)
 
 
 def make(closures, cases, listname="runs.txt"):

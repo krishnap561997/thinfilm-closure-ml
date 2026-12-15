@@ -710,3 +710,26 @@ Details: `docs/explainers/2026-12-14-full-band-os-constraint-explainer.md`.
   - Robust to the window (thresholds 0.7–0.9, A₁ end 0.01–0.05): DNS 0.012–0.015 (Re120), 0.011–0.014 (Re200); final ≥ 0.027, ≥ 0.019.
   - Merge times: Re20 DNS 406, final 423–531; Re120 DNS none to 600 (A₁ 0.03–0.06), final 221–248, Lavalle 358; Re200 DNS not by 700 (A₁ 0.26), final 398–512, Lavalle none.
   - Reading: the learned ROM's box mode keeps growing on the saturated wave at about its flat-film rate, while the DNS saturated wave slows it to 0.4–0.65 of that. OS (flat film) cannot constrain this; the old band and λ0 behave the same. Limitation 2 and §5 of argument v4 updated; "Re200 DNS ≈ 700" corrected to "not by 700".
+
+### Dense restarts with the final model (15 Dec)
+
+- Paper decision (05-results.md Q2): dense restarts are reported for the final model in §5.2.4.
+- `dense_aposteriori.py make --closure mlp_lumped_s0.5_L10_ext22_osfull_seed{0..4}_sg2` → 15 run dirs (3 cases: Re20 Ca0.01 β45 and Re120 Ca0.01 β45 held-out, Re40 Ca0.002 β45), `rom/dense/runs.txt`. `fast_mlp` set to 0 in every `closure.txt` (paper results in double precision). Lavalle dense runs from earlier reused.
+- Job **55791994** (array 0–14, qos bala1s, hpg-dev, 2 CPUs, 30 min).
+- Analyse: `python ml/structured_closure/dense_aposteriori.py analyse --closure lavalle mlp_lumped_s0.5_L10_ext22_osfull_seed{0..4}_sg2 --csv <out>`; aligned (per-wavelength) error still to add, as `oracle_phase.py` does for the oracle.
+- **Result (15 Dec):** all 15 runs exit 0. h error rms(h_ROM − h_DNS)/std(h_DNS), 20 < x < 760 (`dense_final_osfull.csv`):
+
+  | case | closure | t = 1 | t = 2 | t = 5 | t = 10 |
+  |---|---|---|---|---|---|
+  | Re20 Ca0.01 β45 (held-out) | Lavalle | 0.060 | 0.117 | 0.224 | 0.280 |
+  | | final seed 0 (seeds 0–4) | 0.012 (0.010–0.016) | 0.024 (0.021–0.037) | 0.050 (0.050–0.090) | 0.107 (0.107–0.169) |
+  | Re120 Ca0.01 β45 (held-out) | Lavalle | 0.096 | 0.207 | 0.450 | 0.589 |
+  | | final seed 0 (seeds 0–4) | 0.030 (0.029–0.031) | 0.051 (0.050–0.056) | 0.098 (0.092–0.110) | 0.163 (0.163–0.218) |
+  | Re40 Ca0.002 β45 (low-We, not in training) | Lavalle | 0.034 | 0.096 | 0.250 | 0.390 |
+  | | final seed 0 (seeds 0–4) | 0.007 (0.005–0.007) | 0.013 (0.009–0.013) | 0.031 (0.025–0.033) | 0.061 (0.047–0.077) |
+
+  Final model 3–6× below Lavalle at t = 10 on every case and seed, and below the earlier best (lumped σ 0.5, 7 Dec: Re20 0.114, Re120 0.238 at t = 10). Errors stay ≤ 0.22 over 10 time units, so phase drift is small here; the aligned error is optional.
+
+## Ensemble average of S on the broadband cases (15 Dec)
+
+ROM: `ensemble = cfg1 ... cfgN` config builds N FlatMLPClosure members, each scaled by 1/N (each keeps its own `_sg2` weight). Default path bit-identical (old vs new binary on a dense restart, t = 0.5: identical final_state; 1-member ensemble identical; 2 identical members differ by 2e-15). Old binary kept as `thinfilm.pre_ensemble_20261215`. broadband.py: closure name `<run>_ens<N>[_sg2]` writes ensemble.txt over seeds 0..N-1. Runs: `mlp_lumped_s0.5_L10_ext22_osfull_ens5_sg2`, 7 cases, fast_mlp = 1 (single precision; per-case PDF distance within 0.001 of double for seed 0), job 55792727 (bala1s-b, 16 CPUs, 3 h 40 min before the 05:00 15 Dec maintenance; 5-member smoke test 20 time units in 150 s on 4 threads, so ~4.2 h at 4). Question: does it remove the Re120 β90 seed failures (limitation 3)?
