@@ -12,7 +12,7 @@
 6. **The ROM speed-up is done** (`fast_mlp`). The learned ROM costs about 2× Lavalle instead of 10×. The cost figure is made, and limitation 6 is rewritten.
 7. **Inlet noise checked:** the ROM broadband runs use the DNS's 28 Hz cutoff (methods sentence).
 8. **Reporting decisions:** merging is a limitation; Denner C6 is reported as is or left out; ΔP_x gets one sentence (it cannot be extracted reliably); DNS validation is kept brief.
-9. **Corrections to v3:** contribution 3 said "less than half of its closed-loop gain"; with the final model it is "about half" (consistent with item 2). Item 7 said the phase/shape split was still to compute. Limitation 2 said the final model merges about 400 time units early at Re200; its own table gives DNS ≈ 700 against final ≈ 400, so 300 (400 was the old band). The two mesh studies (oracle-case L13/14/15; L800 L14/L15) are listed separately. The to-do list and figure table are brought up to date.
+9. **Corrections to v3:** contribution 3 said "less than half of its closed-loop gain"; with the final model it is "about half" (consistent with item 2). Item 7 said the phase/shape split was still to compute. Limitation 2 said the final model merges about 400 time units early at Re200; its own table gives DNS ≈ 700 against final ≈ 400, so 300 (400 was the old band). The two mesh studies (oracle-case L13/14/15; L800 L14/L15) are listed separately. Merge times now come from `merging.py` (first A₁ ≥ 0.3); by that rule the Re200 DNS has not merged by t = 700 (A₁ 0.26), replacing "≈ 700". The to-do list and figure table are brought up to date.
 
 ## 1. The evidence, item by item
 
@@ -212,13 +212,23 @@ Wave speed within 1–2 % for every closure: speed does not discriminate closure
 
 **Near cut-off** (k/k_c 0.75; growth rate, mean over 5 seeds): Re120 DNS 0.0137, old band 0.0240, final 0.0125; Re200 β6.4 DNS 0.0078, old 0.0151, final 0.0068; Re20 DNS 0.0280, old 0.0334, final 0.0303.
 
-**Two-wave boxes (merging).** In the DNS, grid noise seeds the box mode at ~1e-5; the ROM is seeded at the same level (`init_sub_amp` 1e-5). Merge times (box mode 0.3–0.5):
+**Two-wave boxes (merging).** In the DNS, grid noise seeds the box mode at ~1e-5; the ROM is seeded at the same level (`init_sub_amp` 1e-5). Merging is the growth of the box mode (mode 1, k/2; amplitude A₁ of h). `scripts/periodic/merging.py` (14 Dec, late) gives the merge time (first A₁ ≥ 0.3) and the box-mode growth rate in two windows: the linear stage (forced wave still small, A₂ < 0.1), against temporal OS at k/2 about the flat film; and the saturated stage (forced wave at ≥ 0.8 of its peak, until A₁ = 0.02):
 
-| Box | DNS | Lavalle | Old band | Final |
-| --- | --- | --- | --- | --- |
-| Re20 β45 | t ≈ 400–500 | ≈ 500 | 400–550 (matches) | |
-| Re120 β45 | never (box mode levels off at 0.04) | ≈ 300–400 | ≈ 200–300 | ≈ 200–300 |
-| Re200 β6.4 | ≈ 700 | not by 700 | ≈ 300 | ≈ 400 |
+| Box | OS at k/2 | | DNS | Lavalle | Old band (5 seeds) | **Final (5 seeds)** | Flat-exact only (3 seeds) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Re20 β45 | 0.055 | merge t | 406 | 475 | 408–536 | 423–531 | 245–471 |
+| | | linear rate / OS | 1.12 | 1.09 | 1.04 | 1.06 | 0.64 |
+| | | saturated rate | 0.020 | 0.014 | 0.013–0.016 | 0.013–0.023 | 0.017–0.070 |
+| Re120 β45 | 0.033 | merge t | none to 600 (A₁ ≈ 0.03–0.06) | 358 | 197–245 | 221–248 | 210–268 |
+| | | linear rate / OS | 0.96 | 0.68 | 0.64 | 0.80 | 0.74 |
+| | | saturated rate | 0.013 | 0.039 | 0.034–0.055 | 0.034–0.043 | 0.035–0.045 |
+| Re200 β6.4 | 0.020 | merge t | not by 700 (A₁ 0.26 at t = 700) | none (0.08) | 316–408 | 398–512 | 326–403 |
+| | | linear rate / OS | 0.96 | 0.71 | 0.83 | 0.87 | 0.87 |
+| | | saturated rate | 0.013 | 0.014 | 0.024–0.037 | 0.022–0.026 | 0.027–0.059 |
+
+(Linear rate / OS: median over seeds. The saturated rates are robust to the window: over forced-wave thresholds 0.7–0.9 and end levels A₁ = 0.01–0.05, the DNS stays at 0.012–0.015 (Re120) and 0.011–0.014 (Re200), and the final model at ≥ 0.027 and ≥ 0.019.)
+
+Reading: the linear stage is roughly right (DNS 0.96–1.12 of OS; final model 0.80–1.06). On the saturated wave the DNS box mode slows to 0.40 (Re120) and 0.65 (Re200) of its flat-film OS rate, while the learned models keep growing at about the flat-film rate (final 1.05–1.3 × OS), 2–3 times the DNS. At Re20 the saturated rates and merge times match. The full band, the old band and the model without the OS penalty behave alike, so the OS penalty neither causes nor cures it. Lavalle's saturated rate at Re200 looks right only because its forced wave saturates too low (A₂ 0.23 against 0.37).
 
 **Caveat.** Periodic waves are not open-domain dynamics; they complement the broadband test. If later used as training data they can no longer serve as validation.
 
@@ -247,14 +257,14 @@ Wave speed within 1–2 % for every closure: speed does not discriminate closure
 | 12 | Broadband: snapshots and x–t diagrams | what the film looks like | refresh with seed 0 |
 | 13 | Broadband metrics per case: seed 0, seed spread, noise floor, ablations | headline and ablations | data complete (`broadband_table.py`) |
 | 14 | Remaining error: crest-conditioned error on fronts and ripples | what is left | to make |
-| 15 | Limitations: box-mode history in two-wave boxes; Re120 β90 seed 3/4 profiles and safeguard activity | where it still fails | data exist (`bb_case_profile.py`, `sg_activity.py`); to make |
+| 15 | Limitations: box-mode history A₁(t) in the two-wave boxes; Re120 β90 seed 3/4 profiles and safeguard activity | where it still fails | merging panel drafted (`scripts/periodic/merging.py --fig` → `figures/merging.png`); Re120 β90 panel from `bb_case_profile.py`, `sg_activity.py`, to make |
 | 16 | Cost | ROM value | **made:** `cost_fig.py` → `structured_closure/figures/cost.png` |
 
 ## 8. Still to do
 
-Done since v3: decisions closed; seed rule; oracle phase/shape split and L14/L15 floor; Re120 β90 diagnosis and safeguard activity; inlet cutoff check; ROM speed-up and cost figure.
+Done since v3: decisions closed; seed rule; oracle phase/shape split and L14/L15 floor; Re120 β90 diagnosis and safeguard activity; inlet cutoff check; ROM speed-up and cost figure; merging analysis (14 Dec, late: section 5, limitation 2).
 
-1. **Merging analysis:** box-mode growth rate on the saturated wave, DNS vs ROM, for the three two-wave boxes; a sentence on why OS cannot constrain it.
+1. ~~**Merging analysis**~~ done (section 5).
 2. **Figures 3, 8, 9, 10, 11, 15** from existing data; refresh 12 and 13 with seed 0.
 3. **Re ≤ 200 justification:** literature, with verified citations.
 4. **DNS wave-speed offset:** one sentence in the DNS section (3–7 % slow in open domains; inlet flux ~1 %; periodic boxes match OS to 1 %).
@@ -277,7 +287,7 @@ Each is written as a result: what fails, by how much, the likely cause, and what
 
 1. **The OS band trade-off (one sentence; the band itself is a result in section 5 of the paper).** The full band removes the near-cut-off over-prediction (1.7–1.9× → −9 to −12 %) and lowers the periodic growth error, but the comb median error at Re 120–200 roughly doubles (0.06–0.09 → 0.11–0.16) while the maximum falls, and the broadband mean is slightly worse and more seed-sensitive (item 3). A penalty weighted towards ω_max or a larger λ_lin might recover both; not tested.
 
-2. **Waves merge too fast at higher Re.** In two-wave boxes the final model merges the waves at Re120 (t ≈ 200–300) where the DNS never does (the box mode levels off at 0.04), and at Re200 about 300 time units early. At Re20 it matches the DNS. Lavalle is also wrong at Re120 (merges at ≈ 300–400) and too slow at Re200. *Cause:* merging is a secondary instability of the saturated wave; neither the OS penalty (linear, about the flat film) nor the training data constrain it directly. *Consequence:* in open domains, coarsening statistics may be biased at Re ≳ 100 (broadband wavelength ratio, seed 0: 0.77–1.19 of DNS per case; check for a trend before claiming more). *Fix:* not obvious; periodic two-wave states as training data would cost the validation set.
+2. **Waves merge too fast at higher Re.** In two-wave boxes the final model merges the waves at Re120 (t ≈ 220–250) where the DNS does not merge by t = 600 (the box mode levels off at 0.03–0.06), and at Re200 at t ≈ 400–510 where the DNS has not merged by t = 700 (A₁ 0.26). At Re20 it matches the DNS (423–531 against 406). Lavalle merges at t ≈ 360 at Re120 and not at all at Re200, where its forced wave saturates too low. *Cause, measured* (section 5, `merging.py`): the box mode grows at about the right rate about the flat film (0.80–1.06 of OS; DNS 0.96–1.12), but on the saturated wave the DNS slows it to 0.40–0.65 of the flat-film OS rate while the learned model keeps growing at 1.05–1.3 × OS, 2–3 times the DNS. Merging is decided by this secondary instability of the nonlinear wave, which neither the OS penalty (linear, about the flat film) nor the training data constrain: the old band and the model without the OS penalty show the same too-fast saturated rate. *Consequence:* in open domains, coarsening statistics may be biased at Re ≳ 100 (broadband wavelength ratio, seed 0: 0.77–1.19 of DNS per case; check for a trend before claiming more). *Fix:* not obvious; periodic two-wave states as training data would cost the validation set.
 
 3. **Sensitivity to the training seed, concentrated at one held-out point.** Broadband case-mean 0.076–0.178 across 5 seeds, sd 0.046, about 8× the inlet-noise floor. Re120 β90 (Re 120, Ca 0.02, vertical) scores 0.14–0.17 in seeds 0–2 and 0.54–0.71 in seeds 3–4; without it the 5 seeds give 0.093 ± 0.018. The two bad seeds fail in opposite ways, and each settles early into its own steady wrong state:
    - seed 3 overgrows: solitary-like waves about 40 % too tall (mean crest 2.41 vs 1.57), with the mean film thinned to 0.87;
