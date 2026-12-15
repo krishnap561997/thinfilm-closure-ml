@@ -136,6 +136,7 @@ def run_case(name, t0, out):
 def figure(results, out):
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
     fig, ax = plt.subplots(2, len(results), figsize=(5.5 * len(results), 6), sharex="col", squeeze=False)
+    dump = {}   # plotted curves for the paper figure (scripts/paper/fig03_validation.py)
     for c, (name, (t, xs, h, us), get, _) in enumerate(results):
         for r, (q, arr, lab) in enumerate((("h/hN", h, "$h/h_N$"), ("us/uN", us, "$u_s/u_N$"))):
             a = ax[r, c]; m = (xs >= 0.2) & (xs <= 0.3)
@@ -145,11 +146,15 @@ def figure(results, out):
                 xh, vh = dget(name, q); a.plot(xh, vh, color="#d9480f", lw=1.2, ls="--", label="Dhopeshwar et al. (2025)")
             a.plot(xs[m], arr[m], color="#2a6fdb", lw=1.5, label=f"present DNS (t = {t:.0f}, shifted to best fit)")
             xe, ve = get(q, "Exp"); a.plot(xe, ve, "kD", ms=4, mfc="none", label="experiment")
+            k_ = f"{name}_{q.split('/')[0]}"
+            dump.update({k_ + "_ours_x": xs[m], k_ + "_ours": arr[m], k_ + "_dnsD_x": xd[o], k_ + "_dnsD": vd[o], k_ + "_exp_x": xe, k_ + "_exp": ve})
+            if DH is not None: dump.update({k_ + "_dh_x": xh, k_ + "_dh": vh})
             a.set_ylabel(lab); a.axvline(XM, color="0.85", lw=1, zorder=0)
             if r == 0: a.set_title(name)
             if r == 1: a.set_xlabel("x [m]")
     ax[1, 0].legend(fontsize=8, frameon=False, loc="upper right")
     fig.tight_layout(); fn = f"{out}/denner_C3_C6_profiles{'' if PICK == 'last' else '_' + PICK}.png"; fig.savefig(fn, dpi=150); print("wrote", fn)
+    np.savez(fn.replace(".png", ".npz"), **dump); print("wrote", fn.replace(".png", ".npz"))
 
 
 if __name__ == "__main__":

@@ -139,6 +139,7 @@ def main():
         A.set_title(k, fontsize=10); A.set_xlabel(r"$\xi = x - x_{crest}$")
     ax.flat[0].legend(frameon=False, fontsize=8); fig.tight_layout()
     fn = f"{a.out}/crest_aligned_levels.png"; fig.savefig(fn, dpi=130); print("wrote", fn)
+    np.savez(fn.replace(".png", ".npz"), xi=XI, **{f"{n}_{k}": r["shapes"][k] for n, r in R.items() for k in r["shapes"]})   # paper fig03
 
 
 if __name__ == "__main__":

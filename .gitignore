@@ -118,3 +118,8 @@ docs/meetings/*.pptx
 
 # ONR report figures (not versioned, 2 Dec 2026)
 docs/meetings/onr figures/
+
+# backup / variant binaries (15 Dec 2026)
+rom/lavalle-cpp/thinfilm.pre_*
+rom/lavalle-cpp/thinfilm_fast
+dns/periodic/filmflow_periodic

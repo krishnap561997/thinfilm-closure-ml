@@ -91,7 +91,7 @@ def main():
     fig, axs = plt.subplots(len(figs), 1, figsize=(9, 1.9 * len(figs)), squeeze=False)
     print(f"{'f':>4s} {'fig':6s} {'x range cm':>13s} {'ours window':>12s} {'hmax ours':>10s} {'Exp':>6s} {'hmin ours':>10s} {'Exp':>6s} "
           f"{'lam ours cm':>11s} {'Exp':>6s} {'profile rms':>11s}")
-    ctab = []
+    ctab = []; dump = {}   # dump: plotted curves for the paper figure (scripts/paper/fig03_validation.py)
     for k, (fq, fg) in enumerate(figs):
         if k == 0 or figs[k - 1][0] != fq:
             x, snaps, fs = load(fq, a.window)
@@ -120,10 +120,12 @@ def main():
               f"{S[2]:6.3f}±{S[3]:.2f} {np.mean(he_c[tr]):6.3f} {S[4]:11.2f} {lam_e:6.2f} {r:11.3f}")
         ax = axs[k, 0]; ax.plot(xe, he, color="k", lw=1.2, label="Liu & Gollub (1994)")
         w = (xs >= xe.min()) & (xs <= xe.max()); ax.plot(xs[w], h[w], color="#2a6fdb", lw=1.0, label="present DNS")
+        dump.update({f"{fg}_xe": xe, f"{fg}_he": he, f"{fg}_xs": xs[w], f"{fg}_h": h[w], f"{fg}_f": fq, f"{fg}_inside": inside, f"{fg}_rms": r})
         ax.set_xlim(xe.min(), xe.max()); ax.set_ylabel("$h/h_N$"); ax.text(0.01, 0.85, f"{fq:g} Hz, {fg}: {prof_lab}", transform=ax.transAxes, fontsize=8)
         if inside: ax.axvline(XMAX_CM, color="0.8", lw=1)
     axs[-1, 0].set_xlabel("x [cm]"); axs[0, 0].legend(fontsize=8, frameon=False, loc="upper right")
     fig.tight_layout(); fn = f"{a.out}/liu_gollub_profiles.png"; fig.savefig(fn, dpi=130); print("wrote", fn)
+    np.savez(f"{a.out}/liu_gollub_profiles.npz", **dump); print("wrote", f"{a.out}/liu_gollub_profiles.npz")
     print(f"\nwave speed (saturated waves, 75-100 cm): c = lambda f*")
     print(f"{'f':>4s} {'f*':>7s} {'t range':>10s} {'lambda h_N':>10s} {'c/u_N ours':>10s} {'Exp (fig 9)':>14s} {'hmax':>6s} {'hmin':>6s}")
     for fq, fs, t0, t1, S, cexp in ctab:
