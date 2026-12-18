@@ -12,13 +12,13 @@
 
 ## 5.1 A priori assessment and ablation
 
-**Key message.** h_xx and the constraints matter, capacity beyond 2 × 64 adds nothing, and the best a priori model is not the best in the closed loop.
+**Key message.** h_xx and the constraints matter, capacity beyond 2 × 64 adds nothing a priori, and the best a priori model is not the best in the closed loop.
 
 | ¶ | Claim | Content and numbers |
 | --- | --- | --- |
 | 1 | Metric. | Held-out NRMSE of S per case (rms error / rms S), mean over the 7 held-out cases, x > 50, t ≥ 300. **Caveat (decided in §4):** two held-out cases (Re80 Ca0.005 β6.4, Re20 Ca0.01 β45) do not close the momentum budget, so their target is noisy and their NRMSE is an upper bound on the model error. |
 | 2 | The final model. | 0.276 ± 0.007 (5 seeds; old band 0.277 ± 0.005). Per-case values in the table; worst cases are the low-We ones (link to ¶1). |
-| 3 | The ablation (3 seeds each). | Inputs: (h, h_x) only 0.417; no h_xx 0.319; + q_xx 0.282; + q_xx + neighbourhood ("both") 0.233. Network: 1 × 16 0.341, 2 × 32 0.281, 3 × 128 0.276. Constraints: none 0.406; flat-exact only (λ0) 0.308. Reading: h_xx matters; capacity beyond 2 × 64 buys nothing; the constraints cost nothing a priori and slightly help. The OS band changes no row by more than 0.012 and leaves the ranking unchanged. |
+| 3 | The ablation (3 seeds each). | Inputs: (h, h_x) only 0.417; no h_xx 0.319; + q_xx 0.282; + q_xx + neighbourhood ("both") 0.233. Network: 1 × 16 0.341, 2 × 32 0.281, 3 × 128 0.276. Constraints: none 0.406; flat-exact only (λ0) 0.308. Reading: h_xx matters; capacity beyond 2 × 64 buys nothing a priori (in the closed loop it trades linear against saturated accuracy, §5.2.5 ¶5); the constraints cost nothing a priori and slightly help. The OS band changes no row by more than 0.012 and leaves the ranking unchanged. |
 | 4 | Separate targets, on their own scale. | ΔM_x and ΔT_w alone are fitted well (held-out NRMSE 0.10–0.13), their sum less well (0.24–0.29; 0.56–0.67 at β 6.4°); the ΔM_x + ΔT_w target (22-case, final constraints) 0.162. These are not comparable with the lumped NRMSE (different target) and are reported in a separate block of Table 2. |
 | 5 | Linear error a priori. | Median linear-growth error against OS on the old band: final 0.07, (h, h_x) 0.24, no h_xx 0.20, + q_xx 0.04, "both" 0.03, none 0.47, λ0 0.37. Measured on each model's own band, so the full-band effect is shown a posteriori (§5.2.1) rather than here. |
 | 6 | Forward pointer. | "Both" is the best a priori row by a wide margin (0.233 vs 0.278 over seeds 0–2) and loses in the closed loop (§5.2.5): the first of two cases where the rankings disagree (§6.1). |
@@ -136,7 +136,7 @@ All closed-loop runs use `_sg2` except the oracle (raw closure, as in the exact-
 
 ### 5.2.5 A posteriori ablation
 
-**Key message.** Without the OS penalty the model keeps about half its broadband gain and its linear growth is no better than Lavalle's; wider inputs that win a priori lose in the closed loop.
+**Key message.** Without the OS penalty the model keeps about half its broadband gain and its linear growth is no better than Lavalle's; wider inputs that win a priori lose in the closed loop; more capacity fits the linear stage better but the saturated waves worse.
 
 | ¶ | Claim | Content and numbers |
 | --- | --- | --- |
@@ -144,7 +144,8 @@ All closed-loop runs use `_sg2` except the oracle (raw closure, as in the exact-
 | 2 | The band. | Old band: broadband 0.104 ± 0.034, better than the final on the mean but within one seed sd (paired +0.024 ± 0.028), equal on six of seven cases (0.094 vs 0.093); clearly worse on periodic growth (0.114 / 0.178) and near cut-off (§5.2.1). |
 | 3 | The target. | ΔM_x + ΔT_w target (`abl22_tgt_mxtw_osfull`; called ΔC in older notes, not a four-term target): broadband 0.126 ± 0.029 vs final 0.096 ± 0.020 over the same seeds 0–2; on the old band it also failed seed 3 (Re40 0.80, Re200 1.14) and was poor at Re200 β6.4 in every seed. Lumped chosen for robustness. |
 | 4 | Inputs. | \+ q_xx: broadband 0.151 ± 0.053, periodic 0.083 / 0.103. "Both": broadband 0.156 ± 0.038, periodic 0.064 / 0.159, profile e_h 0.132 on validation. Best a priori, worse a posteriori (§6.1). |
-| 5 | Reading. | Over the same seeds 0–2 the final model beats every full-band ablation row on broadband and every row that was run on periodic test growth. |
+| 5 | Capacity (3 × 128, whole band, lr 2e-3 because it diverged at 1e-2; 78 periodic runs, job 55814252, 17 Dec; no broadband runs). | Periodic growth (box mean, val / test+extrap) 0.047 ± 0.005 / 0.061 ± 0.025 against the final 0.067 ± 0.021 / 0.068 ± 0.045 over seeds 0–2: better linear growth and far less seed spread. Saturated waves worse: validation e_h 0.102 ± 0.003 vs 0.081 ± 0.008, trough error 0.217 ± 0.031 vs 0.130 ± 0.023; worse on trough, e_h and e_q in every subset (validation medians 0.193 / 0.095 / 0.163 vs 0.124 / 0.068 / 0.109). At Re250 the mean trough is too deep (≈ 0.5 vs DNS ≈ 0.72); at Re200 β6.4 two-wave boxes merge at 339–355 against 398–700+ for the final seeds (DNS not merged by 700). Reading: the extra capacity goes into the linear (OS-penalised) behaviour, which is where the loss pushes, not into the large-amplitude waves the closure gets wrong. Architecture size is not the bottleneck. Side figures `cmp3x128_{metrics,perbox,profiles,merging}` (`scripts/paper/cmp_3x128_vs_final.py`). |
+| 6 | Reading. | Over the same seeds 0–2 the final model beats every full-band ablation row on broadband and every row that was run on periodic test growth except 3 × 128 (0.061 vs 0.068, within one sd), which loses on every saturated-wave metric and has no broadband runs. |
 
 **Table 3 (a posteriori ablation).**
 
@@ -156,6 +157,7 @@ All closed-loop runs use `_sg2` except the oracle (raw closure, as in the exact-
 | ΔM_x + ΔT_w target | 0.126 ± 0.029 | 0.111 ± 0.066 / 0.191 ± 0.064 (old band 0.131 ± 0.017 / 0.186 ± 0.097) |
 | \+ q_xx | 0.151 ± 0.053 | 0.083 ± 0.040 / 0.117 ± 0.028 |
 | "Both" | 0.156 ± 0.038 | 0.064 ± 0.025 / 0.189 ± 0.104 |
+| 3 × 128 (lr 2e-3) | not run | 0.047 ± 0.005 / 0.061 ± 0.025 |
 | Flat-exact only (λ0) | 0.174 (0.106–0.245) | 0.323 ± 0.131 / 0.459 ± 0.215 |
 | Lavalle | 0.230 | 0.37 / 0.38 |
 
