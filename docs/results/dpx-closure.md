@@ -263,6 +263,34 @@ from h (c 2.3–2.5 near-flat, 1.7–2.7 on the waves). Output `.../ClosureData/
   (i), CLS-VOF curvature) in equilibrium with the flow; Re10 Ca0.1 (We 1.0) has none. Time filtering is not a fix at
   low We; the DNS fix (Open items) is next, tested on a low-We case.
 
+## DNS fix: balanced-force VOF surface tension removes the spike (18 Dec 2026)
+
+Plan and runs: `docs/plans/dpx-dns-fix-plan.md`; sources `dns/tests/dpx_fix/`; runs
+`$THINFILM_DATA/BasC/DNS/dense/dpx_fix/Re020_Ca0_010_theta45/`. Restarts of Re20 Ca0.01 β45 from `dump-001500`.
+
+- **Stage 0 (0.05 time units, four variants):** `reduced.h` gravity and `TOLERANCE` 1e-6 leave the near-flat spike
+  unchanged (rms within 0.1 % of the base): gravity and the Poisson tolerance are not the cause. Plain VOF with
+  `tension.h` (balanced-force, height-function curvature) instead of CLS-VOF with `integral.h` cuts it to 1–15 %
+  within 0.01 of the restart.
+- **Stage 1 (VOF + `tension.h`, 10 time units, job 55882310) against the dense baseline `run_t1500_budget`:**
+
+  | | CLS-VOF + integral.h | VOF + tension.h |
+  |---|---|---|
+  | near-face / mid-cell ratio (near-flat film) | 10.6 | 1.26 |
+  | band rms near-flat / on the waves | 0.093 | 0.009 |
+  | budget residual, b, Δ 0.01 (raw / σ 0.5) | 0.145 / 0.034 | 0.024 / 0.018 |
+  | budget residual, near-flat film (Eulerian, T 0.1) | 0.104 | 0.075 |
+  | one-step budget residual, b (raw) | – | 0.026 |
+  | wall time, 16 CPUs | 2238 s | 836 s |
+
+  Wave statistics over t 1502–1510 (`scripts/dpx_despike/wave_stats_dpx_fix.py`): mean, std, skewness, crest mean and
+  p90, wavelength within 0.5 %; PDF distance 0.0008 std; envelope error 0.002. Pointwise drift grows linearly to 0.9 %
+  of std h at +10 (max |Δh| 0.037, steep fronts). Smoothed I_p on the waves differs by 5–14 %. Time filtering now
+  changes little (wave frame T 1: band rms 0.94), so the remaining I_p is smooth.
+- **Reading:** the face-crossing spike comes from the CLS-VOF integral surface-tension formulation, which is not
+  balanced-force; the one-step momentum budget now closes. One case, restarted from a CLS-VOF state: the waves are
+  inherited. Stage 2 tests wave inception and the linear regime on periodic boxes against OS.
+
 ## Caveats
 
 - One seed, one network, pointwise inputs.

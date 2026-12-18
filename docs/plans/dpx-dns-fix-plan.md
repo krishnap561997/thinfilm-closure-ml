@@ -1,6 +1,6 @@
 # Plan: removing the face-crossing pressure spikes in the DNS (ΔP_x option 2)
 
-_Drafted 18 Dec 2026. Status: Stage 0 done (18 Dec), Stage 1 running with B only. Context: `docs/results/dpx-closure.md`, sections from 3 Dec and 18 Dec._
+_Drafted 18 Dec 2026. Status: Stage 0 and Stage 1 passed (18 Dec, B = VOF + tension.h); Stage 2 on periodic boxes running. Context: `docs/results/dpx-closure.md`, sections from 3 Dec and 18 Dec._
 
 ## Why
 
@@ -68,7 +68,30 @@ Evaluate on t 1502–1510, which leaves 2 time units after the restart for the t
 **Pass:** ratio < 2, band rms ≤ 0.2 of the baseline, near-flat budget residual no worse, wave statistics within the
 mesh floor, and cost no more than 2× the baseline.
 
-## Stage 2: confirm the passing variant (only if Stage 1 passes)
+**Stage 1 result (18 Dec, job 55882310): pass on every criterion.** Face ratio 1.26 (baseline 10.6); near-flat
+band rms 10× lower relative to the waves; near-flat budget 0.075 (0.104); wave statistics within 0.5 %; 2.7× faster.
+Details in `docs/results/dpx-closure.md`.
+
+## Stage 2 (revised 18 Dec): periodic boxes instead of broadband restarts
+
+The periodic validation boxes (`dns/periodic`, same CLS-VOF solver; all 26 already run) are a better and cheaper
+test: they start from a near-flat film (amplitude 0.01), so the linear phase is long; the growth rate has an OS
+reference (`periodic_cases.csv`); wave inception and saturation are simulated with the new solver from t = 0 instead of
+inherited; the CLS-VOF runs are the baseline at no cost; and a whole box costs 2.5–14 CPU-h on 4 cores (CLS-VOF),
+less with VOF. Boxes (variant `dns/tests/dpx_fix/filmflow_periodic_vof.c`, runs under
+`$THINFILM_DATA/BasC/DNS/periodic_vof/`):
+
+- Re20 Ca0.01 β45 k 0.285 (We 0.2; static spike in the broadband case)
+- Re40 Ca0.002 β45 k 0.140 (We 0.08; the worst case)
+- Re120 Ca0.01 β45 k 0.280 (We 1.2; control)
+- Re20 Ca0.01 β45 k 0.285 at LEVEL_BLOCK 8 (Δ halved): mesh agreement of ΔP_x
+
+Checks: spike ratio and band rms during the linear phase against the CLS-VOF run; growth rate and wave speed against
+OS and the CLS-VOF run; saturated crest height and profile; one-step budget; ΔP_x at L7 vs L8 (crest-aligned). In the
+linear phase the extracted ΔP_x can also be compared with the OS eigenfunction value
+(`analysis/orr_sommerfeld/linear_closure_magnitudes.py`). The broadband Re10 / Re40 / Re120 restarts are held.
+
+## Stage 2 (original, held): confirm the passing variant on broadband restarts
 
 - Lowest We: Re10 Ca0.01 (ratio 16) and Re40 Ca0.002 (ratio 72, We 0.08) from their dense-run dumps.
 - Control: Re120 Ca0.01 (We 1.2), checking for no harm.
