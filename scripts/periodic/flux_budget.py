@@ -1,6 +1,6 @@
 """Mean-flux budget of a periodic ROM run: d<q>/dt = <Lavalle RHS> - <S> (S = S_code, which the ROM subtracts), with S the run's own closure (network plus
 safeguard, numpy replica of FlatMLPClosure from flatmlp_check.py, periodic padding) evaluated on the saved states.
-<Lavalle RHS> is the remainder d<q>/dt + <S> (the printed <Lav> column uses the opposite sign; read it as d<q>/dt - <S>). Also prints the safeguard weight and where the closure acts.
+<Lavalle RHS> is the remainder d<q>/dt + <S>. Also prints the safeguard weight and where the closure acts.
 
     python scripts/periodic/flux_budget.py CASE CLOSURE [CLOSURE ...] [--t 50 100 ...]
 Run from the repo root (source env.sh).
@@ -40,7 +40,7 @@ def main():
                 w = weight(h0, q0, cl)
                 j0, j1 = max(i - 5, 0), min(i + 5, len(t) - 1); dqdt = (qm[j1] - qm[j0]) / (t[j1] - t[j0])
                 k = int(np.argmin(h0))
-                print(f"{t[i]:6.0f} {qm[i]:6.2f} {dqdt:8.4f} {S.mean():7.4f} {dqdt - S.mean():6.3f}  {h0[k]:6.3f}  {q0[k]:7.3f}  "
+                print(f"{t[i]:6.0f} {qm[i]:6.2f} {dqdt:8.4f} {S.mean():7.4f} {dqdt + S.mean():6.3f}  {h0[k]:6.3f}  {q0[k]:7.3f}  "
                       f"{w[k]:7.2f}  {np.mean(w < 0.5):10.1%}  {np.abs(S).max():6.3f}")
 
 
