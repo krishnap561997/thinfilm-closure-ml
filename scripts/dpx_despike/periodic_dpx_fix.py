@@ -13,7 +13,7 @@ Per case (the CLS run is cut to the time span of the VOF run, so partial runs co
                     liquid-pressure I_p (profile_budget.rhs_parts, method b), median over profiles, linear stage and
                     last 20 %, raw and σ 0.5 (5 % of the box at each end excluded: non-periodic stencils).
 Mesh (case with an _L8 twin): rel. L2 of G_0.5(I_p - I_static) and of h - <h> between L8 (interpolated to the L7 grid,
-shifted by the mode-phase difference) and L7, at common times, linear stage and last 20 %;
+shifted per time by the h cross-correlation peak, sub-cell parabolic fit) and L7, at common times, linear stage and last 20 %;
 I_static = -h κ_x/We + cosβ/Fr² h h_x (κ from G_0.5 h).
 
     python periodic_dpx_fix.py [--cases ...]
@@ -55,6 +55,16 @@ def load(run, tmax=np.inf):
         RES.append(((q - qm) / dt, 0.5 * (rb + rbm)) if dt > 0 else None)
     return dict(t=np.array(T), h=np.array(H), q=np.array(Q), ip=np.array(IP), res=RES, x=x, lx=lx, n=n,
                 Re=Re, We=Re * Ca, beta=beta)
+
+
+def xcorr_shift(xv, hv, xf, hf, lx):
+    """Shift s (periodic) such that hf(x + s) best matches hv(x): peak of the circular cross-correlation of
+    h - <h> on the xv grid, refined by a parabola through the peak and its neighbours."""
+    a = hv - hv.mean(); b = np.interp(xv, xf, hf, period=lx); b = b - b.mean()
+    c = np.fft.irfft(np.conj(np.fft.rfft(a)) * np.fft.rfft(b), a.size)
+    m = int(np.argmax(c)); cm, c0, cp = c[m - 1], c[m], c[(m + 1) % a.size]
+    d = 0.5 * (cm - cp) / (cm - 2 * c0 + cp) if (cm - 2 * c0 + cp) != 0 else 0.0
+    return ((m + d) * (xv[1] - xv[0]) + 0.5 * lx) % lx - 0.5 * lx
 
 
 def i_static(R):
@@ -140,12 +150,11 @@ def main():
             iv = np.isin(np.round(V["t"], 4), tc); jf = np.isin(np.round(F["t"], 4), tc)
             dV, dF = i_static(V)[iv], i_static(F)[jf]
             DV, DF = V["ip"][iv] - dV, F["ip"][jf] - dF
-            _, pv = phases(V); _, pf = phases(F); pv, pf = pv[iv], pf[jf]
             dxv, dxf = V["x"][1] - V["x"][0], F["x"][1] - F["x"][0]
             out = {"lin": [], "tail": []}
             mlv = lin_mask(V)[iv]; mtv = tail_mask(V)[iv] if True else None
             for k in range(tc.size):
-                sh = -(pv[k] - pf[k]) / (2 * np.pi * V["n"] / V["lx"])   # shift L8 onto L7 phase
+                sh = xcorr_shift(V["x"], V["h"][iv][k], F["x"], F["h"][jf][k], V["lx"])   # L8(x + sh) ~ L7(x)
                 fD = np.interp(V["x"] + sh, F["x"], Gp(DF[k], 0.5, dxf), period=V["lx"])
                 fh = np.interp(V["x"] + sh, F["x"], F["h"][jf][k], period=V["lx"])
                 vD = Gp(DV[k], 0.5, dxv); vh = V["h"][iv][k]
