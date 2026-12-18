@@ -1,6 +1,6 @@
 # Plan: removing the face-crossing pressure spikes in the DNS (ΔP_x option 2)
 
-_Drafted 18 Dec 2026. Status: Stage 0 and Stage 1 passed (18 Dec, B = VOF + tension.h); Stage 2 on periodic boxes running. Context: `docs/results/dpx-closure.md`, sections from 3 Dec and 18 Dec._
+*Drafted 18 Dec 2026. Status: Stage 0 and Stage 1 passed (18 Dec, B = VOF + tension.h); Stage 2 on periodic boxes running. Context:* `docs/results/dpx-closure.md`*, sections from 3 Dec and 18 Dec.*
 
 ## Why
 
@@ -23,7 +23,7 @@ Paper 1 if its 22 training cases were rerun.
 ## Variants (one change each, then the combination)
 
 | id | change | rebuild | note |
-|---|---|---|---|
+| --- | --- | --- | --- |
 | A | `reduced.h` (gravity as interfacial potential, `iforce.h`) | yes | p becomes p′ = p − ρ G·x; the column profiles must add the liquid hydrostatic part back (see below) |
 | B | `two-phase.h` + `tension.h` (VOF, height-function curvature, balanced-force) in place of CLS-VOF + `integral.h` | yes | the lines are already in the source, commented out; restoring a CLS-VOF dump must be checked (field `d` in the dump) |
 | C | `TOLERANCE = 1e-6` | no | `params.in` only; slower |
@@ -35,15 +35,15 @@ Baseline: the existing dense run `dense/Re020_Ca0_010_theta45/run_t1500_budget`,
 
 - Copy `filmflow_restart_profiles.c` to `filmflow_restart_profiles_{A,B}.c` (D = both). Add `make` targets. Leave
   production sources untouched.
-- A: in `column_profiles.h` (or an A-only copy), reconstruct the liquid pressure as p = p′ + ρ_l (G·x), so that
+- A: in `column_profiles.h` (or an A-only copy), reconstruct the liquid pressure as p = p′ + ρ\_l (G·x), so that
   `int_pl_dy` and `p_liq_interface` keep their meaning. Check it on the first profile against the baseline: away
   from the spikes, I_p should agree to about 1 %.
 - B: restart from `dump-001500` for a few steps. Check that `restore` accepts the dump and that h, q and max|u| are
   continuous across the restart. If restore fails, restart through a dump written from the CLS run with `d`
   dropped.
 
-**Stage 0 result (18 Dec; Re20 Ca0.01 from dump-001500, 0.05 time units, runs
-`dense/dpx_fix/Re020_Ca0_010_theta45/smoke_*`, `scripts/dpx_despike/compare_dpx_fix.py`).** All four ran without NaN.
+**Stage 0 result (18 Dec; Re20 Ca0.01 from dump-001500, 0.05 time units, runs**
+`dense/dpx_fix/Re020_Ca0_010_theta45/smoke_*`**,** `scripts/dpx_despike/compare_dpx_fix.py`**).** All four ran without NaN.
 A (`reduced.h`) and C (`TOLERANCE` 1e-6) match the base to 0.1 % in the near-flat spike rms: gravity and the Poisson
 tolerance are ruled out. B (VOF + `tension.h`) cuts the spike rms to 1–15 % of the base within 0.01 of the restart
 (face ratio 2.7–3.2 vs 6.7–19), with h, q within 1e-4 and the smoothed I_p on the waves within 2–4 % after a
