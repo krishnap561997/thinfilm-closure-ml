@@ -79,7 +79,7 @@ passes, ΔP_x stays inside the lumped target and the paper says so, as now.
 
 - Stage 1: 3 runs (A, B, C), plus D if needed; each 16 CPUs × about 40 min to 1.5 h, on `bala1s-b`.
 - Stage 2: 3–4 runs of the same size, plus one level-15 run (about 8× the cost).
-- Storage: about 1000 profiles × 1.3 MB plus one 124 MB snapshot per run, about 1.5 GB per run.
+- Storage: about 2.2 GB per run (2.1 GB of profiles, plus one 124 MB snapshot).
 
 ## Risks
 
