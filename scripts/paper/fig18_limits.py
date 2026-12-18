@@ -4,15 +4,20 @@
       (subharmonic, k/2) against t, DNS, Lavalle, final model seed 0 and seeds 1-4 (thin). The linear stage follows OS
       for every model; the growth on the saturated wave is not constrained by training and is 2-3x the DNS at Re 120-200.
 (d)   Seed spread at Re 120, Ca 0.02, beta 90 (broadband held-out): crest-aligned mean top-tercile profile, DNS, seeds
-      0-4 and, when its runs are complete, the 5-seed ensemble (each member scaled 1/5, own safeguard).
+      0-4 and the 5-seed ensemble (each member scaled 1/5, own safeguard).
+(e)   Same case: PDF distance to the DNS for Lavalle, seeds 0-4 and the ensemble; grey band, realisation spread
+      (forced-band model seed 0 run with noise seeds 1-5, broadband_noise_floor.csv), as in Figure 15(a).
 """
 import sys
 import numpy as np
+import pandas as pd
 import matplotlib.pyplot as plt
-from style import apply, save, MODEL, W1, panel, legend_east, ROOT
+from style import apply, save, MODEL, W1, panel, legend_east, ROOT, GREY
 sys.path.insert(0, str(ROOT / "scripts/periodic"))
 import merging as MG  # noqa: E402
 from bb_common import stats, short
+sys.path.insert(0, str(ROOT / "ml/structured_closure"))
+import broadband as BB  # noqa: E402
 
 CASE_D = "Re120_Ca0_020_theta90"
 
@@ -48,7 +53,21 @@ def main():
         v = R[(CASE_D, "ensemble")]
         d.plot(v["xi"], v["shape"], color=MODEL["ensemble"]["color"], ls="--", label=MODEL["ensemble"]["label"])
     d.set_xlim(-25, 25); d.set_xlabel(r"$x - x_{\mathrm{crest}}$"); d.set_ylabel(r"$\langle h\rangle_{\mathrm{top}}$")
-    d.set_title(short(CASE_D), fontsize=7, pad=2); panel(d, "d"); legend_east(d)
+    d.set_title(short(CASE_D), fontsize=7, pad=2); panel(d, "d"); d.legend(loc="upper right", fontsize=6.5)
+    e = fig.add_subplot(gs[1, 2])
+    nf = pd.read_csv(BB.OUT + "/broadband_noise_floor.csv")
+    v = nf[(nf.case == CASE_D) & nf.closure.str.startswith("mlp_lumped_s0.5_L10_ext22_seed0_sg2")].pdf_dist
+    srcs = [("lavalle", "Lav.", MODEL["lavalle"]["color"])] + \
+           [(f"seed{k}", str(k), MODEL["learned"]["color"]) for k in range(5)] + \
+           [("ensemble", "Ens.", MODEL["ensemble"]["color"])]
+    srcs = [x for x in srcs if (CASE_D, x[0]) in R]
+    e.axhspan(v.min(), v.max(), color=GREY, alpha=0.3, lw=0)
+    for i, (k, lab, c) in enumerate(srcs):
+        e.bar(i, R[(CASE_D, k)]["pdf_dist"], 0.7, color=c, alpha=1 if k != "lavalle" else 0.85)
+    e.set_xticks(range(len(srcs)), [x[1] for x in srcs], fontsize=6.5)
+    e.set_xlabel(r"Lavalle, seeds 0--4, ensemble", fontsize=6.5)
+    e.set_ylabel(r"$d_{\mathrm{PDF}}(h)$"); e.set_xlim(-0.6, len(srcs) - 0.4); e.set_ylim(0, None)
+    panel(e, "e")
     save(fig, "fig18_limits")
     for s in ["dns", "lavalle"] + [f"seed{k}" for k in range(5)] + ["ensemble"]:
         if (CASE_D, s) in R: print(s, round(R[(CASE_D, s)].get("pdf_dist", 0), 3), round(R[(CASE_D, s)]["crest_p90"], 2))
