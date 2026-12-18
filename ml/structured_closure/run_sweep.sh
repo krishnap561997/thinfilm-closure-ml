@@ -20,6 +20,7 @@
 #   LR=2e-3 SWEEP=ablation22 sbatch --export=ALL --time=02:00:00 --array=27-29%2 ml/structured_closure/run_sweep.sh  # 3x128 at lower lr
 #   SWEEP=osfull sbatch --export=ALL --time=02:00:00 --array=0-2%2 ml/structured_closure/run_sweep.sh  # final model, OS band to 0.95 omega_c, seeds 0-2
 #   OSF=full SWEEP=ablation22 sbatch --export=ALL --time=02:00:00 --array=6-26%2 ...; then OSF=full LR=2e-3 ... --array=27-29%2  # OS rows, full band
+#   SWEEP=mxtwseeds sbatch --export=ALL --time=02:00:00 --array=0-6%2 ml/structured_closure/run_sweep.sh  # dMx+dTw full band, seeds 3-9
 #SBATCH --job-name=sc_sweep
 #SBATCH --account=bala1s
 #SBATCH --qos=bala1s
@@ -83,6 +84,11 @@ elif [ "${SWEEP:-base}" = ablation22 ]; then    # SWEEP=ablation22 (12 Dec, 01-p
   # (rows with lam 10 only: 2-9)
   EXTRA="--model mlp --lr ${LR:-1e-2} --target ${RT[$r]} ${RX[$r]} ${OSF:+--os_file os_dispersion_$OSF.json} --extended --drop Re020_Ca0_002_theta90 Re040_Ca0_002_theta45 Re040_Ca0_002_theta6_4"
   name="abl22_${RN[$r]}${OSF:+_os$OSF}${LR:+_lr$LR}_seed${SEED}"
+elif [ "${SWEEP:-base}" = mxtwseeds ]; then     # SWEEP=mxtwseeds (18 Dec): extra seeds of the ablation22 row 2 with OSF=full
+  # (dMx + dTw target, full-band OS, lam 10, 2x64, 22-case split), same name as that row; task i = seed SEED0+i (default 3)
+  sigma=0.5; lam_F=0; lam_P=0; lam_lin=10; SEED=$(( ${SEED0:-3} + i ))
+  EXTRA="--model mlp --lr 1e-2 --target mxtw --os_file os_dispersion_full.json --extended --drop Re020_Ca0_002_theta90 Re040_Ca0_002_theta45 Re040_Ca0_002_theta6_4"
+  name="abl22_tgt_mxtw_osfull_seed${SEED}"
 elif [ "${SWEEP:-base}" = osfull ]; then        # SWEEP=osfull (14 Dec, argument v3 limitation 1): the final model with the OS
   # penalty over the full band (omega up to 0.95 omega_c, os_dispersion.py --band full --out os_dispersion_full.json)
   # instead of omega <= 2 omega_max; task i = seed i
