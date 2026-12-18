@@ -239,6 +239,30 @@ above: band-passed field (G_0.5 − G_2), rms near a cell face (interface phase 
   removes it. Remaining routes need new DNS: time-averaging in the wave frame from frequent 2D output (tried first,
   decided 18 Dec), or the DNS fix (Open items).
 
+## Time filtering of I_p: works at We 1.2, fails at low We (18 Dec 2026)
+
+Script `scripts/dpx_despike/time_filter_dpx.py` (job 55880895, `run_time_filter_dpx.sh`) on the 4 dense-profile
+restarts (I_p every 0.01, 1000 profiles). Top-hat filter of width T, Eulerian or in a wave frame moving at c measured
+from h (c 2.3–2.5 near-flat, 1.7–2.7 on the waves). Output `.../ClosureData/dpx_diagnostics/tfilter/`.
+
+| case (We) | spike ratio raw → wave T 0.5 | band rms left (linear film) | change of G_0.5(I_p) on the waves |
+|---|---|---|---|
+| Re120 Ca0.01 (1.2) | 13.3 → 1.5 (2.0 at T 0.2) | 8 % | 0.8 % |
+| Re40 Ca0.002 (0.08) | 72 → 16 | 6 % | 51 % (67 % at T 0.02) |
+| Re20 Ca0.01 (0.2) | 10.6 → 10.4 | 66 % | 3 % |
+| Re10 Ca0.01 (0.1) | 16.3 → 14.8 | 79 % | 23 % |
+
+- **We 1.2:** the spike flickers and averages out within 0.2–0.5; the wave-frame filter keeps the waves.
+- **Re40 Ca0.002:** 94 % of the noise flickers and is removed, but the rest stays face-locked (ratio ~15), and the
+  flickering part is also on the nonlinear waves (half of the smoothed I_p there).
+- **Re10, Re20:** the spike is static in time; filtering cannot separate it.
+- **Budget (Eulerian window form):** linear-film residual 0.4–0.6 (Re10) and 0.5–2.0 (Re40) at every T; closes on the
+  waves (0.02–0.15) and everywhere at Re120 (0.03). The wave-frame residuals are inflated by the small ‖LHS‖ along
+  the wave and not comparable.
+- **Reading:** the spike becomes static as We falls, consistent with a surface-tension discretisation error (cause
+  (i), CLS-VOF curvature) in equilibrium with the flow; Re10 Ca0.1 (We 1.0) has none. Time filtering is not a fix at
+  low We; the DNS fix (Open items) is next, tested on a low-We case.
+
 ## Caveats
 
 - One seed, one network, pointwise inputs.
