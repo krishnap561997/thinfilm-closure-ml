@@ -141,7 +141,7 @@ All closed-loop runs use `_sg2` except the oracle (raw closure, as in the exact-
 | ¶ | Claim | Content and numbers |
 | --- | --- | --- |
 | 1 | The OS penalty. | λ0: broadband 0.174 (3 seeds, 0.106–0.245), periodic growth 0.32 / 0.44, against final 0.128 / 0.074 / 0.073 and Lavalle 0.230 / 0.37 / 0.38. Without OS the model keeps about half its broadband gain and its linear growth is no better than Lavalle's. On an earlier split λ0 scored 0.232 broadband, no better than Lavalle: the size of the gain without OS depends on the split, its sign does not. |
-| 2 | The band. | Old band: broadband 0.104 ± 0.034, better than the final on the mean but within one seed sd (paired +0.024 ± 0.028), equal on six of seven cases (0.094 vs 0.093); clearly worse on periodic growth (0.114 / 0.163) and near cut-off (§5.2.1). |
+| 2 | The band. | Old band: broadband 0.104 ± 0.034, better than the final on the mean but within one seed sd (paired +0.024 ± 0.028), equal on six of seven cases (0.094 vs 0.093); clearly worse on periodic growth (0.114 / 0.178) and near cut-off (§5.2.1). |
 | 3 | The target. | ΔM_x + ΔT_w target (`abl22_tgt_mxtw_osfull`; called ΔC in older notes, not a four-term target): broadband 0.126 ± 0.029 vs final 0.096 ± 0.020 over the same seeds 0–2; on the old band it also failed seed 3 (Re40 0.80, Re200 1.14) and was poor at Re200 β6.4 in every seed. Lumped chosen for robustness. |
 | 4 | Inputs. | \+ q_xx: broadband 0.151 ± 0.053, periodic 0.083 / 0.103. "Both": broadband 0.156 ± 0.038, periodic 0.064 / 0.159, profile e_h 0.132 on validation. Best a priori, worse a posteriori (§6.1). |
 | 5 | Reading. | Over the same seeds 0–2 the final model beats every full-band ablation row on broadband and every row that was run on periodic test growth. |
@@ -152,12 +152,14 @@ All closed-loop runs use `_sg2` except the oracle (raw closure, as in the exact-
 | --- | --- | --- |
 | **Final, seed 0** | 0.115 | 0.044 / 0.039 |
 | **Final, 5 seeds** | 0.128 ± 0.046; seeds 0–2: 0.096 ± 0.020 | 0.074 ± 0.024 / 0.073 ± 0.029 |
-| Old band (5 seeds) | 0.104 ± 0.034 | 0.114 ± 0.036 / 0.163 ± 0.040 |
-| ΔM_x + ΔT_w target | 0.126 ± 0.029 | full band running (jobs 55812412–3); old band 0.131 / 0.171 |
-| \+ q_xx | 0.151 ± 0.053 | 0.083 ± 0.040 / 0.103 ± 0.023 |
-| "Both" | 0.156 ± 0.038 | 0.064 ± 0.025 / 0.159 ± 0.083 |
-| Flat-exact only (λ0) | 0.174 (0.106–0.245) | 0.323 ± 0.131 / 0.437 ± 0.204 |
+| Old band (5 seeds) | 0.104 ± 0.034 | 0.114 ± 0.036 / 0.178 ± 0.045 |
+| ΔM_x + ΔT_w target | 0.126 ± 0.029 | 0.111 ± 0.066 / 0.191 ± 0.064 (old band 0.131 ± 0.017 / 0.186 ± 0.097) |
+| \+ q_xx | 0.151 ± 0.053 | 0.083 ± 0.040 / 0.117 ± 0.028 |
+| "Both" | 0.156 ± 0.038 | 0.064 ± 0.025 / 0.189 ± 0.104 |
+| Flat-exact only (λ0) | 0.174 (0.106–0.245) | 0.323 ± 0.131 / 0.459 ± 0.215 |
 | Lavalle | 0.230 | 0.37 / 0.38 |
+
+Ablation periodic rows recomputed 17 Dec from `SC/paper/scores/periodic_boxes.csv` (mean over 11 validation / 12 test boxes = 8 test + 4 extrapolation); the earlier ablation test values were 0.014–0.030 lower (older runs). Final and Lavalle rows come from `periodic_compare` and agree with the cache within 0.002.
 
 - **Table 3** (decided: separate from Table 2). No separate figure (Figure 15 can carry the ablation rows as markers if useful).
 - **Changes to the draft:** new.
