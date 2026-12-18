@@ -33,6 +33,9 @@ def main():
     ax.plot(xc - 0.08, [R[(c, "lavalle")]["pdf_dist"] for c in C], ls="none", **{k: MODEL["lavalle"][k] for k in ("color", "marker", "label")})
     ax.plot(xc + 0.08, [R[(c, "seed0")]["pdf_dist"] for c in C], ls="none", color=MODEL["learned"]["color"],
             marker=MODEL["learned"]["marker"], label="Learned (seed 0)")
+    if all((c, "mxtw0") in R for c in C):
+        ax.plot(xc + 0.32, [R[(c, "mxtw0")]["pdf_dist"] for c in C], ls="none", color=MODEL["mxtw"]["color"],
+                marker=MODEL["mxtw"]["marker"], label=MODEL["mxtw"]["label"] + " (seed 0)")
     if all((c, "ensemble") in R for c in C):
         ax.plot(xc + 0.2, [R[(c, "ensemble")]["pdf_dist"] for c in C], ls="none",
                 **{k: MODEL["ensemble"][k] for k in ("color", "marker", "label")})
@@ -46,7 +49,7 @@ def main():
            "spacing": r"$\langle \lambda\rangle$", "speed": r"$c_{\mathrm{p}}$"}
     for n, key in enumerate(["crest", "substrate", "spacing", "speed"]):
         b = fig.add_subplot(g[n // 2, n % 2])
-        for src, m in (("dns", "dns"), ("lavalle", "lavalle"), ("seed0", "learned")):
+        for src, m in (("dns", "dns"), ("lavalle", "lavalle"), ("seed0", "learned"), ("mxtw0", "mxtw")):
             b.plot(xb, R[(CASE_B, src)]["binned"][key], color=MODEL[m]["color"], ls=MODEL[m]["ls"],
                    marker=MODEL[m]["marker"], ms=2.5, label=MODEL[m]["label"])
         b.set_ylabel(lab[key]); b.set_xlim(0, 800)

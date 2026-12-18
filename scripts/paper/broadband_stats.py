@@ -27,12 +27,14 @@ BINS = np.arange(40.0, 761.0, 60.0)
 HALF = 40.0
 OUT = SC / "paper/broadband_stats.pkl"
 ENS = "mlp_lumped_s0.5_L10_ext22_osfull_ens5_sg2"
+MXTW = "abl22_tgt_mxtw_osfull_seed{}"   # ΔM_x + ΔT_w target, same inputs/constraints/band
 
 
 def sources():
     s = {"lavalle": BB.OUT + "/lavalle"}
     s.update({f"seed{k}": BB.OUT + "/" + FINAL.format(k) + "_sg2" for k in range(5)})
     s["ensemble"] = BB.OUT + "/" + ENS
+    s["mxtw0"] = BB.OUT + "/" + MXTW.format(0) + "_sg2"
     return s
 
 
@@ -84,7 +86,8 @@ def analyse(x, H, t):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--cases", nargs="+", default=BB.CASES); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--cases", nargs="+", default=BB.CASES)
+    ap.add_argument("--names", nargs="+", default=None, help="only these sources (default: all)"); a = ap.parse_args()
     R = pickle.load(open(OUT, "rb")) if OUT.exists() else {}
     for case in a.cases:
         ref = BB.load_rom(os.path.join(BB.OUT, "lavalle", case), T0)
@@ -92,6 +95,7 @@ def main():
         td, Hd = BB.load_dns(case, T0, xr)
         D = analyse(xr, Hd, td); R[(case, "dns")] = D
         for name, d in sources().items():
+            if a.names and name not in a.names: continue
             r = BB.load_rom(os.path.join(d, case), T0)
             if r is None or r[0][-1] < 1999 or not np.all(np.isfinite(r[2][-1])):
                 print(f"{case} {name}: incomplete, skipped"); continue

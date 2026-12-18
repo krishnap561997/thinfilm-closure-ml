@@ -38,7 +38,7 @@ def main():
     R = stats()
     for j, case in enumerate(CASES):
         b = fig.add_subplot(gs[1, j])
-        for src, m in (("dns", "dns"), ("lavalle", "lavalle"), ("seed0", "learned")):
+        for src, m in (("dns", "dns"), ("lavalle", "lavalle"), ("seed0", "learned"), ("mxtw0", "mxtw")):
             v = R[(case, src)]
             b.plot(v["xi"], v["shape"], color=MODEL[m]["color"], ls=MODEL[m]["ls"], label=MODEL[m]["label"])
         b.set_xlim(-25, 25); b.set_xlabel(r"$x - x_{\mathrm{crest}}$")

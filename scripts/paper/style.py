@@ -19,6 +19,7 @@ FIGDIR = ROOT / "docs" / "paper-writing" / "figures"
 STORE = Path(os.environ.get("THINFILM_STORE", "/blue/bala1s/krishnap.kalivel/TLFHydrodynamics/thinfilm-closure-ml"))
 DATA = Path(os.environ.get("THINFILM_DATA", STORE / "datasets"))
 SC = STORE / "codes/ml-models/structured_closure"
+MXTW = "abl22_tgt_mxtw_osfull_seed{}"           # ΔM_x + ΔT_w target, same inputs/constraints/band
 FINAL = "mlp_lumped_s0.5_L10_ext22_osfull_seed{}"          # final model (seed 0 reported), `_sg2` at run time
 OLDBAND = "mlp_lumped_s0.5_L10_ext22_seed{}"                # forced (old) band, ablation row
 
@@ -38,6 +39,7 @@ MODEL = {
     "oracle":  dict(label="Exact correction", color=GREEN, ls=":", marker="D"),
     "os":      dict(label="Orr--Sommerfeld", color=GREY, ls="-", marker="x"),
     "ensemble": dict(label="5-seed ensemble", color=MAGENTA, ls="-", marker="P"),
+    "mxtw":    dict(label=r"Learned $\Delta M_x{+}\Delta T_w$", color=RED, ls="-.", marker="<"),
 }
 
 
