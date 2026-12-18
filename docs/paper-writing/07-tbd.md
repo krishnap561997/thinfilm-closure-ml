@@ -62,3 +62,9 @@
 - `\backsection` is not defined in `JFM-FLM_Au.cls`, so `main_v3.tex` provides a minimal one.
 - `$Re$`, `$Ca$` are used as in v2. JFM house style may prefer `\Rey` and similar; leave that to typesetting.
 - The one remaining overfull box is the template's first-page banner.
+
+## 17 Dec: ΔM_x + ΔT_w target mislabelled as "four-term"
+
+- The ablation row called "ΔC" / "four-term target" (a priori 0.162 / 0.159, broadband 0.126 ± 0.029) is `abl22_tgt_mxtw*`: target `mxtw` = ΔM_x + ΔT_w (data.py), same inputs, 2×64, flat-exact, OS penalty, 22-case split. No four-term model was trained on the 22-case split. Relabelled in v3 results/formulation and 05-results.md; older notes (00-argument v2–v4) keep "ΔC".
+- In the monochromatic oracle the earlier ΔM_x + ΔT_w MLP (`mlp_s0.5_L10_seed0`, 15-case split) beats the final lumped model: aligned 0.21 / 0.26 at t − t₀ = 50 / 100 against 0.29 / 0.39; crest ratio 1.07 against 1.15 at 100. The final model's waves lead the DNS by up to +8 at t − t₀ = 100 (x 380–470).
+- Like-for-like check running (17 Dec): `abl22_tgt_mxtw_osfull_seed{0,1,2}` periodic (`_sg2`, job 55812413, list rom/periodic/runs_mxtw_osfull.txt) and oracle/comb/uniform (no safeguard, double precision, job 55812412, list rom/runs_mxtw_osfull.txt). Broadband runs already exist (0.126 ± 0.029 vs final seeds 0–2 0.096 ± 0.020).

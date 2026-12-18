@@ -19,7 +19,7 @@
 | 1 | Metric. | Held-out NRMSE of S per case (rms error / rms S), mean over the 7 held-out cases, x > 50, t ≥ 300. **Caveat (decided in §4):** two held-out cases (Re80 Ca0.005 β6.4, Re20 Ca0.01 β45) do not close the momentum budget, so their target is noisy and their NRMSE is an upper bound on the model error. |
 | 2 | The final model. | 0.276 ± 0.007 (5 seeds; old band 0.277 ± 0.005). Per-case values in the table; worst cases are the low-We ones (link to ¶1). |
 | 3 | The ablation (3 seeds each). | Inputs: (h, h_x) only 0.417; no h_xx 0.319; + q_xx 0.282; + q_xx + neighbourhood ("both") 0.233. Network: 1 × 16 0.341, 2 × 32 0.281, 3 × 128 0.276. Constraints: none 0.406; flat-exact only (λ0) 0.308. Reading: h_xx matters; capacity beyond 2 × 64 buys nothing; the constraints cost nothing a priori and slightly help. The OS band changes no row by more than 0.012 and leaves the ranking unchanged. |
-| 4 | Separate targets, on their own scale. | ΔM_x and ΔT_w alone are fitted well (held-out NRMSE 0.10–0.13), their sum less well (0.24–0.29; 0.56–0.67 at β 6.4°); the ΔC target 0.162. These are not comparable with the lumped NRMSE (different target) and are reported in a separate block of Table 2. |
+| 4 | Separate targets, on their own scale. | ΔM_x and ΔT_w alone are fitted well (held-out NRMSE 0.10–0.13), their sum less well (0.24–0.29; 0.56–0.67 at β 6.4°); the ΔM_x + ΔT_w target (22-case, final constraints) 0.162. These are not comparable with the lumped NRMSE (different target) and are reported in a separate block of Table 2. |
 | 5 | Linear error a priori. | Median linear-growth error against OS on the old band: final 0.07, (h, h_x) 0.24, no h_xx 0.20, + q_xx 0.04, "both" 0.03, none 0.47, λ0 0.37. Measured on each model's own band, so the full-band effect is shown a posteriori (§5.2.1) rather than here. |
 | 6 | Forward pointer. | "Both" is the best a priori row by a wide margin (0.233 vs 0.278 over seeds 0–2) and loses in the closed loop (§5.2.5): the first of two cases where the rankings disagree (§6.1). |
 
@@ -34,7 +34,7 @@
 | \+ q_xx + neighbourhood ("both") | 0.233 | 0.231 | 0.03 |
 | 1 × 16 / 2 × 32 / 3 × 128 | 0.341 / 0.281 / 0.276 | 0.351 / 0.286 / 0.274 | 0.07 / 0.06 / 0.06 |
 | No constraints / flat-exact only (λ0) | (no OS) 0.406 / 0.308 |  | 0.47 / 0.37 |
-| *Other targets (own scale):* ΔC | 0.162 | 0.159 |  |
+| *Other targets (own scale):* ΔM_x + ΔT_w | 0.162 | 0.159 |  |
 | ΔM_x / ΔT_w separately (unconstrained) | 0.10–0.13 |  |  |
 
 - **Figure 10:** a priori ablation: held-out NRMSE per row (mean and seed range), grouped by inputs, network size and constraints, with the per-case spread. Data in `ablation22`; to make.
@@ -142,7 +142,7 @@ All closed-loop runs use `_sg2` except the oracle (raw closure, as in the exact-
 | --- | --- | --- |
 | 1 | The OS penalty. | λ0: broadband 0.174 (3 seeds, 0.106–0.245), periodic growth 0.32 / 0.44, against final 0.128 / 0.074 / 0.073 and Lavalle 0.230 / 0.37 / 0.38. Without OS the model keeps about half its broadband gain and its linear growth is no better than Lavalle's. On an earlier split λ0 scored 0.232 broadband, no better than Lavalle: the size of the gain without OS depends on the split, its sign does not. |
 | 2 | The band. | Old band: broadband 0.104 ± 0.034, better than the final on the mean but within one seed sd (paired +0.024 ± 0.028), equal on six of seven cases (0.094 vs 0.093); clearly worse on periodic growth (0.114 / 0.163) and near cut-off (§5.2.1). |
-| 3 | The target. | ΔC (four-term) target: broadband 0.126 ± 0.029 vs final 0.096 ± 0.020 over the same seeds 0–2; on the old band it also failed seed 3 (Re40 0.80, Re200 1.14) and was poor at Re200 β6.4 in every seed. Lumped chosen for robustness. |
+| 3 | The target. | ΔM_x + ΔT_w target (`abl22_tgt_mxtw_osfull`; called ΔC in older notes, not a four-term target): broadband 0.126 ± 0.029 vs final 0.096 ± 0.020 over the same seeds 0–2; on the old band it also failed seed 3 (Re40 0.80, Re200 1.14) and was poor at Re200 β6.4 in every seed. Lumped chosen for robustness. |
 | 4 | Inputs. | \+ q_xx: broadband 0.151 ± 0.053, periodic 0.083 / 0.103. "Both": broadband 0.156 ± 0.038, periodic 0.064 / 0.159, profile e_h 0.132 on validation. Best a priori, worse a posteriori (§6.1). |
 | 5 | Reading. | Over the same seeds 0–2 the final model beats every full-band ablation row on broadband and every row that was run on periodic test growth. |
 
@@ -153,7 +153,7 @@ All closed-loop runs use `_sg2` except the oracle (raw closure, as in the exact-
 | **Final, seed 0** | 0.115 | 0.044 / 0.039 |
 | **Final, 5 seeds** | 0.128 ± 0.046; seeds 0–2: 0.096 ± 0.020 | 0.074 ± 0.024 / 0.073 ± 0.029 |
 | Old band (5 seeds) | 0.104 ± 0.034 | 0.114 ± 0.036 / 0.163 ± 0.040 |
-| ΔC target | 0.126 ± 0.029 | not run (old band 0.131 / 0.171) |
+| ΔM_x + ΔT_w target | 0.126 ± 0.029 | full band running (jobs 55812412–3); old band 0.131 / 0.171 |
 | \+ q_xx | 0.151 ± 0.053 | 0.083 ± 0.040 / 0.103 ± 0.023 |
 | "Both" | 0.156 ± 0.038 | 0.064 ± 0.025 / 0.159 ± 0.083 |
 | Flat-exact only (λ0) | 0.174 (0.106–0.245) | 0.323 ± 0.131 / 0.437 ± 0.204 |
