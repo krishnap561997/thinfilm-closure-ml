@@ -212,6 +212,33 @@ Oracle a posteriori (Re120 Ca0.01 β45 10 Hz, from the DNS state at t = 1800, DN
 
 One oracle case only: the broadband runs on the 7 test cases decide whether the four-term target is worth pursuing.
 
+## Pressure rebuilt from the velocity field: also spiky (18 Dec 2026)
+
+Idea: replace the DNS pressure by the y-momentum balance integrated down from the interface,
+p = p_l(h) + cosβ/Fr² (h − y) − ∫_y^h N dy′ with N = −(v_t + u v_x + v v_y) + ∇²v/Re, so the non-hydrostatic part
+of I_p is I_N = −∂ₓ∫_0^h y N dy. Script `scripts/dpx_despike/velocity_spike_diag.py` (job 55879295,
+`run_velocity_spike_diag.sh`; same 8 data sets as `run_dpx_diagnostics.sh`; v_t from the `_minus` state, one solver
+step). Output `$THINFILM_DATA/BasC/DNS/param_space/ClosureData/dpx_diagnostics/velspike/`. Test as in the section
+above: band-passed field (G_0.5 − G_2), rms near a cell face (interface phase < 0.1 or > 0.9) over rms mid-cell
+(0.4–0.6), linear film; ≈ 1 = insensitive to the interface position.
+
+| median over liquid rows (7 spiky cases) | p_x | u, v, derivatives, advection | v_t | N | I_p (v2) | I_N |
+|---|---|---|---|---|---|---|
+| near-face / mid-cell rms | 7–96 | 1–5 (up to 14 at Re10) | 13–63 | 13–91 | 8–90 | 11–43 |
+
+- **v_t carries the spike** as strongly as p_x in every case: the projection step puts the pressure error into the
+  velocity. ∇²v also spikes in the top liquid row (up to 33). I_N is as spiky as I_p (worse at Re10 Ca0.005, 32 vs 11;
+  better only in mono L14, 43 vs 90).
+- **At low We the spike is the signal:** in the near-flat film the band-passed rms of I_N and I_p is 1.1–2× that on the
+  nonlinear waves (Re10 Ca0.005, Re10 Ca0.01, Re40 Ca0.002).
+- **Re10 Ca0.1 (We 1.0) shows no spikes in any field, p included** (ratios ≈ 0.9; short linear window x 20–45).
+- **On the waves I_N does not reproduce the DNS pressure:** correlation with D = I_p − I_static is −0.6 to +0.4, rms
+  ratio 0.3–1.5. The v_t and advection parts anticorrelate (−0.7 vs +0.7 against D for We ≥ 1.2; for travelling
+  waves v_t ≈ −c v_x), so I_N is a small difference of noisy terms. A sign error was not ruled out.
+- **Conclusion:** the spike is in the DNS dynamics, not added by the extraction; no single-snapshot reconstruction
+  removes it. Remaining routes need new DNS: time-averaging in the wave frame from frequent 2D output (tried first,
+  decided 18 Dec), or the DNS fix (Open items).
+
 ## Caveats
 
 - One seed, one network, pointwise inputs.
