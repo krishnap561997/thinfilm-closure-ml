@@ -44,6 +44,7 @@ FAMILIES = {
     "flat": ("Flat-exact only ($\\lambda_{lin}=0$)", seeds("abl22_con_flat_seed{}", range(3)), None),
     "qxx_full": ("$+q_{xx}$, whole band", seeds("abl22_in_qxx_osfull_seed{}", range(3)), None),
     "both_full": ("``both'', whole band", seeds("abl22_in_both_osfull_seed{}", range(3)), None),
+    "arch3x128_full": ("3 $\\times$ 128, whole band", seeds("abl22_arch_3x128_osfull_lr2e-3_seed{}", range(3)), None),
 }
 
 
