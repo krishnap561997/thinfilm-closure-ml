@@ -3,7 +3,8 @@
 Figure 7 (exact-correction oracle): (a) h at t = 20 after the restart, DNS, Lavalle, exact dM_x + dT_w, exact all four
 terms; (b) pointwise h error against time for Lavalle, exact dT_w alone, dM_x + dT_w and all four (x: run stopped).
 Figure 13 (learned closure on the oracle case): (a) pointwise (dashed) and per-wavelength aligned (solid) h error
-against time, Lavalle, exact dM_x + dT_w, final model seed 0 and the seeds 0-3 range (aligned), with the Level 14 vs
+against time, Lavalle, exact dM_x + dT_w, final model (lumped) seed 0 and the seeds 0-3 range (aligned),
+learned dM_x + dT_w target seed 0, with the Level 14 vs
 Level 15 DNS aligned difference (0.19-0.24, explainer 14 Dec §6b) as a band; (b) h at t = 100, DNS, seed 0, exact.
 module load texlive/2023; python scripts/paper/fig07_fig13_oracle.py
 """
@@ -51,9 +52,10 @@ def fig13():
     a.axhspan(*L1415, color="0.88", lw=0, label="DNS L14 vs L15")
     S = [valid(Z[f"seed{k}"]) for k in range(4)]
     n = min(len(s) for s in S); t = S[0][:n, 0]; E = np.array([s[:n, 2] for s in S])
-    a.fill_between(t, E.min(0), E.max(0), color=BLUE, alpha=0.2, lw=0, label="Seeds 0--3")
+    a.fill_between(t, E.min(0), E.max(0), color=BLUE, alpha=0.2, lw=0, label="Lumped, seeds 0--3")
     for name, st in (("lavalle", MODEL["lavalle"]), ("TwMx", dict(color=GREEN, label=r"Exact $\Delta M_x{+}\Delta T_w$")),
-                     ("seed0", dict(color=BLUE, label="Seed 0"))):
+                     ("seed0", dict(color=BLUE, label="Lumped, seed 0")),
+                     ("mxtw0", dict(color=RED, label=r"Learned $\Delta M_x{+}\Delta T_w$"))):
         R = valid(Z[name])
         a.plot(R[:, 0], R[:, 2], color=st["color"], ls="-", label=st["label"])
         a.plot(R[:, 0], R[:, 1], color=st["color"], ls="--", lw=0.7)
@@ -61,7 +63,7 @@ def fig13():
     from matplotlib.lines import Line2D
     hs, ls_ = a.get_legend_handles_labels()
     hs += [Line2D([], [], color="k"), Line2D([], [], color="k", ls="--", lw=0.7)]; ls_ += ["Aligned", "Pointwise"]
-    a.legend(hs, ls_, loc="upper left", fontsize=6, handlelength=1.5, ncol=2, columnspacing=0.6); panel(a, "a")
+    a.legend(hs, ls_, loc="upper left", fontsize=6, handlelength=1.2, handletextpad=0.4, ncol=2, columnspacing=0.4, borderaxespad=0.3); panel(a, "a")
     b = ax[1]; x = Z["x"]; m = (x > XW[0]) & (x < XW[1])
     b.plot(x[m], Z["dns_h_100"][m], color="k", lw=1.2, label="DNS")
     b.plot(x[m], Z["seed0_h_100"][m], color=BLUE, ls="-", lw=0.9, label="Learned, seed 0")
