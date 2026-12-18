@@ -1,6 +1,6 @@
 # Plan: removing the face-crossing pressure spikes in the DNS (ΔP_x option 2)
 
-_Drafted 18 Dec 2026. Status: draft, not started. Context: `docs/results/dpx-closure.md`, sections from 3 Dec and 18 Dec._
+_Drafted 18 Dec 2026. Status: Stage 0 done (18 Dec), Stage 1 running with B only. Context: `docs/results/dpx-closure.md`, sections from 3 Dec and 18 Dec._
 
 ## Why
 
@@ -41,6 +41,13 @@ Baseline: the existing dense run `dense/Re020_Ca0_010_theta45/run_t1500_budget`,
 - B: restart from `dump-001500` for a few steps. Check that `restore` accepts the dump and that h, q and max|u| are
   continuous across the restart. If restore fails, restart through a dump written from the CLS run with `d`
   dropped.
+
+**Stage 0 result (18 Dec; Re20 Ca0.01 from dump-001500, 0.05 time units, runs
+`dense/dpx_fix/Re020_Ca0_010_theta45/smoke_*`, `scripts/dpx_despike/compare_dpx_fix.py`).** All four ran without NaN.
+A (`reduced.h`) and C (`TOLERANCE` 1e-6) match the base to 0.1 % in the near-flat spike rms: gravity and the Poisson
+tolerance are ruled out. B (VOF + `tension.h`) cuts the spike rms to 1–15 % of the base within 0.01 of the restart
+(face ratio 2.7–3.2 vs 6.7–19), with h, q within 1e-4 and the smoothed I_p on the waves within 2–4 % after a
+restart transient (25 % at +0.01); 25 % faster. Stage 1 runs B only; A, C and D are dropped.
 
 ## Stage 1: Re20 Ca0.01 β45 (We 0.2, static spike, raw ratio 10.6)
 
