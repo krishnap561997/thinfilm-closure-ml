@@ -11,8 +11,10 @@ _Written for Krishna, to understand the move to a Richard/Chakraborty-style eval
 - **References.** Chakraborty's c∞(Fr⁻²) is a DNS speed reference for all ten of our cases (C2). Their δ = 10 DNS points, digitised from the PDF's vector paths, give eight (c, h_m) points (C5). Lavalle's model is Richard's "MIME, C1 = 1" row: c∞/3 = 2.819 on a vertical wall, 10 % above the DNS 2.560.
 - **Solitary waves by Newton iteration:** works for Lavalle (vertical c/3 = 2.818 against Richard's 2.819; Re 20 β 45° 2.7665). For the ML closures the closure homotopy hits a turning point at s = 0.31 without the safeguard, and with sg2 the speed stays at Lavalle's. So C2/C5 come from **time-marching one hump in the C++ ROM** for every model; Newton stays as the Lavalle check.
 - **Time-march settings.** Box 100 Re (the steady wave has a back plateau about 22 Re long), starting hump amplitude 2 and width 5 Re, damping band moving with the crest, t_end up to 3000. The explicit capillary time-step limit scales as √We: dt = min(0.01, 0.0066 √We), tested stable to 1.5× at the lowest We.
+- **B3 (neutral curve).** The ML models get peak growth within 1 % of OS (Lavalle 10 %) but overshoot the cut-off by about 10 % median, 30 % at Re ≳ 50 (Lavalle 4.5 %). The current inputs cannot do better; adding q_xx fixes it but costs nonlinear accuracy.
+- **No steady wave without the safeguard.** About 70 of the 180 unsafeguarded ML marches blew up so far (crest runaway, not the time step); none with sg2 and none for Lavalle, whose marched speed matches Newton to 0.01 %.
 - **Production.** 378 runs (18 cases × Lavalle + 10 ML models with and without sg2), submitted 19 Dec as jobs 55975096 and 55975097; about two days of running.
-- **First result, A3 (mean-flux check, in-range cases only):** Lavalle, lumped seeds 0–4 and ΔM_x + ΔT_w seeds 0–2 pass; ΔM_x + ΔT_w seed 4 fails; seed 3 pending. Every flux failure, in range or not, is ΔM_x + ΔT_w with the film nearly drying out (h_min ≈ 0.02–0.04). First evidence that ΔM_x + ΔT_w is less robust than the lumped model.
+- **First result, A3 (mean-flux check, in-range cases only):** Lavalle, lumped seeds 0–4 and ΔM_x + ΔT_w seeds 0–3 pass; ΔM_x + ΔT_w seed 4 fails and is excluded. Every flux failure, in range or not, is ΔM_x + ΔT_w with the film nearly drying out (h_min ≈ 0.02–0.04). First evidence that ΔM_x + ΔT_w is less robust than the lumped model.
 
 ---
 
@@ -173,9 +175,8 @@ validation results.
 |---|---|
 | Lavalle | pass (largest flux error 4.9 %) |
 | Lumped, seeds 0–4 | all pass (4.7–13.5 %) |
-| ΔM_x + ΔT_w, seeds 0–2 | pass (8.1–11.4 %) |
-| ΔM_x + ΔT_w, seed 3 | pending: two broadband runs still running |
-| ΔM_x + ΔT_w, seed 4 | **fail**: flux ratio 0.62 at Re 120 β 90°, 0.28 at Re 80 Ca 0.04 |
+| ΔM_x + ΔT_w, seeds 0–3 | pass (7.1–11.4 %; seed 3 rechecked once its broadband runs finished) |
+| ΔM_x + ΔT_w, seed 4 | **fail**, excluded: flux ratio 0.62 at Re 120 β 90°, 0.28 at Re 80 Ca 0.04 |
 
 Extrapolation failures, all ΔM_x + ΔT_w, go in the validation section:
 
@@ -187,12 +188,58 @@ Every flux failure has h_min ≈ 0.02–0.04: the film nearly dries out between 
 it. The lumped model never gets there. This is the first evidence that ΔM_x + ΔT_w is less robust than the lumped
 model, and it belongs in the Stage D compromise whatever C2 shows.
 
-## Part 7. What is next
+## Part 7. Linear check B3: the neutral curve
 
-1. Score C2 and C5 when the marches finish, with c/3 and h_m against the references, and plot c/3 against Fr⁻² with
-   the DNS points.
-2. Rerun A3 once the remaining broadband runs for ΔM_x + ΔT_w seeds 3–4 finish (`--from_csv` re-applies the
-   criteria without rereading the runs).
-3. B3, the neutral curves of the linearised models against Orr–Sommerfeld.
-4. C3, the tail and ripple eigenvalues.
-5. The Stage D table and the seed choice by mean rank; then the paper plans are updated as listed in §7 of the plan.
+`scripts/paper/b3_neutral.py` computes, for Ca 0.005, 0.01, 0.02 and β 6.4°, 45°, 90°, the temporal cut-off wavenumber
+k_c (growth rate zero) and the phase speed c_c there, from Re 10 to 300, for Orr–Sommerfeld and for each linearised
+model. This is Richard's linear criterion. The model side reuses the dispersion relation of the OS training penalty,
+which is quadratic in the frequency, so the roots are exact. A companion row, B3b, records the peak growth rate and its
+wavenumber on the same grid. The safeguard does not act on a flat film, so each network gives one curve.
+
+The result splits in two. Below the cut-off the ML models are excellent: the peak growth rate is within 0.65–0.95 %
+of OS (median over 171 points per model), against 10 % for Lavalle. At the cut-off they are worse than Lavalle: they
+stay unstable past the OS cut-off, so k_c is about 30 % too high from Re ≈ 50 (at Re 120, β 45°: 1.23 against 0.93),
+and c_c is too high with it. Medians over the training range are k_c 8–12 % and c_c 5–7 % for both ML models, against
+4.5 % and 1.0 % for Lavalle. At Re 20 all three agree with OS to within 3 %. ΔM_x + ΔT_w and lumped are
+indistinguishable here, except that ΔM_x + ΔT_w has the worst outliers (seeds 1 and 4).
+
+The cause is the input set, not the training. Fitting the best possible linear closure with the current inputs to
+the whole OS band gives the same overshoot (k_c +8.7 % median, 34 % at Re 80–150). Adding q_xx removes it: the best
+fit is then within 2.8 %, and the existing lumped + q_xx ablation reaches k_c 3 %, c_c 1 %, with the same growth
+accuracy. But that ablation is worse in the closed loop than the final lumped model:
+
+| periodic validation, seeds 0–2 | growth | trough | speed | e_h | broadband |
+|---|---|---|---|---|---|
+| lumped, final | 0.067 | 0.130 | 0.043 | 0.081 | 0.096 |
+| lumped + q_xx | 0.083 | 0.187 | 0.055 | 0.099 | 0.151 |
+
+So the better cut-off does not buy better nonlinear behaviour, and the extra nonlinear input costs accuracy. The
+proposal (not yet decided) is to report B3 as a limit of the current inputs, with this evidence. The option kept open
+is a closure in which q_xx enters only linearly, S = MLP(current inputs) + e(Re, Ca, β) q_xx, which would fix the
+cut-off without a new nonlinear input; it needs retraining and has not been started.
+
+Figures: `docs/results/figures/b3/` (one per Ca with k_c, c_c and peak growth against Re; an error scatter). These are
+not in git; rerun the script with `--plot`.
+
+## Part 8. First solitary-wave results (19 Dec, partial)
+
+Lavalle's time-marched waves reproduce the checks. At Re 20, β 45°, c/3 = 2.7663 against Newton's 2.7665 and h_m 3.39
+against 3.40. On a vertical wall the speed reaches 2.78 at Re 80 and is still creeping towards Richard's 2.819. Against
+the DNS, Lavalle is 6–15 % too fast in every case, which is the known overshoot the closures are meant to fix. At
+Chakraborty's δ = 10 points with Γ = 193 its hump is 3–4 % too high. At the two lowest-Ca points the capillary ripples
+reach far ahead of the crest and h_m is 23–36 % low.
+
+Without the safeguard, both ML models mostly have no steady solitary wave. So far 35 of 90 lumped and 33 of 90
+ΔM_x + ΔT_w runs have blown up, mostly at Re ≥ 40, after the crest grew to h ≈ 5–7. Halving the time step only
+delayed the blow-up (t = 62 instead of 37) with the same runaway, so it is the closure, not the numerics. This matches
+the Newton result (a turning point with the full unsafeguarded closure). No run with the safeguard has blown up, and
+neither has Lavalle. In the C2 table, unsafeguarded blow-ups appear as "no steady wave".
+
+## Part 9. What is next
+
+1. Score C2 and C5 when the sg2 marches finish (about 1–2 days from 19 Dec), with c/3 and h_m against the references,
+   and plot c/3 against Fr⁻² with the DNS points.
+2. Decide on B3: report as a limit of the current inputs, or test the linear-only q_xx closure on one seed.
+3. C3, the tail and ripple eigenvalues.
+4. The Stage D table and the seed choice by mean rank (ΔM_x + ΔT_w seed 4 excluded by A3); then the paper plans are
+   updated as listed in §7 of the plan.

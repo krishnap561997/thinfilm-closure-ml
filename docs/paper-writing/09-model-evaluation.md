@@ -117,8 +117,8 @@ seed-level analogue of Richard discarding inadmissible models.
 in-range cases count for A3; failures on extrapolation cases (Re 250, β 20°, Ca 0.002) are reported with the
 validation results. In range (22 periodic boxes + 7 broadband cases per seed): Lavalle and lumped seeds 0–4 pass
 (largest flux error 4.7–13.5 %); ΔM_x + ΔT_w seeds 0–2 pass (8.1–11.4 %); seed 4 fails (Re 120 β 90° ratio 0.62,
-Re 80 Ca 0.04 ratio 0.28, both with h_min ≈ 0.03–0.04); seed 3 waits on two broadband runs still running (seed 4 on
-four). Extrapolation failures, all ΔM_x + ΔT_w: seed 0 reverses the flux at Re 250 (ratio −0.40), seed 2 at Re 77 β 20°
+Re 80 Ca 0.04 ratio 0.28, both with h_min ≈ 0.03–0.04). Seeds 3–4 rechecked 19 Dec after their broadband runs
+finished: seed 3 passes (7.1 %), seed 4 still fails on the two periodic boxes. So ΔM_x + ΔT_w seed 4 is excluded. Extrapolation failures, all ΔM_x + ΔT_w: seed 0 reverses the flux at Re 250 (ratio −0.40), seed 2 at Re 77 β 20°
 (−0.37), seeds 3 and 4 are out of band at Re 77 β 20° (0.33, 0.34). Every flux failure sits at h_min ≈ 0.02–0.04: the
 film nearly dries out between crests.
 
@@ -129,6 +129,33 @@ film nearly dries out between crests.
 | B1 Temporal growth | periodic boxes, linear stage, error vs DNS (and OS) | yes |
 | B2 Spatial growth over the band | comb test at Re 20, 120, 200, median and max error vs OS | yes |
 | B3 Neutral curve and phase speed along it | linearise each trained model about the Nusselt film (the OS penalty already does this) and compute k_c(Re) and c(k) on the neutral curve for the training β and Ca, against OS; Richard's figures 3–4 | new, analysis only (minutes) |
+
+
+**B3 result (19 Dec, `scripts/paper/b3_neutral.py`).** Neutral curves for Ca 0.005, 0.01, 0.02 × β 6.4°, 45°, 90°,
+Re 10–300 (19 Re values in the training range 10–200 per curve, 171 points per model). The model side uses the OS
+penalty's augmented dispersion relation (quadratic in ω, so exact temporal roots; Lavalle checked against
+`os_solver.lavalle_temporal`). The `_sg2` safeguard does not act on the flat film, so there is one curve per network.
+B3b (added 19 Dec) is the peak temporal growth rate ω_i,max and its wavenumber k_max on the same grid, so that growth
+inside the band and the cut-off are separate rows. Medians over the training range (max in brackets):
+
+| model | k_c | c_c | ω_i,max | k_max |
+| --- | --- | --- | --- | --- |
+| Lavalle | 4.5 % (18 %) | 1.0 % (2.6 %) | 10 % (51 %) | 16 % |
+| ΔM_x + ΔT_w seeds 0–4 | 8.4–11.8 % (36–154 %) | 5.2–7.1 % | 0.7–0.95 % | 7–9 % |
+| lumped seeds 0–4 | 9.8–11.5 % (47–66 %) | 5.2–6.3 % | 0.65–0.8 % | 8–9 % |
+
+The ML models are better than Lavalle by more than 10× on growth but worse on the cut-off: they stay unstable past the OS
+cut-off, so k_c is about 30 % too high at Re ≳ 50 (Re 120 β 45°: 1.23 against 0.93) and c_c is too high with it. At
+Re 20 all three are within 3 %. Above Re 200 the ML curves scatter widely (extrapolation). The cause is structural, not
+the training: the best linear closure with the current inputs (a, b, c, d of `linear_targets_ext.py`), fitted to the
+whole OS band, also overshoots k_c (median +8.7 %, 34 % at Re 80–150); adding q_xx (term e) brings that to 2.8 %, and the
+existing lumped + q_xx ablation (`abl22_in_qxx_osfull`, seeds 0–2) gets k_c 3.2–3.4 %, c_c 0.9–1.1 %, ω_i,max 0.7–1.0 %.
+But that ablation is worse nonlinearly than the final lumped model (periodic validation, seeds 0–2: growth 0.083 vs
+0.067, trough 0.187 vs 0.130, speed 0.055 vs 0.043, e_h 0.099 vs 0.081; broadband 0.151 vs 0.096), as found in v4. Proposed (not yet decided):
+report B3 as a known limit of the current inputs, a criterion on which both ML models lose to Lavalle, with the q_xx
+evidence as the explanation. Open: a closure with q_xx entering only linearly,
+S = MLP(current inputs) + e(Re, Ca, β) q_xx, would fix the cut-off without a new nonlinear input (needs retraining;
+a one-seed test, not started).
 
 ### Stage C: nonlinear properties (solitary-like waves; Richard's and Chakraborty's nonlinear criterion)
 
@@ -193,6 +220,15 @@ four lowest-We cases at 1× and 1.5×). The closure in the C++ ROM matches the P
 at t = 1500 against Newton's 2.7665, still rising 0.6 %/100; the steady wave carries a back plateau ≈ 400 units long,
 which is why the box went to 100 Re. Production: 378 runs (18 cases × Lavalle + 10 MLP models × {none, sg2}), jobs
 55975096 (bala1s) and 55975097 (bala1s-b), 19 Dec.
+
+**First C2/C5 results (19 Dec, partial).** Lavalle, time-marched: Re 20 β 45° c/3 = 2.7663 against Newton's 2.7665,
+h_m 3.39 against 3.40; vertical Re 80 and 120 at 2.781 and 2.755, still rising (< 0.1 % per 100 time units) towards
+Richard's 2.819; against the DNS c∞ Lavalle is 6–15 % fast everywhere. C5: h_m 3–4 % high at the Γ = 193 points (13 % at
+β 5.6°); at the two lowest-Ca points (Γ = 3400, 10 000) h_m is 23 % and 36 % low, with the capillary ripples reaching
+far ahead of the crest. Without the safeguard both ML models mostly have no steady solitary wave: so far 35 of 90 lumped
+and 33 of 90 ΔM_x + ΔT_w runs blew up, mostly at Re ≥ 40, after the crest ran away (h_m 5–7); a rerun at half dt blew up
+later (t = 62 against 37) with the same runaway, so this is the closure, not the time step. No sg2 run and no Lavalle
+run blew up. Unsafeguarded blow-ups are entered in the C2 table as "no steady wave".
 
 ### Stage D: compromise and reporting
 
@@ -267,3 +303,6 @@ Seeds 5–9 also exist (only the Re250 box has been run for them); not used unle
 7. Chakraborty's δ = 10 points digitised now (C5 table, §4).
 8. (18 Dec) C2/C5 by time-marching the ROM for every model; the Newton solver is kept for Lavalle as a check.
 9. (19 Dec) A3 counts in-range cases only; extrapolation failures are reported with the validation results.
+
+Open (proposed 19 Dec, not yet decided): no retraining with q_xx; B3 reported as a limit of the current inputs (q_xx
+fixes the cut-off but costs nonlinear accuracy); the linear-only q_xx variant as an optional one-seed test.
