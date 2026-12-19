@@ -129,7 +129,30 @@ seed-level analogue of Richard discarding inadmissible models.
 | C2 Solitary-wave speed (headline nonlinear test; Richard's Table 1 for our models) | steady one-hump solitary waves of each ROM, computed as Chakraborty do: travelling-wave equations in the frame ξ = x − ct (mass gives q = 1 + c(h − 1); momentum becomes an ODE in h, since every closure input is a local function of h, q and their x-derivatives), periodic domain, crest pinned at L/2, h = 1 far away, Newton iteration with c as the eigenvalue, L increased until c and h_m change by < 10⁻³. Compare c/3 with Chakraborty's c∞(Fr⁻²) for the ten cases of §3 (two vertical cases compare with 2.560 directly; the others interpolate Table 2 between Fr⁻² = 0 and 0.1, uncertainty taken as the spread of linear and cubic interpolation). Lavalle, lumped and ΔM_x + ΔT_w, all seeds | new, ROM only, no DNS |
 | C3 Tails and capillary ripples (Chakraborty's eigenvalue criterion) | at each case and at the DNS speed c∞(Fr⁻²): the real back-tail eigenvalue λ₁ and the complex front-ripple pair λ₂,₃ from Orr–Sommerfeld (reference) and from the linearised ROM (dispersion relation at ω = λc, from `os_dispersion.py`); report errors in 1/λ₁ (tail length), λ₂ᵣ (ripple decay) and λ₂ᵢ (ripple wavelength). Check against the tails of the C2 solitary waves | new, analysis only, no DNS |
 | C4 Long-time shape and phase in the oracle | aligned error, crest ratio, predictability horizon (08 §2) | yes |
-| C5 (in reserve) Hump height | not run unless C2–C3 leave the choice open. Cheap option: digitise Chakraborty's δ = 10 vertical-wall points (c, h_m for Γ = 193 and 3400, figures 3 and 12) and compute the ROM solitary waves at the matching (Re, Ca). Costly option: our own steady-wave DNS at our δ; the back tail is about 3Re h_N long, so domains of ~1000 h_N or more for Re ≥ 120 | optional |
+| C5 Hump height and speed at Chakraborty's parameters | ROM solitary waves (C2 solver) at the (Re, Ca, β) of Chakraborty's δ = 10 DNS points, digitised 18 Dec (table below); compare c and h_m. Our own steady-wave DNS at our δ stays in reserve (back tail ≈ 3Re h_N long, so domains of ~1000 h_N or more for Re ≥ 120) | reference digitised; ROM solves need the C2 solver |
+
+**C5 reference points (digitised 18 Dec).** Read from the vector paths of the PDF, not from pixels
+(`scripts/paper/digitize_chakraborty2014.py`; data in `datasets/reference/chakraborty2014_digitized.csv`; check
+figure `docs/results/figures/chakraborty2014_digitized.png` from `plot_chakraborty2014_digitized.py`). Calibration
+checks: the same DNS appears in figures 3 and 12 and agrees to 0.001 in c and h_m; c at δ = 10 is within 0.004 of
+Table 2's c∞ for Fr⁻² ≤ 0.2 (0.016 at 0.3, where the plateau is not yet reached). All values are DNS at δ = 10;
+c is scaled by 3⟨u⟩ (c_ours = 3c).
+
+| Γ* | Fr⁻² | c | h_m | Re | Ca | β (°) | in training range? |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 193 | 0 | 2.563 | 3.306 | 9.2 | 0.0158 | 90 | yes (Re slightly below 10) |
+| 193 | 0.02 | 2.501 | 3.238 | 9.3 | 0.0152 | 60.8 | yes |
+| 193 | 0.05 | 2.405 | 3.152 | 9.7 | 0.0135 | 34.5 | yes, next to the Re10 Ca0.01 β45 case |
+| 193 | 0.10 | 2.237 | 2.997 | 10.3 | 0.0115 | 18.0 | yes |
+| 193 | 0.20 | 1.868 | 2.564 | 10.9 | 0.0094 | 8.7 | yes |
+| 193 | 0.30 | 1.453 | 1.824 | 11.4 | 0.0084 | 5.6 | β just below 6.4° |
+| 3400 | 0 | 2.565 | 4.441 | 20.2 | 0.0015 | 90 | no: Ca below 0.002 (extrapolation) |
+| 10000 | 0 | 2.565 | 5.324 | 27.0 | 0.0006 | 90 | no: Ca far below range |
+
+The Γ* = 193 series is a clean test inside the training range: six DNS points across inclination at fixed δ, with
+h_m falling from 3.3 to 1.8 as Fr⁻² rises. The Γ = 3400 and 10 000 points test extrapolation in Ca and are reported
+separately. Figure 11 also gives the four-equation model at Γ* = 193, which can go in the C5 table as a published
+low-dimensional reference.
 
 Checks before C2 is trusted: (i) the Newton solver recovers Lavalle's c∞, which can also be derived analytically the
 way Richard does, because Lavalle's model is polynomial in h and q (if its inertial terms coincide with the
@@ -155,9 +178,9 @@ far from the hump so that the instability of the substrate does not grow new wav
 
 ### Seed rule
 
-Decided 18 Dec: rule (a), the best seed on the Stage B + C criteria among the seeds that pass Stage A. Proposed way to
-combine the criteria: rank the seeds on each B and C row (validation cases only) and take the lowest mean rank; ties
-go to the C rows. The same rule is applied to both models.
+Decided 18 Dec: rule (a), the best seed on the Stage B + C criteria among the seeds that pass Stage A, combined by mean
+rank (accepted 18 Dec): rank the seeds on each B and C row (validation cases only) and take the lowest mean rank;
+ties go to the C rows. The same rule is applied to both models.
 
 ## 5. Status of the runs
 
@@ -181,7 +204,7 @@ Seeds 5–9 also exist (only the Re250 box has been run for them); not used unle
 | C3 tail eigenvalues, OS and linearised ROM | a few hours; reuses the OS solver and `os_dispersion.py` |
 | A3 flux-sign check | minutes |
 | Broadband crest tracking (validation) | a few hours to write, shared with Table 3b |
-| C5 hump height | in reserve; digitising two points is an hour, new DNS days |
+| C5 hump height and speed | reference digitised (done); 8 ROM solves per model and seed once the C2 solver exists; own DNS in reserve |
 
 ## 7. Changes to the paper plans once agreed
 
@@ -206,7 +229,5 @@ Seeds 5–9 also exist (only the Re250 box has been run for them); not used unle
 4. Seed rule (a).
 5. Physical structure (A2) is a discussion point, not a criterion.
 
-Open points for Krishna:
-
-- The mean-rank way of combining the B and C rows in the seed rule (§4, Seed rule).
-- Whether to digitise Chakraborty's δ = 10 points now (C5, cheap option) or only if C2–C3 are inconclusive.
+6. Seed rule combines the B and C rows by mean rank.
+7. Chakraborty's δ = 10 points digitised now (C5 table, §4).
