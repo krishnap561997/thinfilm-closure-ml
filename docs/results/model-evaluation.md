@@ -1,0 +1,186 @@
+# Model evaluation: what we changed, what we built, what we have found (18–19 Dec 2026)
+
+This is an explainer for the new way of choosing and reporting the final closure model. The plan itself, with every
+criterion, the decisions and the reference tables, is `docs/paper-writing/09-model-evaluation.md`; this note tells the
+story of the work so far and where it stands. Numbers are from the runs named in the text.
+
+## Why the evaluation changed
+
+Until 17 Dec the final model was the one with the best periodic-validation scores. With five seeds of each candidate
+that rule no longer gives a clear answer. The lumped target (`mlp_lumped_s0.5_L10_ext22_osfull`) is better on linear
+growth (error 0.064 ± 0.025 against 0.103 ± 0.068) and on profile shape (e_h 0.068 against 0.093). The ΔM_x + ΔT_w
+target (`abl22_tgt_mxtw_osfull`) is better on crest and trough height and on the early oracle. Since 18 Dec, ΔM_x + ΔT_w
+is the preferred model for Paper 1, because its closure terms are physically identifiable and ΔP_x can be added to
+them later. A preference is not an argument, so the choice has to be made by a procedure a referee would accept.
+
+Two papers face exactly this situation and resolve it in the same way. Richard, Gisclon, Ruyer-Quil and Vila (2019)
+choose among consistent two-equation film models by first discarding inadmissible models. They then test one
+nonlinear property, the speed of solitary waves in the high-Re limit, against the DNS of Chakraborty et al. (2014),
+and linear properties (neutral curves and wave speed) against Orr–Sommerfeld. Finally they state a compromise, since
+no model wins everywhere. Chakraborty, Nguyen, Ruyer-Quil and Bontozoglou (2014) select among film models using
+steady solitary waves: speed and hump height against δ, the high-δ limiting speed c∞, and the eigenvalues that set
+the tail and the front capillary ripples. We adopted their structure.
+
+## The procedure in brief
+
+Each candidate model (Lavalle, lumped, ΔM_x + ΔT_w) and each of its seeds 0–4 goes through four stages.
+
+**Stage A, admissibility, pass or fail.** A1 is that the flat film stays exactly flat. A3 is that every in-range
+periodic box and broadband case finishes with finite h, h > 0 and a mean flux q̄ within 20 % of the DNS. A4 is that the
+oracle runs stably without the `_sg2` safeguard. A seed that fails Stage A is excluded from its model: it cannot be
+the reported seed, and the failure is listed in the final table. The model itself stays in the comparison with its
+remaining seeds. Physical structure of the closure (A2) is not a criterion; it enters the discussion.
+
+**Stage B, linear properties, against Orr–Sommerfeld.** B1 is temporal growth in the periodic boxes, B2 spatial growth
+over the band (comb tests), B3 the neutral curve and phase speed along it, as in Richard's figures 3–4.
+
+**Stage C, nonlinear properties.** C1 is the saturated periodic waves, and C4 the long-time oracle (shape, phase,
+predictability horizon). Three tests are new:
+
+- **C2**, the speed of the ROM's own solitary waves, compared with Chakraborty's c∞ for our ten cases. This is our
+  version of Richard's Table 1.
+- **C3**, the tail and ripple eigenvalues against Orr–Sommerfeld.
+- **C5**, solitary-wave speed and height at the parameters of Chakraborty's δ = 10 DNS points.
+
+**Stage D, compromise and reporting.** One table with every B and C criterion, the better model marked per row,
+Stage A as a pass/fail column. The ΔM_x + ΔT_w model is chosen if it is better on the nonlinear criteria that matter
+in the drag–inertia regime, with linear errors still far below Lavalle's; if it is not, the text says so plainly.
+
+**Seed rule.** Among the seeds that pass Stage A, rank the seeds on every B and C row (validation cases only); the
+reported seed has the lowest mean rank, ties going to the C rows. The same rule applies to both models.
+
+## Where our cases sit, and what the published data can supply
+
+With our Nusselt scaling, Chakraborty's reduced Reynolds number is δ = 3Re(3Ca)^{1/3} and their speeds are ours
+divided by 3. All ten of our cases have δ ≈ 9–230 and Fr⁻² ≤ 0.04: deep in the drag–inertia regime, close to the
+vertical-wall limit. This is where Chakraborty find two-equation models least reliable, which is why a closure
+correction is worth having and why the nonlinear criterion should carry weight.
+
+From the published work we can use:
+
+- **Speed.** At high δ the solitary speed reaches a plateau c∞ that depends only on Fr⁻². Chakraborty's Table 2
+  (DNS: 2.560, 2.235, 1.860, 1.438, 1 at Fr⁻² = 0, 0.1, 0.2, 0.3, 0.4) is therefore a DNS reference for all our
+  cases. For non-vertical cases we interpolate between the table entries, and take the spread of linear and cubic
+  interpolation as the uncertainty.
+- **Hump height.** Only given in figures, at δ ≤ 10, where it depends on Γ. We digitised their δ = 10 DNS points
+  (figures 3, 11, 12) from the vector paths of the PDF, which gives eight (c, h_m) reference points. Calibration: the
+  same DNS appears in two figures and agrees to 0.001. Six of the points fall in or next to our training range
+  (Re ≈ 9–11); two (Re 20 and 27 at Ca 0.0015 and 0.0006) are extrapolation in Ca. Data:
+  `datasets/reference/chakraborty2014_digitized.csv`.
+- **Tails.** Chakraborty compute them from Orr–Sommerfeld at the wave speed, so we compute the reference ourselves
+  (C3, not started).
+
+Checking Richard's Table 1 in the PDF: Lavalle's model is their "MIME, C1 = 1, F1 = 2λ²h⁵/225" row, with
+c∞/3 = 2.819, 2.492, 2.117, 1.654, 1 at Fr′⁻² = 0 to 0.4. That is 10 % above the DNS on a vertical wall. It is the
+baseline the ML closures have to improve on.
+
+## Building the C2/C5 solver
+
+### First attempt: steady solitary waves by Newton iteration
+
+Chakraborty compute their waves as steady travelling-wave solutions. We did the same for the ROM: in the frame
+ξ = x − ct, the ROM becomes an ODE system in h with the speed c as an eigenvalue, solved by Newton iteration in a
+periodic box with the crest pinned and h = 1 far away (`ml/structured_closure/solitary.py`). Getting there took
+several pieces:
+
+- A starting wave from a short time-march at a lower δ with the same Γ.
+- An exact rescaling to unit substrate. A wave on substrate a at (Re, Ca) is a wave on substrate 1 at (Re a³, Ca a²),
+  verified to 10⁻¹².
+- Continuation in (log Re, log Ca) to the target case, with the box lengthened until the tail had decayed to 10⁻³.
+- A hump counter that ignores the large front capillary ripples.
+
+For Lavalle it works and agrees with the literature:
+
+| Case | c/3 | Reference | h_m |
+|---|---|---|---|
+| Vertical wall (Re 80 and Re 120) | 2.818 | Richard's 2.819 | ≈ 3.45 |
+| Re 20, Ca 0.01, β 45° | 2.7665 | DNS 2.509 (+10.3 %) | 3.40 |
+
+Halving dx changes c by 0.002 %. The vertical cases, however, stall at δ ≈ 24 whatever the box length or grid, with
+a near-singular Jacobian.
+
+For the ML closures it fails in an informative way. We first checked that the Python copy of the closure matches the
+C++ ROM to 10⁻⁸. Then we switched the closure on gradually, from Lavalle (s = 0) to the full closure (s = 1), at
+Re 20, β 45°, for ΔM_x + ΔT_w seed 0:
+
+- **Without the safeguard**, the continuation stops at s = 0.31. The speed is falling and the Jacobian's smallest
+  singular value drops to 4 × 10⁻⁵, with its null vector at the crest. This is a turning point: the full
+  unsafeguarded closure appears to have no steady solitary wave there.
+- **With sg2**, it reaches s = 0.81 with c = 8.296, essentially Lavalle's 8.295, because the safeguard fades the
+  closure out above h ≈ 2.7–3.0 and these crests are at h ≈ 3.4. The closure acts mostly in the front ripples, about
+  7 units ahead of the crest.
+
+The steady-wave route therefore cannot give C2 for the ML models. Decision of 18 Dec: **time-march every model in
+the C++ ROM; keep the Newton solver for Lavalle as a check.**
+
+### Second route: marching one hump in time
+
+The C++ ROM (`rom/lavalle-cpp`) gained a SOLITARY option set: a Gaussian initial hump, a damping band that moves with
+the crest, and a crest log (`crest.csv`: time, unwrapped crest position, h_m, the box mean h, and the largest |h − 1|
+ahead of the crest). The flat film is unstable, so without damping the substrate would grow new waves. The band,
+a quarter of the box wide and centred half a box from the crest, relaxes the film there back to h = 1, q = 1. Runs are
+written and summarised by `scripts/paper/solitary_march.py` and run by `scripts/paper/run_solitary_march.sh`; c is the
+slope of a linear fit to the crest position over the last 100 time units, and the drift is its change from the
+previous 100.
+
+A first Lavalle validation at Re 20, β 45° showed the method converging towards the Newton answer: c/3 = 2.700 at
+t = 1500 against 2.7665, still rising 0.6 % per 100 time units, h_m 3.36 against 3.40. It also showed two things that
+changed the settings:
+
+1. The steady wave is long. Behind the crest is a plateau at h ≈ 3.3 that ramps down to the substrate over about 450
+   units (22 Re). The damping band supplies the mass the wave gathers: the box mean rose from 1.02 to 1.385. In a box
+   of 60 Re the back of the wave reached the band, so the box is now 100 Re.
+2. The approach is slow from a small hump. The production runs start from a hump of amplitude 2 and width 5 Re,
+   roughly 80 % of the converged wave's mass, and run to t = min(3000, max(1500, 150 Re)).
+
+### The time step
+
+The ROM is explicit (RK4), and the surface-tension term limits the step. A first test at the most demanding cases
+showed blow-ups within the first time unit at the lowest Weber numbers, even for Lavalle at the old dt = 0.005.
+Linearising the capillary term gives grid-scale waves with frequency ω ≈ k²(h/We)^½, so the limit scales as √We. The
+tests fit that scaling. The production rule is dt = min(0.01, 0.0066 √We). A check at the four lowest-We cases
+(We = 0.017–0.095, Lavalle) was stable at this dt and at 1.5× it; h_m agreed between the two to 0.02 % except at
+Re 11.4, where it differed by 3 %, so the rule keeps the smaller step. The ML-closure version of that check is
+queued. OpenMP threads barely help (2 → 8 threads, 1.4×), so each run uses one CPU.
+
+### Production runs (submitted 19 Dec)
+
+There are 378 runs: 18 cases (10 for C2, 8 for C5) × (Lavalle + 10 ML models with and without the `_sg2`
+safeguard). The ML models are ΔM_x + ΔT_w seeds 0–4 and lumped seeds 0–4. Estimated cost per run on one CPU is
+1–13 h for Lavalle and 3–49 h for ML. The longest are Re 27 (C5, We 0.017) and Re 250. The three most expensive cases
+run on `bala1s` (job 55975096, 63 runs), the rest on `bala1s-b` (job 55975097, 315 runs).
+
+## First Stage A result: A3, the flux check
+
+`scripts/paper/a3_admissibility.py` reads every periodic box and broadband run of Lavalle and both models, seeds 0–4.
+It checks completion, finiteness, h > 0, and the late-time mean flux against the DNS. Decision of 19 Dec: only
+in-range cases count for A3; failures on extrapolation cases (Re 250, β 20°, Ca 0.002) are reported with the
+validation results.
+
+| Model | In-range result (22 periodic + 7 broadband per seed) |
+|---|---|
+| Lavalle | pass (largest flux error 4.9 %) |
+| Lumped, seeds 0–4 | all pass (4.7–13.5 %) |
+| ΔM_x + ΔT_w, seeds 0–2 | pass (8.1–11.4 %) |
+| ΔM_x + ΔT_w, seed 3 | pending: two broadband runs still running |
+| ΔM_x + ΔT_w, seed 4 | **fail**: flux ratio 0.62 at Re 120 β 90°, 0.28 at Re 80 Ca 0.04 |
+
+Extrapolation failures, all ΔM_x + ΔT_w, go in the validation section:
+
+- seed 0 reverses the mean flux at Re 250 (ratio −0.40);
+- seed 2 reverses it at Re 77 β 20° (−0.37);
+- seeds 3 and 4 are out of band at Re 77 β 20° (0.33 and 0.34).
+
+Every flux failure has h_min ≈ 0.02–0.04: the film nearly dries out between crests and the mean flux collapses with
+it. The lumped model never gets there. This is the first evidence that ΔM_x + ΔT_w is less robust than the lumped
+model, and it belongs in the Stage D compromise whatever C2 shows.
+
+## What is next
+
+1. Score C2 and C5 when the marches finish, with c/3 and h_m against the references, and plot c/3 against Fr⁻² with
+   the DNS points.
+2. Rerun A3 once the remaining broadband runs for ΔM_x + ΔT_w seeds 3–4 finish (`--from_csv` re-applies the
+   criteria without rereading the runs).
+3. B3, the neutral curves of the linearised models against Orr–Sommerfeld.
+4. C3, the tail and ripple eigenvalues.
+5. The Stage D table and the seed choice by mean rank; then the paper plans are updated as listed in §7 of the plan.

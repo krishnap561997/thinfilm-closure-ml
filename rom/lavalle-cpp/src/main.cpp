@@ -84,6 +84,10 @@ int main(int argc,char** argv){      //Arguments let you run either ./thinfilm o
             for (int i = 0; i < p.in.N; ++i) {
                 const int I = p.ng + i; const double xc = (i + 0.5) * p.dx;
                 double h = 1.0 + p.in.init_amp * std::cos(k * xc), hx = -p.in.init_amp * k * std::sin(k * xc);
+                if (p.in.init_hump_amp > 0.0) {  // SOLITARY: single Gaussian hump on h = 1
+                    const double z = (xc - 0.5 * p.L) / p.in.init_hump_width, g = std::exp(-z * z);
+                    h = 1.0 + p.in.init_hump_amp * g; hx = -2.0 * z / p.in.init_hump_width * p.in.init_hump_amp * g;
+                }
                 if (p.in.init_sub_amp != 0.0) {  // SUBSEED
                     const double k1 = 2.0 * M_PI / p.L;
                     h += p.in.init_sub_amp * std::cos(k1 * xc); hx -= p.in.init_sub_amp * k1 * std::sin(k1 * xc);
@@ -91,6 +95,10 @@ int main(int argc,char** argv){      //Arguments let you run either ./thinfilm o
                 state.h[I] = h; state.q[I] = h * h * h; state.r[I] = std::sqrt(h / p.We) * hx;
             }
             apply_periodic_bc(state, p.ng);
+            if (p.in.init_hump_amp > 0.0 || p.in.damp_width > 0.0 || p.in.crest_every > 0)  // SOLITARY
+                std::cout << "SOLITARY: hump amp " << p.in.init_hump_amp << " width " << p.in.init_hump_width
+                          << ", damp width " << p.in.damp_width << " rate " << p.in.damp_rate
+                          << ", crest_every " << p.in.crest_every << std::endl;
             std::cout << "PERIODIC: L " << p.L << ", N " << p.in.N << ", ng " << p.ng << ", k " << k
                       << ", init_amp " << p.in.init_amp << ", nwaves " << p.in.init_nwaves
                       << (p.in.init_sub_amp != 0.0 ? ", init_sub_amp " + std::to_string(p.in.init_sub_amp) : std::string()) << std::endl;
@@ -148,6 +156,36 @@ int main(int argc,char** argv){      //Arguments let you run either ./thinfilm o
             // INLETFIX: the BC clamps the first physical cell (and ghosts) only in the RHS copy, so
             // the stored cell was integrated with an RHS that is never used and drifted in the
             // output. Re-impose the inlet state on the stored state; the dynamics are unchanged.
+            if(p.in.periodic && (p.in.damp_width>0.0 || p.in.crest_every>0)){  // SOLITARY
+                int ic=0; for(int i=1;i<p.in.N;++i) if(state.h[p.ng+i]>state.h[p.ng+ic]) ic=i;
+                const double hm1=state.h[p.ng+(ic-1+p.in.N)%p.in.N], h0=state.h[p.ng+ic], hp1=state.h[p.ng+(ic+1)%p.in.N];
+                const double den=hm1-2.0*h0+hp1, off=(den!=0.0)?0.5*(hm1-hp1)/den:0.0;
+                const double xc=(ic+0.5+off)*p.dx, hm=h0-0.25*(hm1-hp1)*off;
+                if(p.in.damp_width>0.0){
+                    const double fac=1.0-std::exp(-p.in.damp_rate*p.dt);
+                    for(int i=0;i<p.in.N;++i){
+                        double d=std::fmod((i+0.5)*p.dx-(xc+0.5*p.L),p.L); if(d<-0.5*p.L) d+=p.L; if(d>0.5*p.L) d-=p.L;
+                        if(std::fabs(d)>=0.5*p.in.damp_width) continue;
+                        const double cw=std::cos(M_PI*d/p.in.damp_width), wgt=fac*cw*cw;
+                        const int I=p.ng+i;
+                        state.h[I]+=wgt*(1.0-state.h[I]); state.q[I]+=wgt*(1.0-state.q[I]); state.r[I]-=wgt*state.r[I];
+                    }
+                }
+                if(p.in.crest_every>0 && (n+1)%p.in.crest_every==0){
+                    static std::ofstream crest("crest.csv"); static double xprev=-1.0, xun=0.0;
+                    if(xprev<0.0){ crest<<"t,x_crest,h_m,h_behind,dev_ahead,h_mean\n"; xun=xc; }
+                    else { double dxc=xc-xprev; if(dxc<-0.5*p.L) dxc+=p.L; if(dxc>0.5*p.L) dxc-=p.L; xun+=dxc; }
+                    xprev=xc;
+                    int ib=static_cast<int>(std::floor((xc-0.25*p.L)/p.dx)); ib=((ib%p.in.N)+p.in.N)%p.in.N;
+                    // dev_ahead: max |h - 1| from 0.05 L to 0.2 L ahead of the crest (flat film ahead); h_mean: box mean
+                    double dev=0.0, hs=0.0;
+                    const int ia=static_cast<int>(std::floor((xc+0.05*p.L)/p.dx)), na=static_cast<int>(0.15*p.L/p.dx);
+                    for(int k=0;k<na;++k){ const int j=(((ia+k)%p.in.N)+p.in.N)%p.in.N; dev=std::max(dev,std::fabs(state.h[p.ng+j]-1.0)); }
+                    for(int i=0;i<p.in.N;++i) hs+=state.h[p.ng+i];
+                    crest<<std::setprecision(12)<<t+p.dt<<','<<xun<<','<<hm<<','<<state.h[p.ng+ib]<<','<<dev<<','<<hs/p.in.N<<'\n';
+                    if(((n+1)/p.in.crest_every)%100==0) crest.flush();
+                }
+            }
             if(p.in.periodic) apply_periodic_bc(state,p.ng);  // PERIODIC
             else apply_white_noise_bc(state,p.ng,noise,t+p.dt,p.in.q_inlet_scale);  // QINLET
             if(oracle) oracle->apply_inlet(state,t+p.dt,p);  // ORACLE
@@ -166,7 +204,7 @@ int main(int argc,char** argv){      //Arguments let you run either ./thinfilm o
 
             // Per-step log line (Basilisk style), flushed so run.log is live:
             // step index, nondimensional t, dt, wall time of this step and in total, cells*steps/s
-            {
+            if((n+1)%p.in.step_log_every==0 || n==0){  // SOLITARY: step_log_every
                 const auto now=std::chrono::steady_clock::now();
                 const double wall=std::chrono::duration<double>(now-start).count();
                 const double wstep=std::chrono::duration<double>(now-step_start).count();

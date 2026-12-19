@@ -249,6 +249,18 @@ Parameters Parameters::from_file(const std::string& filename)
         p.in.init_nwaves = get_int(values, "init_nwaves");
     if (has_key(values, "init_sub_amp"))  // SUBSEED
         p.in.init_sub_amp = get_double(values, "init_sub_amp");
+    if (has_key(values, "init_hump_amp"))  // SOLITARY
+        p.in.init_hump_amp = get_double(values, "init_hump_amp");
+    if (has_key(values, "init_hump_width"))
+        p.in.init_hump_width = get_double(values, "init_hump_width");
+    if (has_key(values, "damp_width"))
+        p.in.damp_width = get_double(values, "damp_width");
+    if (has_key(values, "damp_rate"))
+        p.in.damp_rate = get_double(values, "damp_rate");
+    if (has_key(values, "crest_every"))
+        p.in.crest_every = get_int(values, "crest_every");
+    if (has_key(values, "step_log_every"))
+        p.in.step_log_every = std::max(1, get_int(values, "step_log_every"));
 
     p.in.N =
         get_int(values, "N");

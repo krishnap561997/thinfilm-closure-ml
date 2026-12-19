@@ -113,6 +113,15 @@ Decided 18 Dec: a failed A1, A3 or A4 excludes that seed from the model (it cann
 listed as a failure in the Stage D table); the model stays in the comparison with its remaining seeds. This is the
 seed-level analogue of Richard discarding inadmissible models.
 
+**A3 result (19 Dec, `scripts/paper/a3_admissibility.py`, band |q̄_ROM/q̄_DNS − 1| ≤ 0.2).** Decided 19 Dec: only
+in-range cases count for A3; failures on extrapolation cases (Re 250, β 20°, Ca 0.002) are reported with the
+validation results. In range (22 periodic boxes + 7 broadband cases per seed): Lavalle and lumped seeds 0–4 pass
+(largest flux error 4.7–13.5 %); ΔM_x + ΔT_w seeds 0–2 pass (8.1–11.4 %); seed 4 fails (Re 120 β 90° ratio 0.62,
+Re 80 Ca 0.04 ratio 0.28, both with h_min ≈ 0.03–0.04); seed 3 waits on two broadband runs still running (seed 4 on
+four). Extrapolation failures, all ΔM_x + ΔT_w: seed 0 reverses the flux at Re 250 (ratio −0.40), seed 2 at Re 77 β 20°
+(−0.37), seeds 3 and 4 are out of band at Re 77 β 20° (0.33, 0.34). Every flux failure sits at h_min ≈ 0.02–0.04: the
+film nearly dries out between crests.
+
 ### Stage B: linear properties (against Orr–Sommerfeld; Richard's linear criterion)
 
 | Criterion | Test | Exists? |
@@ -154,11 +163,36 @@ h_m falling from 3.3 to 1.8 as Fr⁻² rises. The Γ = 3400 and 10 000 points te
 separately. Figure 11 also gives the four-equation model at Γ* = 193, which can go in the C5 table as a published
 low-dimensional reference.
 
-Checks before C2 is trusted: (i) the Newton solver recovers Lavalle's c∞, which can also be derived analytically the
-way Richard does, because Lavalle's model is polynomial in h and q (if its inertial terms coincide with the
-two-equation WRIBL model, c∞ = 2.738); (ii) the solution is unchanged under grid refinement and doubling L.
+Checks before C2 is trusted: (i) the Newton solver recovers Lavalle's c∞, which Richard derives analytically:
+Lavalle's model (momentum flux q²/h, pressure term 2Λ²h⁵/225) is Richard's "MIME, C1 = 1, F1 = 2λ²h⁵/225" row of
+Table 1, c∞/(3U∞) = 2.819, 2.492, 2.117, 1.654, 1 at Fr′⁻² = 0, 0.1, 0.2, 0.3, 0.4 (not the EIM value 2.738 given in
+an earlier draft); (ii) the solution is unchanged under grid refinement and doubling L.
+
+Status 18 Dec (`ml/structured_closure/solitary.py`, Lavalle): (i) on a vertical wall (Re 80, Ca 0.01 and Re 120,
+Ca 0.02) the solver's c/3 settles at 2.818 from δ ≈ 5 on, against Richard's 2.819 (0.04 %), with h_m ≈ 3.45; at
+Re 20, Ca 0.01, β = 45° (Fr′⁻² = 0.0167) it gives c/3 = 2.7665 (+10.3 % against the DNS 2.509), h_m = 3.40;
+(ii) dx 0.2 → 0.1 changes c by 0.002 % and h_m by 0.4 % (a grid-scale wiggle on the flat crest at dx 0.2; take h_m
+from a lightly smoothed profile), and c is converged in L to 0.1 %. Caveat for the MLP models: the `_sg2` safeguard
+fades the closure out above h ≈ 2.73–2.98, so at these crests (h_m ≈ 3.4) the closure is off at the crest and the
+sg2 model's solitary speed will sit near Lavalle's; C2 is run with and without the safeguard.
 Fallback if Newton does not converge for an MLP model: march one hump in time in a long box, damping the flat film
 far from the hump so that the instability of the substrate does not grow new waves.
+
+**C2/C5 method change (18–19 Dec): Newton for Lavalle only, time-marching for everything.** Closure homotopy from
+the Lavalle solution (s = 0 → 1) at Re 20, β 45° stalls for ΔM_x + ΔT_w seed 0 at s = 0.31 without the safeguard (c
+falling, smallest singular value 4 × 10⁻⁵ with the null mode at the crest: a turning point, so no steady wave with the
+full unsafeguarded closure) and at s = 0.81 with sg2 (c = 8.296, essentially Lavalle's 8.295; Newton residual floor set
+by the non-smooth safeguard). Vertical Lavalle cases stall at δ ≈ 24 independent of L and dx. Hence C2 and C5 speeds
+come from the C++ ROM marched in time (`scripts/paper/solitary_march.py`, `rom/lavalle-cpp` SOLITARY options): one
+Gaussian hump (amplitude 2, width 5 Re) in a periodic box of 100 Re, a damping band of 0.25 L centred half a box from
+the crest relaxing (h, q, r) to (1, 1, 0), t_end = min(3000, max(1500, 150 Re)), c from a linear fit of the crest
+position over the last 100 time units, drift against the 100 before. Explicit RK4 time-step limit set by the capillary
+term, ω ≈ k²(h/We)^½, hence dt = min(0.01, 0.0066 We^½) (blow-up at 1.5–2× this in the tests; stable to t = 3 at the
+four lowest-We cases at 1× and 1.5×). The closure in the C++ ROM matches the Python replica to 10⁻⁸
+(`scripts/paper/check_closure_replica.py`). First Lavalle march at Re 20, β 45° (60 Re box, small hump): c/3 = 2.700
+at t = 1500 against Newton's 2.7665, still rising 0.6 %/100; the steady wave carries a back plateau ≈ 400 units long,
+which is why the box went to 100 Re. Production: 378 runs (18 cases × Lavalle + 10 MLP models × {none, sg2}), jobs
+55975096 (bala1s) and 55975097 (bala1s-b), 19 Dec.
 
 ### Stage D: compromise and reporting
 
@@ -231,3 +265,5 @@ Seeds 5–9 also exist (only the Re250 box has been run for them); not used unle
 
 6. Seed rule combines the B and C rows by mean rank.
 7. Chakraborty's δ = 10 points digitised now (C5 table, §4).
+8. (18 Dec) C2/C5 by time-marching the ROM for every model; the Newton solver is kept for Lavalle as a check.
+9. (19 Dec) A3 counts in-range cases only; extrapolation failures are reported with the validation results.

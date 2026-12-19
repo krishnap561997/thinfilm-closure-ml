@@ -22,6 +22,19 @@ struct InputParameters
     // SUBSEED (14 Dec 2026): + init_sub_amp cos(2 pi x / L), the box's longest mode (seeds the subharmonic /
     // coarsening of an init_nwaves > 1 box, as grid noise does in the DNS). Default 0: initial state unchanged.
     double init_sub_amp = 0.0;
+    // SOLITARY (18 Dec 2026): single-hump solitary-wave runs in a periodic box (Paper 1 C2 time-march).
+    // init_hump_amp > 0: initial h = 1 + A exp(-((x - L/2)/W)^2) (W = init_hump_width), q = h^3, replacing the
+    // cosine start. damp_width > 0: after every step, (h, q, r) relax towards (1, 1, 0) at rate damp_rate in a band
+    // of that width centred half a box from the crest (moves with the crest; sin^2 window), so the flat film far from
+    // the hump is held at h = 1 and the substrate instability does not grow new waves.
+    // crest_every > 0: write t, unwrapped crest position, h_m, h a quarter box behind the crest to crest.csv every
+    // crest_every steps. step_log_every: per-step log line every n steps (default 1 = unchanged).
+    double init_hump_amp = 0.0;
+    double init_hump_width = 5.0;
+    double damp_width = 0.0;
+    double damp_rate = 1.0;
+    int crest_every = 0;
+    int step_log_every = 1;
 
     // Grid
     int N = 0;
