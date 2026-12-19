@@ -99,4 +99,7 @@ private:
     static inline const FlatMLPClosure* active_ = nullptr;
     static inline std::vector<const FlatMLPClosure*> extra_;
     double scale_ = 1.0;
+    // LINQXX (19 Dec 2026): S += lin_e_ q_xx, lin_e_ = sum_j c_j phi_j(Re, Ca, theta) from key lin_qxx_poly (10 coefficients,
+    // quadratic in p = (ln(Re/60), ln(Ca/0.01)/1.5, (theta - 0.8)/0.6), model.FlatExactMLP.phi); q_xx is the input column kqxx_.
+    bool linq_ = false; double lin_e_ = 0.0; int kqxx_ = -1;
 };

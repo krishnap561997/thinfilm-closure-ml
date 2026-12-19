@@ -132,14 +132,16 @@ def lumped_target(case, x0=50.0, t0=300.0, stride=8, w=LUMPED_W):
 # at NBR_SIGMA; "off" adds h, q at x + a for a in NBR_OFFSETS (h_N; linear interpolation between training points,
 # NaN where x + a leaves the window); "both" adds both, in that order. "qxx" (12 Dec, OS B.8 extended fit) adds q_xx at the
 # local sigma (cache v2, zero-sum c0 correction); "both_qxx" = q_xx + "both". Column order: q_xx, ms, offsets.
-NBR = ("none", "ms", "off", "both", "qxx", "both_qxx")
+# "linqxx" (19 Dec, B3 cut-off): the q_xx column of "qxx", used only linearly, S = MLP(local inputs) + e(Re, Ca, beta) q_xx
+# (model.FlatExactMLP masks q_xx out of the network).
+NBR = ("none", "ms", "off", "both", "qxx", "both_qxx", "linqxx")
 NBR_SIGMA = 1.0
 NBR_OFFSETS = (-3.0, -2.0, -1.0, 1.0, 2.0, 3.0)
 
 
 def nbr_has(nbr, part):
     """Does variant nbr contain part ("qxx", "ms" or "off")?"""
-    return {"qxx": nbr in ("qxx", "both_qxx"), "ms": nbr in ("ms", "both", "both_qxx"),
+    return {"qxx": nbr in ("qxx", "both_qxx", "linqxx"), "ms": nbr in ("ms", "both", "both_qxx"),
             "off": nbr in ("off", "both", "both_qxx")}[part]
 
 

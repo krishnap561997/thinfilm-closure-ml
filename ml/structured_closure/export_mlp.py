@@ -50,6 +50,8 @@ def export_mlp(run):
             txt += f"sigma2 = {D.NBR_SIGMA:g}\n"
         if offs:
             txt += "offsets = " + " ".join(f"{a:g}" for a in offs) + "\n"
+    if getattr(m, "linq", False):   # linqxx (19 Dec): S += e q_xx, e = sum_j c_j phi_j(Re, Ca, angle) (model.FlatExactMLP.phi)
+        txt += "lin_qxx_poly = " + " ".join(f"{v:.12g}" for v in m.lin_qxx.detach().tolist()) + "\n"
     open(cf, "w").write(txt)
     print(f"{run}: -> {fn}")
     return cf

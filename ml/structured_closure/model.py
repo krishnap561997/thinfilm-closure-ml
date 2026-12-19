@@ -143,11 +143,16 @@ class FlatExactMLP(nn.Module):
         self.register_buffer("xm", torch.zeros(nin)); self.register_buffer("xs", torch.ones(nin))
         self.register_buffer("ys", torch.ones(()))
         keep = FlatExactMLP.INPUT_SETS[inputs]
-        if keep is not None:   # only registered when used, so older checkpoints load unchanged
+        self.linq = nbr == "linqxx"
+        if keep is not None or self.linq:   # only registered when used, so older checkpoints load unchanged
             mk = torch.ones(nin)
             for j in range(5):
-                if j not in keep: mk[j] = 0.0
+                if keep is not None and j not in keep: mk[j] = 0.0
+            if self.linq:
+                mk[5] = 0.0   # linqxx: q_xx (column 5) is not a network input
             self.register_buffer("mask", mk)
+        if self.linq:   # e(p) = sum_j c_j phi_j(p), phi = 1, p1, p2, p3, p1^2, p2^2, p3^2, p1 p2, p1 p3, p2 p3 (p = data.pfeat)
+            self.lin_qxx = nn.Parameter(torch.zeros(10))
         layers, n = [], nin
         for _ in range(depth):
             layers += [nn.Linear(n, width), nn.Tanh()]; n = width
@@ -159,10 +164,24 @@ class FlatExactMLP(nn.Module):
         return 60.0 * torch.exp(p[:, 0]), 0.01 * torch.exp(1.5 * p[:, 1]), 0.8 + 0.6 * p[:, 2]
 
     def Nx(self, x):
-        """N of raw input rows x (n, nin), columns in NAMES order."""
+        """N of raw input rows x (n, nin), columns in NAMES order (linqxx: plus e(p) q_xx)."""
         z = (x - self.xm) / self.xs
         if hasattr(self, "mask"): z = z * self.mask
-        return self.out(self.body(z))[:, 0] * self.ys
+        y = self.out(self.body(z))[:, 0] * self.ys
+        if getattr(self, "linq", False):
+            y = y + self.e_qxx(x[:, -3], x[:, -2], x[:, -1]) * x[:, 5]
+        return y
+
+    @staticmethod
+    def phi(Re, Ca, ang):
+        """Quadratic features of p = data.pfeat(Re, Ca, ang) (ang in radians)."""
+        p1 = torch.log(Re) - math.log(60.0); p2 = (torch.log(Ca) - math.log(0.01)) / 1.5; p3 = (ang - 0.8) / 0.6
+        o = torch.ones_like(p1)
+        return torch.stack([o, p1, p2, p3, p1 * p1, p2 * p2, p3 * p3, p1 * p2, p1 * p3, p2 * p3], -1)
+
+    def e_qxx(self, Re, Ca, ang):
+        """Coefficient of the linear q_xx term (linqxx)."""
+        return self.phi(Re, Ca, ang) @ self.lin_qxx.to(Re.dtype)
 
     def N(self, h, q, hx, qx, hxx, Re, Ca, ang):
         return self.Nx(torch.stack([h, q, hx, qx, hxx, Re, Ca, ang], 1))

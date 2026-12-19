@@ -177,6 +177,16 @@ FlatMLPClosure::FlatMLPClosure(const std::string& config_file, const Parameters&
                 e.clip = true; sg += " " + key;
             }
         }
+    if (kv.count("lin_qxx_poly")) {   // LINQXX
+        std::istringstream ss(kv["lin_qxx_poly"]); double c[10];
+        for (double& v : c) if (!(ss >> v)) throw std::runtime_error("FlatMLPClosure: lin_qxx_poly needs 10 coefficients");
+        for (std::size_t k = 0; k < ex_.size(); ++k) if (ex_[k].kind == EX_QXX) kqxx_ = int(k);
+        if (kqxx_ < 0) throw std::runtime_error("FlatMLPClosure: lin_qxx_poly without a q_xx input");
+        const double p1 = std::log(p.Re) - std::log(60.0), p2 = (std::log(p.Ca) - std::log(0.01)) / 1.5, p3 = (p.theta - 0.8) / 0.6;
+        const double ph[10] = {1.0, p1, p2, p3, p1 * p1, p2 * p2, p3 * p3, p1 * p2, p1 * p3, p2 * p3};
+        for (int j = 0; j < 10; ++j) lin_e_ += c[j] * ph[j];
+        linq_ = true;
+    }
     if (kv.count("taper_h")) {
         std::istringstream ss(kv["taper_h"]);
         if (!(ss >> taper0_ >> taper1_) || !(taper0_ < taper1_)) throw std::runtime_error("FlatMLPClosure: bad taper_h");
@@ -201,7 +211,8 @@ FlatMLPClosure::FlatMLPClosure(const std::string& config_file, const Parameters&
             " (S = N(state) - N(h, h^3, 0, 0, 0))" +
             (tab ? ", N0 tabulated h " + std::to_string(t0_) + "-" + std::to_string(t0_ + (nt_ - 1) * tdh_) : ", N0 direct") +
             (ex_.empty() ? "" : "; " + std::to_string(ex_.size()) + " neighbourhood inputs (sigma2 " + std::to_string(sigma2_) + ")") +
-            (sg.empty() ? "" : "; safeguard:" + sg) + (fast_ ? "; fast_mlp (single precision, blocks)" : "") + "\n";
+            (sg.empty() ? "" : "; safeguard:" + sg) + (fast_ ? "; fast_mlp (single precision, blocks)" : "") +
+            (linq_ ? "; linear q_xx term e = " + std::to_string(lin_e_) : "") + "\n";
 }
 
 double FlatMLPClosure::n0_of(double h, const Parameters& p) const {
@@ -327,7 +338,8 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
                 w = s * s * (3.0 - 2.0 * s);
             }
             if ((env_ || fadeh_) && w > 0.0) w *= env_weight(h[i], q[i]);
-            if (w > 0.0) rhs_q[i] -= scale_ * w * ((fast_ ? S[i] : mlp_->eval(c1, i, p)) - (flat_ ? n0_of(hc[i], p) : 0.0));  // FLATSUB
+            if (w > 0.0) rhs_q[i] -= scale_ * w * ((fast_ ? S[i] : mlp_->eval(c1, i, p)) - (flat_ ? n0_of(hc[i], p) : 0.0)
+                                                   + (linq_ ? lin_e_ * E[kqxx_][i] : 0.0));  // FLATSUB, LINQXX
         }
         return;
     }
@@ -365,6 +377,6 @@ void FlatMLPClosure::add_source(Field& rhs_q, const Field& h, const Field& q, co
         } else if (fast_) mlp_->eval_block(c0, i, 1, &n0, p);
         else n0 = mlp_->eval(c0, i, p);
         if (!flat_) n0 = 0.0;  // FLATSUB
-        rhs_q[i] -= scale_ * ((fast_ ? S[i] : mlp_->eval(c1, i, p)) - n0);
+        rhs_q[i] -= scale_ * ((fast_ ? S[i] : mlp_->eval(c1, i, p)) - n0 + (linq_ ? lin_e_ * E[kqxx_][i] : 0.0));  // LINQXX
     }
 }

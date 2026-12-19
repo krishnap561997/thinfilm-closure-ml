@@ -21,6 +21,7 @@
 #   SWEEP=osfull sbatch --export=ALL --time=02:00:00 --array=0-2%2 ml/structured_closure/run_sweep.sh  # final model, OS band to 0.95 omega_c, seeds 0-2
 #   OSF=full SWEEP=ablation22 sbatch --export=ALL --time=02:00:00 --array=6-26%2 ...; then OSF=full LR=2e-3 ... --array=27-29%2  # OS rows, full band
 #   SWEEP=mxtwseeds sbatch --export=ALL --time=02:00:00 --array=0-6%2 ml/structured_closure/run_sweep.sh  # dMx+dTw full band, seeds 3-9
+#   SWEEP=linqxx sbatch --export=ALL --time=02:00:00 --array=0 ml/structured_closure/run_sweep.sh  # dMx+dTw + linear-only q_xx, seed 0 (19 Dec)
 #SBATCH --job-name=sc_sweep
 #SBATCH --account=bala1s
 #SBATCH --qos=bala1s
@@ -89,6 +90,11 @@ elif [ "${SWEEP:-base}" = mxtwseeds ]; then     # SWEEP=mxtwseeds (18 Dec): extr
   sigma=0.5; lam_F=0; lam_P=0; lam_lin=10; SEED=$(( ${SEED0:-3} + i ))
   EXTRA="--model mlp --lr 1e-2 --target mxtw --os_file os_dispersion_full.json --extended --drop Re020_Ca0_002_theta90 Re040_Ca0_002_theta45 Re040_Ca0_002_theta6_4"
   name="abl22_tgt_mxtw_osfull_seed${SEED}"
+elif [ "${SWEEP:-base}" = linqxx ]; then     # SWEEP=linqxx (19 Dec, B3 cut-off): dMx + dTw full band as mxtwseeds, plus a q_xx term
+  # entering only linearly, S = MLP(local inputs) + e(Re, Ca, beta) q_xx (--nbr linqxx); task i = seed SEED0+i (default 0)
+  sigma=0.5; lam_F=0; lam_P=0; lam_lin=10; SEED=$(( ${SEED0:-0} + i ))
+  EXTRA="--model mlp --lr 1e-2 --target mxtw --nbr linqxx --os_file os_dispersion_full.json --extended --drop Re020_Ca0_002_theta90 Re040_Ca0_002_theta45 Re040_Ca0_002_theta6_4"
+  name="abl22_tgt_mxtw_osfull_linqxx_seed${SEED}"
 elif [ "${SWEEP:-base}" = osfull ]; then        # SWEEP=osfull (14 Dec, argument v3 limitation 1): the final model with the OS
   # penalty over the full band (omega up to 0.95 omega_c, os_dispersion.py --band full --out os_dispersion_full.json)
   # instead of omega <= 2 omega_max; task i = seed i
