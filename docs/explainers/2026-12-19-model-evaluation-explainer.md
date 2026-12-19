@@ -1,10 +1,22 @@
-# Model evaluation: what we changed, what we built, what we have found (18–19 Dec 2026)
+# The new evaluation procedure: what we did on 18–19 Dec 2026, and why
 
-This is an explainer for the new way of choosing and reporting the final closure model. The plan itself, with every
-criterion, the decisions and the reference tables, is `docs/paper-writing/09-model-evaluation.md`; this note tells the
-story of the work so far and where it stands. Numbers are from the runs named in the text.
+_Written for Krishna, to understand the move to a Richard/Chakraborty-style evaluation of the closure models, the solitary-wave machinery built for it, and the first Stage A result. Plan, criteria, reference tables and decisions: `docs/paper-writing/09-model-evaluation.md`. Scripts: `ml/structured_closure/solitary.py` (Newton), `scripts/paper/solitary_march.py` and `run_solitary_march.sh` (time-march), `scripts/paper/a3_admissibility.py` (A3), `scripts/paper/check_closure_replica.py`; ROM options: `rom/lavalle-cpp` (SOLITARY). Reference data: `datasets/reference/chakraborty2014_digitized.csv`._
 
-## Why the evaluation changed
+---
+
+## Part 1. The short version
+
+- **The problem.** With five seeds each, no candidate wins on every periodic-validation metric: lumped is better on growth and profile shape, ΔM_x + ΔT_w on crest and trough height and the early oracle. Preferring ΔM_x + ΔT_w for Paper 1 needs a procedure a referee would accept.
+- **The procedure** (from Richard et al. 2019 and Chakraborty et al. 2014): Stage A admissibility (pass/fail per seed), Stage B linear properties against Orr–Sommerfeld, Stage C nonlinear properties (above all the speed of the model's own solitary waves against Chakraborty's DNS), Stage D a stated compromise. Seed chosen by mean rank over the B and C rows among seeds that pass Stage A.
+- **References.** Chakraborty's c∞(Fr⁻²) is a DNS speed reference for all ten of our cases (C2). Their δ = 10 DNS points, digitised from the PDF's vector paths, give eight (c, h_m) points (C5). Lavalle's model is Richard's "MIME, C1 = 1" row: c∞/3 = 2.819 on a vertical wall, 10 % above the DNS 2.560.
+- **Solitary waves by Newton iteration:** works for Lavalle (vertical c/3 = 2.818 against Richard's 2.819; Re 20 β 45° 2.7665). For the ML closures the closure homotopy hits a turning point at s = 0.31 without the safeguard, and with sg2 the speed stays at Lavalle's. So C2/C5 come from **time-marching one hump in the C++ ROM** for every model; Newton stays as the Lavalle check.
+- **Time-march settings.** Box 100 Re (the steady wave has a back plateau about 22 Re long), starting hump amplitude 2 and width 5 Re, damping band moving with the crest, t_end up to 3000. The explicit capillary time-step limit scales as √We: dt = min(0.01, 0.0066 √We), tested stable to 1.5× at the lowest We.
+- **Production.** 378 runs (18 cases × Lavalle + 10 ML models with and without sg2), submitted 19 Dec as jobs 55975096 and 55975097; about two days of running.
+- **First result, A3 (mean-flux check, in-range cases only):** Lavalle, lumped seeds 0–4 and ΔM_x + ΔT_w seeds 0–2 pass; ΔM_x + ΔT_w seed 4 fails; seed 3 pending. Every flux failure, in range or not, is ΔM_x + ΔT_w with the film nearly drying out (h_min ≈ 0.02–0.04). First evidence that ΔM_x + ΔT_w is less robust than the lumped model.
+
+---
+
+## Part 2. Why the evaluation changed
 
 Until 17 Dec the final model was the one with the best periodic-validation scores. With five seeds of each candidate
 that rule no longer gives a clear answer. The lumped target (`mlp_lumped_s0.5_L10_ext22_osfull`) is better on linear
@@ -21,7 +33,7 @@ no model wins everywhere. Chakraborty, Nguyen, Ruyer-Quil and Bontozoglou (2014)
 steady solitary waves: speed and hump height against δ, the high-δ limiting speed c∞, and the eigenvalues that set
 the tail and the front capillary ripples. We adopted their structure.
 
-## The procedure in brief
+## Part 3. The procedure
 
 Each candidate model (Lavalle, lumped, ΔM_x + ΔT_w) and each of its seeds 0–4 goes through four stages.
 
@@ -49,7 +61,7 @@ in the drag–inertia regime, with linear errors still far below Lavalle's; if i
 **Seed rule.** Among the seeds that pass Stage A, rank the seeds on every B and C row (validation cases only); the
 reported seed has the lowest mean rank, ties going to the C rows. The same rule applies to both models.
 
-## Where our cases sit, and what the published data can supply
+## Part 4. Where our cases sit, and what the published data can supply
 
 With our Nusselt scaling, Chakraborty's reduced Reynolds number is δ = 3Re(3Ca)^{1/3} and their speeds are ours
 divided by 3. All ten of our cases have δ ≈ 9–230 and Fr⁻² ≤ 0.04: deep in the drag–inertia regime, close to the
@@ -74,7 +86,7 @@ Checking Richard's Table 1 in the PDF: Lavalle's model is their "MIME, C1 = 1, F
 c∞/3 = 2.819, 2.492, 2.117, 1.654, 1 at Fr′⁻² = 0 to 0.4. That is 10 % above the DNS on a vertical wall. It is the
 baseline the ML closures have to improve on.
 
-## Building the C2/C5 solver
+## Part 5. Building the C2/C5 solver
 
 ### First attempt: steady solitary waves by Newton iteration
 
@@ -150,7 +162,7 @@ safeguard). The ML models are ΔM_x + ΔT_w seeds 0–4 and lumped seeds 0–4. 
 1–13 h for Lavalle and 3–49 h for ML. The longest are Re 27 (C5, We 0.017) and Re 250. The three most expensive cases
 run on `bala1s` (job 55975096, 63 runs), the rest on `bala1s-b` (job 55975097, 315 runs).
 
-## First Stage A result: A3, the flux check
+## Part 6. First Stage A result: A3, the flux check
 
 `scripts/paper/a3_admissibility.py` reads every periodic box and broadband run of Lavalle and both models, seeds 0–4.
 It checks completion, finiteness, h > 0, and the late-time mean flux against the DNS. Decision of 19 Dec: only
@@ -175,7 +187,7 @@ Every flux failure has h_min ≈ 0.02–0.04: the film nearly dries out between 
 it. The lumped model never gets there. This is the first evidence that ΔM_x + ΔT_w is less robust than the lumped
 model, and it belongs in the Stage D compromise whatever C2 shows.
 
-## What is next
+## Part 7. What is next
 
 1. Score C2 and C5 when the marches finish, with c/3 and h_m against the references, and plot c/3 against Fr⁻² with
    the DNS points.
