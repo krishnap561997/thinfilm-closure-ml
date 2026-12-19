@@ -170,7 +170,9 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--redo_os", action="store_true"); ap.add_argument("--ncpu", type=int, default=4)
     ap.add_argument("--plot", action="store_true")
+    ap.add_argument("--extra", nargs="*", default=[], help="run names appended to MODELS")
     a = ap.parse_args()
+    MODELS.extend(m for m in a.extra if m not in MODELS)
     O = os_curves(a.redo_os, a.ncpu)
     print(f"OS: {O.k_c.notna().sum()} of {len(O)} neutral points; max |Im c| at k_c after polish "
           f"{O.ci_check.abs().max():.1e}")
