@@ -263,7 +263,11 @@ from h (c 2.3–2.5 near-flat, 1.7–2.7 on the waves). Output `.../ClosureData/
   (i), CLS-VOF curvature) in equilibrium with the flow; Re10 Ca0.1 (We 1.0) has none. Time filtering is not a fix at
   low We; the DNS fix (Open items) is next, tested on a low-We case.
 
-## DNS fix: balanced-force VOF surface tension removes the spike (18 Dec 2026)
+## DNS fix: balanced-force VOF surface tension removes the flat-film spike only (18 Dec 2026)
+
+_Corrected later on 18 Dec: see the next section. VOF + `tension.h` removes the spike where the film is flat or gently
+sloped, but not the error in the steep regions of the solitary waves, which comes from the extraction. The solver
+change is not pursued._
 
 Plan and runs: `docs/plans/dpx-dns-fix-plan.md`; sources `dns/tests/dpx_fix/`; runs
 `$THINFILM_DATA/BasC/DNS/dense/dpx_fix/Re020_Ca0_010_theta45/`. Restarts of Re20 Ca0.01 β45 from `dump-001500`.
@@ -291,6 +295,51 @@ Plan and runs: `docs/plans/dpx-dns-fix-plan.md`; sources `dns/tests/dpx_fix/`; r
   balanced-force; the one-step momentum budget now closes. One case, restarted from a CLS-VOF state: the waves are
   inherited. Stage 2 tests wave inception and the linear regime on periodic boxes against OS.
 
+## Re-assessment: the remaining error on the solitary waves is in the extraction (18 Dec 2026)
+
+Periodic boxes (`dns/periodic`, CLS-VOF L7; `periodic_vof`, VOF + `tension.h` L7 and L8), Re20 Ca0.01 k 0.285 (We 0.2),
+column profiles every 0.1; figures `docs/results/figures/dpx_fix/dpx_profile_periodic_Re020_Ca0_010*.png`
+(`scripts/dpx_despike/plot_dpx_profile_periodic.py`, `--mesh`, `--xlim`). ΔP_x = −I_p − P_x,Lav with I_p in the v2
+liquid-pressure form; noise = raw ΔP_x minus a spectral low-pass at k 8.
+
+- **The face ratio overstated the fix.** It measures the 0.5–2 h_N band (G_0.5 − G_2) and was about 1.0 with VOF. On
+  the raw profile VOF still has face-crossing spikes: at t = 40, 95 % (L7) and 73 % (L8) of the spikes sit within 0.1 Δ
+  of a face, near-face / mid-cell residual rms 5–9 (CLS-VOF 20). They are about 150× smaller than with CLS-VOF (median
+  0.0019 vs 0.29), shrink with the mesh (L8 0.0011) and smooth out, so the near-flat linear-stage ΔP_x (rms 0.0003,
+  2 % of I_p, proportional to the wave amplitude) is recovered with VOF and lost with CLS-VOF (smoothed rms 0.023).
+- **No gain on the steep parts of the solitary wave.** Noise rms by local slope, t = 250:
+
+  | region (share of box) | CLS-VOF L7 | VOF L7 | VOF L8 |
+  |---|---|---|---|
+  | \|h_x\| < 0.02 (11 %) | 0.049 | 0.0014 | 0.0005 |
+  | 0.02–0.1 (58 %) | 0.0089 | 0.0033 | 0.0022 |
+  | 0.1–0.3: trough, capillary region (31 %) | 0.0125 | 0.0138 | 0.0117 |
+
+  In the steep region the noise is the same for both solvers and barely drops with the mesh. Low-passed (k < 8)
+  ΔP_x of the two solvers agrees there to 5 %, so neither is better.
+- **The steep-region noise comes from ∂ₓ∫₀ʰ p_l dy.** Steep-region noise of its parts (VOF L7): ∂ₓ`int_pl_dy` 0.0137,
+  p_l(h) h_x 0.0006; CLS-VOF the same. `int_pl_dy` sums fully liquid cells up to h − 1.5Δ plus an extrapolated top
+  segment; on a steep slope the number of full cells changes every few columns and the integral steps. The direct
+  form `int_px_dy` (method a) is as noisy there (0.0115).
+- **The 7 % gap between `int_px_dy` and the liquid forms is an error of `int_px_dy` (method a).** On the t = 250
+  snapshots (`dpx_diagnostics.ip_methods`), low-passed (k < 8) I_p: a differs from b by 11 % (rel. L2) on all three
+  runs (CLS L7, VOF L7, VOF L8), while the three liquid-only forms b (v2 Leibniz), c (∂ₓp only where the whole 5-point
+  stencil is liquid) and d (v3, b blended so it is continuous in h) agree with each other to 0.1–0.4 %. The 5-point
+  x-stencil of a crosses the interface near the top of steep columns and picks up the capillary pressure jump; jump/Δ
+  over a layer of thickness Δ does not shrink with the mesh. a is not used for ΔP_x (v2 uses b) but is stored in the
+  profiles; do not use it.
+- **Steep-region noise of the liquid forms (2D snapshots, t = 250):** 0.008–0.009 (CLS L7 and VOF L7), 0.007 (VOF L8);
+  d is marginally the lowest. It lies above k ≈ 8, where ΔP_x carries no mesh-converged signal, so a k < 8 low-pass
+  removes it; low-passed ΔP_x agrees between L7 and L8 to 5 % and between CLS-VOF and VOF to 5 %.
+- **Spectral content.** On the saturated wave ΔP_x is mesh-converged below k ≈ 8 (L7/L8 difference 5 %, 8 %, 21 % in
+  k 0–2, 2–4, 4–8) and pure noise above (93–100 %). G_0.5 removes 60 % of the peak (0.049 vs 0.118); a k < 8 low-pass
+  or G_0.1 keeps it with the same L7/L8 agreement (5–6 %).
+- **Decision (Krishna, 18 Dec):** the solver change is dropped, since it brings no improvement on the solitary waves,
+  the region of interest. Fix the extraction instead, on the existing CLS-VOF data: on the solitary waves the liquid
+  I_p forms are consistent, so the work is the filter (G_0.5 is too wide) and the CLS-VOF spikes in the flat film. The lumped target is not the way
+  forward: the lumped-sum model drifts faster than the ΔM_x + ΔT_w model, whose predictive behaviour is preferred, so
+  a clean ΔP_x is still wanted.
+
 ## Caveats
 
 - One seed, one network, pointwise inputs.
@@ -299,11 +348,12 @@ Plan and runs: `docs/plans/dpx-dns-fix-plan.md`; sources `dns/tests/dpx_fix/`; r
 
 ## Open items
 
-- **DNS fix of the face-crossing pressure spikes (future; not before the Paper 1 draft).** Short restarts from the
-  L800 state (about 10 time units, near-flat film region), one change each: `reduced.h` instead of the body force;
-  VOF height-function curvature (`two-phase.h` + `tension.h`) instead of CLS-VOF; a tighter `TOLERANCE`. Rerun
-  `scripts/dpx_despike/spike_diag.py` on each. If one removes the spikes, use it for new DNS (Paper 2 onward); Paper 1
-  would need its training cases rerun to benefit.
+- **Fix the ΔP_x extraction (18 Dec decision).** Liquid I_p forms already agree to < 0.5 % (method a is the outlier).
+  Remaining: a filter that keeps the k < 8 signal (G_0.5 removes 60 % of the peak), and the CLS-VOF face-crossing
+  spikes in the flat film, using the VOF periodic runs as the reference. Then linear-stage ΔP_x against OS, and the
+  training targets regenerated.
+- **DNS fix (tested 18 Dec, dropped).** VOF + `tension.h` removes the flat-film spike only (sections above); not
+  pursued.
 
 1. Low We (≤ 0.4): decide between extraction error and memory, using the dense-profile budget check, then the Step 3 memory diagnostic.
 2. A memory term (Step 4), since the Markovian gate fails at low We.

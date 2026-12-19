@@ -1,6 +1,6 @@
 # Plan: removing the face-crossing pressure spikes in the DNS (ΔP_x option 2)
 
-*Drafted 18 Dec 2026. Status: Stage 0 and Stage 1 passed (18 Dec, B = VOF + tension.h); Stage 2 on periodic boxes running. Context:* `docs/results/dpx-closure.md`*, sections from 3 Dec and 18 Dec.*
+*Drafted 18 Dec 2026. Status: closed 18 Dec, not pursued. B (VOF + tension.h) removes the face-crossing spike where the film is flat or gently sloped, but brings no improvement on the steep parts of the solitary waves, where the remaining error comes from the I_p extraction (`docs/results/dpx-closure.md`, "Re-assessment" section). Next: fix the extraction on the existing CLS-VOF data. Context:* `docs/results/dpx-closure.md`*, sections from 3 Dec and 18 Dec.*
 
 ## Why
 
@@ -100,6 +100,13 @@ linear phase the extracted ΔP_x can also be compared with the OS eigenfunction 
 - Then rerun `dpx_diagnostics.py` and `spike_diag.py` on these runs and update `dpx-closure.md`.
 
 ## Stage 3: decision
+
+**Outcome (18 Dec):** not adopted. Stage 2 passed on the metrics defined here, but the face ratio measured only the
+0.5–2 h_N band; on the raw profiles VOF keeps small face-crossing spikes, and on the steep parts of the solitary
+waves the error is the same for both solvers (extraction). The inlet-outlet runs from a flat film (job 55916204)
+were started as a last check before this was found.
+
+Original rule:
 
 If a variant passes Stage 2, it becomes the solver for new DNS (Paper 2, gas shear). Whether to rerun the Paper 1
 training cases with it (22 cases, full length) is decided separately after submission (15 Jan 2027). If nothing
