@@ -38,7 +38,7 @@ FAMILIES = {
     "exact": ("Exact $\\Delta M_x+\\Delta T_w$ (oracle only)", [], O / "runs/Tw_Mx"),
     "final": ("Final: lumped, whole band", seeds("mlp_lumped_s0.5_L10_ext22_osfull_seed{}", range(5)), None),
     "forced": ("Lumped, forced band", seeds("mlp_lumped_s0.5_L10_ext22_seed{}", range(5)), None),
-    "mxtw_full": ("$\\Delta M_x+\\Delta T_w$, whole band", seeds("abl22_tgt_mxtw_osfull_seed{}", range(3)), None),
+    "mxtw_full": ("$\\Delta M_x+\\Delta T_w$, whole band", seeds("abl22_tgt_mxtw_osfull_seed{}", range(5)), None),
     "mxtw_forced": ("$\\Delta M_x+\\Delta T_w$, forced band", seeds("abl22_tgt_mxtw_seed{}", range(3)), None),
     "mxtw_15": ("$\\Delta M_x+\\Delta T_w$, 15 cases (Dec)", seeds("mlp_s0.5_L10_seed{}", range(5)), None),
     "flat": ("Flat-exact only ($\\lambda_{lin}=0$)", seeds("abl22_con_flat_seed{}", range(3)), None),
@@ -58,6 +58,15 @@ def pclosure(run):
     return run if run == "lavalle" else run + "_sg2"
 
 
+def finished(d):
+    """True once the ROM run in d has written its exit line (unfinished runs are not scored, so not cached)."""
+    try:
+        with open(os.path.join(d, "run.log")) as f:
+            return any(l.startswith("exit") for l in f.readlines()[-5:])
+    except OSError:
+        return False
+
+
 # ---------------------------------------------------------------- periodic
 def periodic(runs, redo):
     fn = OUT / "periodic_boxes.csv"
@@ -68,7 +77,7 @@ def periodic(runs, redo):
     for case in lists["validation"] + lists["test"]:
         if case.endswith("_n2"): continue
         todo = [pclosure(r) for r in runs if (case, pclosure(r)) not in have
-                and os.path.exists(os.path.join(PC.OUT, pclosure(r), case))]
+                and finished(os.path.join(PC.OUT, pclosure(r), case))]
         if not todo: continue
         t, h, q, lx, n = PC.load_dns(case); D = PC.stats(case, t, h, q, lx, n); amp = D["hmax"] - D["hmin"]
         for cl in todo:
