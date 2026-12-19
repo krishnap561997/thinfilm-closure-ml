@@ -1,8 +1,12 @@
-"""Neutral stability curves at fixed fluid (Kapitza number), in the manner of Richard et al. (2019): neutral
-frequency omega_c = k_c c_c and phase speed c_c against Re for Orr-Sommerfeld, the Lavalle model and the trained
-closures. In the Nusselt scaling of this project Ca = (3 Re)^(2/3) / (3 Gamma), so Ca changes along each curve.
+"""Neutral stability curves in the manner of Richard et al. (2019): neutral frequency omega_c = k_c c_c and phase
+speed c_c against Re for Orr-Sommerfeld, the Lavalle model and the trained closures.
 
-    python scripts/paper/b3_neutral_gamma.py [--ncpu 8] [--redo_os] [--models run ...]
+--by ca (default, the paper's parameters): one curve per (Ca, beta), read from b3_neutral.csv (run b3_neutral.py
+  --extra <runs> first so that every model is in it); figure b3_neutral_ca.png.
+--by gamma: one curve per fluid (Kapitza number Gamma, as Richard et al.); in the Nusselt scaling of this project
+  Ca = (3 Re)^(2/3) / (3 Gamma), so Ca changes along each curve; figure b3_neutral_gamma.png.
+
+    python scripts/paper/b3_neutral_richard.py [--by ca|gamma] [--ncpu 8] [--redo_os] [--models run ...]
 
 Uses os_point / model_point of b3_neutral.py. Writes $THINFILM_STORE/.../paper/scores/b3_gamma_{os,models}.csv
 and docs/results/figures/b3/b3_neutral_gamma.png (shaded: outside the training range 10 <= Re <= 200,
@@ -49,7 +53,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--ncpu", type=int, default=8); ap.add_argument("--redo_os", action="store_true")
     ap.add_argument("--models", nargs="*", default=list(MODELS))
+    ap.add_argument("--by", choices=["ca", "gamma"], default="ca")
     a = ap.parse_args()
+    if a.by == "ca":
+        return by_ca(a.models)
     fo = B.OUT / "b3_gamma_os.csv"
     if fo.exists() and not a.redo_os:
         O = pd.read_csv(fo)
@@ -81,42 +88,62 @@ def main():
     plot(O, R, a.models)
 
 
-def plot(O, R, models):
+def by_ca(models):
+    R = pd.read_csv(B.OUT / "b3_neutral.csv")
+    miss = [m for m in models if m not in set(R.model)]
+    if miss:
+        sys.exit(f"not in b3_neutral.csv (run b3_neutral.py --extra ...): {miss}")
+    R = R[R.model.isin(models)].copy()
+    O = R[R.model == "lavalle"][["Ca", "beta", "Re", "k_c_os", "c_c_os"]].rename(columns={"k_c_os": "k_c", "c_c_os": "c_c"})
+    R["ew"] = (R.k_c * R.c_c) / (R.k_c_os * R.c_c_os) - 1
+    T = R[R.in_range]
+    print(f"Re <= {B.RE_MAX_TRAIN:g}: median |error| of omega_c, c_c ({T.groupby('model').size().iloc[0]} points)")
+    for m in models:
+        s_ = T[T.model == m]
+        print(f"  {m:42s} omega_c {s_.ew.abs().median():.4f} (max {s_.ew.abs().max():.3f})   "
+              f"c_c {s_.ec.abs().median():.4f} (max {s_.ec.abs().max():.3f})")
+    plot(O, R, models, key="Ca", vals=sorted(O.Ca.unique()), betas=sorted(O.beta.unique(), reverse=True))
+
+
+def plot(O, R, models, key="Gamma", vals=GAMMAS, betas=BETAS):
     import matplotlib; matplotlib.use("Agg"); import matplotlib.pyplot as plt
-    fig, ax = plt.subplots(2 * len(GAMMAS), len(BETAS), figsize=(13, 4.0 * len(GAMMAS) * 1.25), sharex="col")
-    for i, G in enumerate(GAMMAS):
-        for j, b in enumerate(BETAS):
-            o = O[(O.Gamma == G) & (O.beta == b)].sort_values("Re")
+    fig, ax = plt.subplots(2 * len(vals), len(betas), figsize=(13, 4.0 * len(vals) * 1.25), sharex="col")
+    for i, G in enumerate(vals):
+        for j, b in enumerate(betas):
+            o = O[(O[key] == G) & (O.beta == b)].sort_values("Re")
             a1, a2 = ax[2 * i, j], ax[2 * i + 1, j]
             a1.plot(o.Re, o.k_c * o.c_c, "k-", lw=2.4, label="Orr–Sommerfeld")
             a2.plot(o.Re, o.c_c, "k-", lw=2.4)
             for m in models:
                 lab, c, ls = MODELS.get(m, (m, None, "-"))
-                s = R[(R.model == m) & (R.Gamma == G) & (R.beta == b)].sort_values("Re")
+                s = R[(R.model == m) & (R[key] == G) & (R.beta == b)].sort_values("Re")
                 a1.plot(s.Re, s.k_c * s.c_c, color=c, ls=ls, lw=1.5, label=lab)
                 a2.plot(s.Re, s.c_c, color=c, ls=ls, lw=1.5)
             # shade outside the training range
             ok = o.Re.between(*RE_TR) & o.Ca.between(*CA_TR)
             lo, hi = (o.Re[ok].min(), o.Re[ok].max()) if ok.any() else (np.nan, np.nan)
+            if key == "Ca" and ok.any():
+                lo, hi = max(RE_TR[0], o.Re.min()), RE_TR[1]
             for axx in (a1, a2):
-                axx.set_xscale("log")
+                axx.set_xlim(0, o.Re.max() * 1.02)
                 if ok.any():
                     axx.axvspan(o.Re.min(), lo, color="0.9", zorder=0); axx.axvspan(hi, o.Re.max(), color="0.9", zorder=0)
                 else:
                     axx.axvspan(o.Re.min(), o.Re.max(), color="0.9", zorder=0)
             a1.set_yscale("log")
-            a1.set_title(f"Γ = {G:g}, β = {b:g}°", fontsize=10)
+            a1.set_title(f"{'Γ' if key == 'Gamma' else 'Ca'} = {G:g}, β = {b:g}°", fontsize=10)
             if j == 0:
                 a1.set_ylabel("neutral frequency $\\omega_c=k_c c_c$"); a2.set_ylabel("phase speed $c_c$")
-    for j in range(len(BETAS)):
+    for j in range(len(betas)):
         ax[-1, j].set_xlabel("Re")
     ax[0, 0].legend(fontsize=8)
-    fig.suptitle("Neutral stability at fixed fluid (Kapitza number Γ), after Richard et al. (2019). "
+    what = "fixed fluid (Kapitza number Γ)" if key == "Gamma" else "fixed Ca and β"
+    fig.suptitle(f"Neutral stability at {what}, after Richard et al. (2019). "
                  "Grey: outside training range (10 ≤ Re ≤ 200, 0.005 ≤ Ca ≤ 0.1)", fontsize=10)
     fig.tight_layout()
     out = B.ROOT / "docs/results/figures/b3"; out.mkdir(parents=True, exist_ok=True)
-    fig.savefig(out / "b3_neutral_gamma.png", dpi=100)
-    print(f"figure -> {out / 'b3_neutral_gamma.png'}")
+    fn = out / f"b3_neutral_{'gamma' if key == 'Gamma' else 'ca'}.png"
+    fig.savefig(fn, dpi=100); print(f"figure -> {fn}")
 
 
 if __name__ == "__main__":
