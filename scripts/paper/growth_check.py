@@ -5,6 +5,7 @@ Separates a model's linear error (linearised vs OS) from closed-loop effects (RO
 clamps, discretisation) and from the DNS departing from OS (DNS vs OS).
 
     python scripts/paper/growth_check.py [--models run ...]
+    python scripts/paper/growth_check.py --diag     # the diagnostic runs of scripts/periodic/diag_growth_make.py
 Writes $THINFILM_STORE/.../paper/scores/growth_check.csv and docs/results/figures/b3/growth_check.png.
 """
 import argparse, math, os, re, sys
@@ -27,7 +28,10 @@ def params(case):
 
 def main():
     import os_solver as osv
-    ap = argparse.ArgumentParser(); ap.add_argument("--models", nargs="*", default=list(MODELS)); a = ap.parse_args()
+    ap = argparse.ArgumentParser(); ap.add_argument("--models", nargs="*", default=list(MODELS))
+    ap.add_argument("--diag", action="store_true"); a = ap.parse_args()
+    if a.diag:
+        return diag()
     for m in a.models:
         if m != "lavalle":
             B.MODEL_CACHE[m] = B.load_run(os.path.join(B.D.BASE, "runs", m)); B.MODEL_CACHE[m][0].eval()
@@ -62,6 +66,35 @@ def main():
     print(R.assign(**{c: R[c].abs() for c in ("dns/os", "lin/os", "rom/lin", "rom/dns")})
           .groupby("model")[["dns/os", "lin/os", "rom/lin", "rom/dns"]].median().rename(index=MODELS).round(3).to_string())
     plot(R, a.models)
+
+
+def diag():
+    """ROM growth of the diagnostic variants against the standard run, the linearised model, the DNS and OS."""
+    import os_solver as osv
+    sys.path.insert(0, str(B.ROOT / "scripts/periodic"))
+    import diag_growth_make as DG
+    rows = []
+    for r in DG.RUNS:
+        B.MODEL_CACHE[r] = B.load_run(os.path.join(B.D.BASE, "runs", r)); B.MODEL_CACHE[r][0].eval()
+        for case in DG.CASES:
+            Re, Ca, b = params(case)
+            t, h, q, lx, n = PC.load_dns(case); k = 2 * np.pi * n / lx
+            row = dict(model=MODELS[r], case=case.replace("_n1", ""), dns=PC.stats(case, t, h, q, lx, n)["growth"],
+                       os=k * osv.temporal(k, Re, Ca, 1 / math.tan(math.radians(b)), do_polish=True).imag,
+                       lin=float(B.Disp(r, Ca, b, Re).omega(k).imag[0]))
+            for v, d in [("std", os.path.join(PC.OUT, r + "_sg2", case))] + \
+                        [(v, os.path.join(PC.OUT, "diag_growth", v, r + o["sg"], case)) for v, o in DG.VARIANTS.items()]:
+                x = PC.load_rom(d); row[v] = PC.stats(case, *x, lx, n)["growth"] if x is not None else np.nan
+            rows.append(row)
+    R = pd.DataFrame(rows); R.to_csv(B.OUT / "growth_diag.csv", index=False)
+    pd.set_option("display.width", 200)
+    print("growth rates (omega_i); std = standard closed-loop run (_sg2, dx 0.2, DNS amplitude)")
+    print(R.round(5).to_string(index=False))
+    print("\nrelative to the linearised model (closed loop - linear) / linear")
+    T = R[["model", "case"]].copy()
+    for c in ("dns", "os", "std", "raw", "dx01", "amp10"):
+        T[c] = R[c] / R.lin - 1
+    print(T.round(3).to_string(index=False))
 
 
 def plot(R, models):

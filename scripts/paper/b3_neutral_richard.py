@@ -115,10 +115,13 @@ def plot(O, R, models, key="Gamma", vals=GAMMAS, betas=BETAS):
             a1.plot(o.Re, o.k_c * o.c_c, "k-", lw=2.4, label="Orr–Sommerfeld")
             a2.plot(o.Re, o.c_c, "k-", lw=2.4)
             for m in models:
-                lab, c, ls = MODELS.get(m, (m, None, "-"))
+                lab, c, ls = MODELS.get(m, (m, None, "-")); lw = 1.5
+                if m not in MODELS and "_seed" in m:     # extra seeds of a listed model: thin, same colour, no label
+                    base = m[:m.rindex("_seed")] + "_seed0"
+                    if base in MODELS: lab, c, ls, lw = (None,) + MODELS[base][1:] + (0.6,)
                 s = R[(R.model == m) & (R[key] == G) & (R.beta == b)].sort_values("Re")
-                a1.plot(s.Re, s.k_c * s.c_c, color=c, ls=ls, lw=1.5, label=lab)
-                a2.plot(s.Re, s.c_c, color=c, ls=ls, lw=1.5)
+                a1.plot(s.Re, s.k_c * s.c_c, color=c, ls=ls, lw=lw, label=lab)
+                a2.plot(s.Re, s.c_c, color=c, ls=ls, lw=lw)
             # shade outside the training range
             ok = o.Re.between(*RE_TR) & o.Ca.between(*CA_TR)
             lo, hi = (o.Re[ok].min(), o.Re[ok].max()) if ok.any() else (np.nan, np.nan)
