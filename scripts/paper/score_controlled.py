@@ -42,7 +42,7 @@ FAMILIES = {
     "mxtw_forced": ("$\\Delta M_x+\\Delta T_w$, forced band", seeds("abl22_tgt_mxtw_seed{}", range(3)), None),
     "mxtw_15": ("$\\Delta M_x+\\Delta T_w$, 15 cases (Dec)", seeds("mlp_s0.5_L10_seed{}", range(5)), None),
     "flat": ("Flat-exact only ($\\lambda_{lin}=0$)", seeds("abl22_con_flat_seed{}", range(3)), None),
-    "linqxx_full": ("$\\Delta M_x+\\Delta T_w$ + linear $q_{xx}$, whole band", ["abl22_tgt_mxtw_osfull_linqxx_seed0"], None),
+    "linqxx_full": ("$\\Delta M_x+\\Delta T_w$ + linear $q_{xx}$, whole band", seeds("abl22_tgt_mxtw_osfull_linqxx_seed{}", range(5)), None),
     "qxx_full": ("$+q_{xx}$, whole band", seeds("abl22_in_qxx_osfull_seed{}", range(3)), None),
     "both_full": ("``both'', whole band", seeds("abl22_in_both_osfull_seed{}", range(3)), None),
     "arch3x128_full": ("3 $\\times$ 128, whole band", seeds("abl22_arch_3x128_osfull_lr2e-3_seed{}", range(3)), None),
