@@ -15,7 +15,7 @@ _Written for Krishna, as a record of the ΔM_x + ΔT_w variant with a linear-onl
 - **A posteriori, periodic boxes.** Crest and trough heights are the best of any model (trough 0.080 ± 0.020 on validation, against 0.114–0.124). The growth-rate metric is the worst ML result: 0.239 ± 0.170, against 0.064 for lumped. That comes mostly from seed 3 (0.51) and seed 1 (0.27); seed 4 is the best of any model (0.05).
 - **Why the growth metric is worse although B3 is better.** The periodic growth rate is fitted while the peak-to-peak amplitude is below 0.25, so it is partly weakly nonlinear. With a 10× smaller starting amplitude and a fit below 0.05, linqxx growth matches its own linearised prediction to within 2–5 %. Neither the safeguard nor grid spacing explains the difference. Linqxx is linearly right, but its weakly nonlinear regime (peak-to-peak 0.05–0.25) departs from the linear rate earlier than the base models do.
 - **Two-wave boxes.** Linqxx has the smallest over-prediction of the saturated box-mode growth at Re 120 (ratio 1.98 against 3.00 for lumped) and at Re 200 (1.50 against 1.79).
-- **Broadband.** Seed 0's PDF distance is 0.111, against 0.128 ± 0.045 (lumped, five seeds) and 0.230 (Lavalle). Seeds 1–4 are running (job 56142610).
+- **Broadband.** Five-seed PDF distance 0.112 ± 0.037, the best of the whole-band models (lumped 0.128 ± 0.045, ΔM_x + ΔT_w 0.126 ± 0.029, Lavalle 0.230). Seed 1 has one poor case (Re 200 β 6.4°, 0.580); no other linqxx case exceeds 0.24.
 - **Solitary waves (C2/C5).** 180 runs submitted 20 Dec (job 56155841). A check on the base models found that the sg2 safeguard switches the closure off over the whole solitary hump. Safeguarded C2/C5 therefore reproduce Lavalle, and only the unsafeguarded runs can tell models apart.
 - **Status.** Linqxx is a candidate to replace ΔM_x + ΔT_w for Paper 1. That decision is open, together with how A4 (behaviour without the safeguard) is applied.
 
@@ -296,21 +296,41 @@ Among the ML models, linqxx is closest to DNS at Re 20 and Re 200, and second on
 
 ### 7.7 Broadband (robustness)
 
-Case-mean PDF distance over 7 noise-driven cases. Every run that was made completed all 7 cases; ΔM_x + ΔT_w seeds 3–4 were not run.
+Case-mean PDF distance over 7 noise-driven cases: the Wasserstein distance between the ROM and DNS h PDFs for t ≥ 1000, divided by the DNS standard deviation. Every run that was made completed all 7 cases; ΔM_x + ΔT_w seeds 3–4 were not run. Lavalle's spread over 5 inlet-noise realisations is 0.005 on the mean, so differences of a few hundredths between models are real.
 
-| Model | PDF distance |
-|---|---|
-| Lavalle | 0.230 |
-| lumped (5 seeds) | 0.128 ± 0.045 |
-| ΔM_x + ΔT_w (seeds 0–2) | 0.126 ± 0.029 (0.152 / 0.131 / 0.095) |
-| linqxx s0 | 0.111 |
-| full q_xx input (3 seeds) | 0.151 ± 0.053 (0.089 / 0.184 / 0.179) |
+| Model | PDF distance, mean ± sd over seeds | per seed |
+|---|---|---|
+| Lavalle | 0.230 | |
+| lumped (5 seeds) | 0.128 ± 0.045 | 0.115 / 0.098 / 0.076 / 0.178 / 0.173 |
+| ΔM_x + ΔT_w (seeds 0–2) | 0.126 ± 0.029 | 0.152 / 0.131 / 0.095 |
+| **linqxx (5 seeds)** | **0.112 ± 0.037** | 0.111 / 0.173 / 0.081 / 0.085 / 0.108 |
+| full q_xx input (3 seeds) | 0.151 ± 0.053 | 0.089 / 0.184 / 0.179 |
 
-Seeds 1–4 of linqxx (28 runs, job 56142610) were running at the last check. Score with:
+Per case for linqxx (Re 20 / Re 40 / Re 80 β 6.4° / Re 80 β 90° / Re 120 β 45° / Re 120 β 90° / Re 200 β 6.4°):
+
+| Seed | Re20 | Re40 | Re80 β6.4 | Re80 β90 | Re120 β45 | Re120 β90 | Re200 β6.4 | mean | crest ratio |
+|---|---|---|---|---|---|---|---|---|---|
+| 0 | 0.053 | 0.056 | 0.151 | 0.054 | 0.111 | 0.129 | 0.226 | 0.111 | 1.01 |
+| 1 | 0.037 | 0.106 | 0.074 | 0.180 | 0.133 | 0.105 | 0.580 | 0.173 | 1.04 |
+| 2 | 0.076 | 0.092 | 0.091 | 0.069 | 0.106 | 0.081 | 0.052 | 0.081 | 0.97 |
+| 3 | 0.039 | 0.090 | 0.030 | 0.079 | 0.117 | 0.081 | 0.161 | 0.085 | 0.98 |
+| 4 | 0.063 | 0.052 | 0.068 | 0.086 | 0.176 | 0.070 | 0.240 | 0.108 | 1.02 |
+
+- **Best average.** Linqxx has the lowest seed-mean distance of the whole-band models. Seeds 2 and 3 (0.081, 0.085) are among the best single runs of any whole-band model; only lumped seed 2 (0.076) is lower.
+- **Spread between seeds.** It is narrower than for lumped (sd 0.037 against 0.045) and much narrower than for the full q_xx input (0.053).
+- **Crest height.** The mean crest-height ratio to DNS is 0.97–1.04 for every seed.
+- **Outlier.** Seed 1 alone is poor, at Re 200 β 6.4° (0.580); without that case its mean would be 0.106. That case is the hardest for every model: Lavalle 0.291, ΔM_x + ΔT_w 0.10–0.27.
+- **No catastrophic case.** Lumped seeds 3 and 4 have catastrophic cases at Re 120 β 90° (0.711, 0.536). No linqxx seed has a case above 0.24 except seed 1's Re 200 case.
+- **Seed choice.** Broadband ranks seeds 2 and 3 first and seed 1 last. Seed 3 was the worst on periodic growth and seed 1 the second worst, so broadband partly agrees and partly disagrees with the periodic growth metric.
+
+Scored with:
 
 ```
 cd scripts/structured-closure
-HDF5_USE_FILE_LOCKING=FALSE python broadband_table.py --update abl22_tgt_mxtw_osfull_linqxx_seed{1..4}_sg2 --closure ...
+HDF5_USE_FILE_LOCKING=FALSE python broadband_table.py --update abl22_tgt_mxtw_osfull_linqxx_seed{1..4}_sg2 \
+    --closure lavalle 'mlp_lumped_s0.5_L10_ext22_osfull_seed*_sg2' 'abl22_tgt_mxtw_osfull_seed*_sg2' \
+    'abl22_tgt_mxtw_osfull_linqxx_seed*_sg2' 'abl22_in_qxx_osfull_seed*_sg2'
+python ../paper/score_controlled.py      # refreshes paper/scores/summary.md
 ```
 
 ### 7.8 Solitary waves (C2/C5): submitted, with one caveat
@@ -341,7 +361,7 @@ So every safeguarded ML model gives Lavalle's solitary wave; for example c = 8.2
 | Linear (B3, neutral curves, OS training error) | linqxx, clearly | 2.4–3.6 % k_c against 11 % |
 | Wave shape in periodic boxes (crest, trough) | linqxx | best of all models |
 | Two-wave saturated growth | linqxx or full q_xx | best ML model at Re 20 and Re 200 |
-| Broadband | linqxx s0 so far | seeds 1–4 pending |
+| Broadband | linqxx | 0.112 ± 0.037 over five seeds; seed 1 has one poor case |
 | Periodic growth (fit to p2p 0.25) | lumped | worst ML model, seed 3 an outlier; the metric mixes in weakly nonlinear growth |
 | Seed spread | | large on growth (sd 0.170) and on B3 tails |
 | Solitary (C2/C5) | sg2: all equal Lavalle | pending; unsafeguarded runs decide |
@@ -357,7 +377,7 @@ Linqxx keeps the advantage that made ΔM_x + ΔT_w the preferred target: physica
 
 **Bookkeeping still to do, when asked**
 
-- Score linqxx broadband seeds 1–4 and the solitary runs.
+- Score the linqxx solitary runs.
 - Run A3 on linqxx.
 - Run C3 tail eigenvalues and build the Stage D table.
 - Update the q_xx item in `09-model-evaluation.md` (still marked "Open") and the paper TODO in `v4/discussion.tex`.
