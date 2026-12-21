@@ -61,7 +61,7 @@ Mech. 745, 564–591, doi:10.1017/jfm.2014.91.
 
 With our Nusselt scaling (Re = g sinβ h³/3ν², Ca = μU/σ) the Kapitza number is Γ = (3Re)^{2/3}/(3Ca), so
 δ = 3Re (3Ca)^{1/3}, and Fr⁻² = cotβ/(3Re) (equal to 2/5 at Re_c = (5/6)cotβ). Checked against Chakraborty's (2.3)–(2.6): their Re = g sinβ h³/3ν² is ours,
-Γ = (3Re)^{5/3}/We, Fr² = 3Re tanβ, and the threshold Fr⁻²_c = 2/5 is reproduced. Their speeds are scaled by the
+Γ = (3Re)^{5/3}/We, Fr² = 3Re tanβ, and the threshold Fr⁻²\_c = 2/5 is reproduced. Their speeds are scaled by the
 kinematic-wave speed 3⟨u⟩, so c_Chakraborty = c_ours / 3.
 
 | case | Γ | δ | Fr⁻² |
@@ -138,7 +138,7 @@ reported as a rate, because every ML seed of every model blows up on some solita
 Re ≥ 120 all of them), so a pass/fail rule would exclude every seed; the rate is listed in the Stage D table and
 discussed.
 
-**A3 result (19 Dec, `scripts/paper/a3_admissibility.py`, band |q̄_ROM/q̄_DNS − 1| ≤ 0.2).** Decided 19 Dec: only
+**A3 result (19 Dec,** `scripts/paper/a3_admissibility.py`**, band |q̄\_ROM/q̄\_DNS − 1| ≤ 0.2).** Decided 19 Dec: only
 in-range cases count for A3; failures on extrapolation cases (Re 250, β 20°, Ca 0.002) are reported with the
 validation results. In range (22 periodic boxes + 7 broadband cases per seed): Lavalle and lumped seeds 0–4 pass
 (largest flux error 4.7–13.5 %); ΔM_x + ΔT_w seeds 0–2 pass (8.1–11.4 %); seed 4 fails (Re 120 β 90° ratio 0.62,
@@ -155,15 +155,14 @@ film nearly dries out between crests.
 | B2 Spatial growth over the band | comb test at Re 20, 120, 200, median and max error vs OS | yes |
 | B3 Neutral curve and phase speed along it | linearise each trained model about the Nusselt film (the OS penalty already does this) and compute k_c(Re) and c(k) on the neutral curve for the training β and Ca, against OS; Richard's figures 3–4 | new, analysis only (minutes) |
 
-
-**B3 result (19 Dec, `scripts/paper/b3_neutral.py`).** Neutral curves for Ca 0.005, 0.01, 0.02 × β 6.4°, 45°, 90°,
+**B3 result (19 Dec,** `scripts/paper/b3_neutral.py`**).** Neutral curves for Ca 0.005, 0.01, 0.02 × β 6.4°, 45°, 90°,
 Re 10–300 (19 Re values in the training range 10–200 per curve, 171 points per model). The model side uses the OS
 penalty's augmented dispersion relation (quadratic in ω, so exact temporal roots; Lavalle checked against
 `os_solver.lavalle_temporal`). The `_sg2` safeguard does not act on the flat film, so there is one curve per network.
-B3b (added 19 Dec) is the peak temporal growth rate ω_i,max and its wavenumber k_max on the same grid, so that growth
+B3b (added 19 Dec) is the peak temporal growth rate ω\_i,max and its wavenumber k_max on the same grid, so that growth
 inside the band and the cut-off are separate rows. Medians over the training range (max in brackets):
 
-| model | k_c | c_c | ω_i,max | k_max |
+| model | k_c | c_c | ω\_i,max | k_max |
 | --- | --- | --- | --- | --- |
 | Lavalle | 4.5 % (18 %) | 1.0 % (2.6 %) | 10 % (51 %) | 16 % |
 | ΔM_x + ΔT_w seeds 0–4 | 8.4–11.8 % (36–154 %) | 5.2–7.1 % | 0.7–0.95 % | 7–9 % |
@@ -174,7 +173,7 @@ cut-off, so k_c is about 30 % too high at Re ≳ 50 (Re 120 β 45°: 1.23 agains
 Re 20 all three are within 3 %. Above Re 200 the ML curves scatter widely (extrapolation). The cause is structural, not
 the training: the best linear closure with the current inputs (a, b, c, d of `linear_targets_ext.py`), fitted to the
 whole OS band, also overshoots k_c (median +8.7 %, 34 % at Re 80–150); adding q_xx (term e) brings that to 2.8 %, and the
-existing lumped + q_xx ablation (`abl22_in_qxx_osfull`, seeds 0–2) gets k_c 3.2–3.4 %, c_c 0.9–1.1 %, ω_i,max 0.7–1.0 %.
+existing lumped + q_xx ablation (`abl22_in_qxx_osfull`, seeds 0–2) gets k_c 3.2–3.4 %, c_c 0.9–1.1 %, ω\_i,max 0.7–1.0 %.
 But that ablation is worse nonlinearly than the final lumped model (periodic validation, seeds 0–2: growth 0.083 vs
 0.067, trough 0.187 vs 0.130, speed 0.055 vs 0.043, e_h 0.099 vs 0.081; broadband 0.151 vs 0.096), as found in v4. Proposed (not yet decided):
 report B3 as a known limit of the current inputs, a criterion on which both ML models lose to Lavalle, with the q_xx
@@ -182,9 +181,9 @@ evidence as the explanation.
 
 **Linear-only q_xx (linqxx), trained 19–20 Dec.** S = MLP(current inputs) + e(Re, Ca, β) q_xx with e quadratic in the
 normalised parameters (10 coefficients, trained jointly). The learned e agrees between seeds to about 5 %
-(≈ −0.26 + 0.06 ln(Re/60)). B3 medians in range, seeds 0–4: k_c 2.4–3.6 %, ω_i,max 0.65–1.6 %, k_max 1.5–2.2 %
+(≈ −0.26 + 0.06 ln(Re/60)). B3 medians in range, seeds 0–4: k_c 2.4–3.6 %, ω\_i,max 0.65–1.6 %, k_max 1.5–2.2 %
 (count of |k_c error| > 10 %: 6 / 0 / 1 / 16 / 24); at Re ≥ 50 every seed is 4–6 % low, like Lavalle. Fixed-Ca neutral
-curves: ω_c 1.4–2.4 % and c_c 1.1–1.6 % (Lavalle 5.6 % and 1.0 %, both base ML models 17 % and 6.2 %). Above Re 200 all
+curves: ω\_c 1.4–2.4 % and c_c 1.1–1.6 % (Lavalle 5.6 % and 1.0 %, both base ML models 17 % and 6.2 %). Above Re 200 all
 seeds break down. So the cut-off overshoot is fixed without a nonlinear q_xx input; the nonlinear results are in the
 explainer (periodic crest and trough best of all models, growth metric worst, broadband 0.112 ± 0.037).
 
@@ -196,7 +195,7 @@ explainer (periodic crest and trough best of all models, growth metric worst, br
 | C2 Solitary-wave speed (headline nonlinear test; Richard's Table 1 for our models) | steady one-hump solitary waves of each ROM, computed as Chakraborty do: travelling-wave equations in the frame ξ = x − ct (mass gives q = 1 + c(h − 1); momentum becomes an ODE in h, since every closure input is a local function of h, q and their x-derivatives), periodic domain, crest pinned at L/2, h = 1 far away, Newton iteration with c as the eigenvalue, L increased until c and h_m change by < 10⁻³. Compare c/3 with Chakraborty's c∞(Fr⁻²) for the ten cases of §3 (two vertical cases compare with 2.560 directly; the others interpolate Table 2 between Fr⁻² = 0 and 0.1, uncertainty taken as the spread of linear and cubic interpolation). Lavalle, lumped and ΔM_x + ΔT_w, all seeds | new, ROM only, no DNS |
 | C3 Tails and capillary ripples (Chakraborty's eigenvalue criterion) | at each case and at the DNS speed c∞(Fr⁻²): the real back-tail eigenvalue λ₁ and the complex front-ripple pair λ₂,₃ from Orr–Sommerfeld (reference) and from the linearised ROM (dispersion relation at ω = λc, from `os_dispersion.py`); report errors in 1/λ₁ (tail length), λ₂ᵣ (ripple decay) and λ₂ᵢ (ripple wavelength). Check against the tails of the C2 solitary waves | new, analysis only, no DNS |
 | C4 Long-time shape and phase in the oracle | aligned error, crest ratio, predictability horizon (08 §2) | yes |
-| C5 Hump height and speed at Chakraborty's parameters | ROM solitary waves (C2 solver) at the (Re, Ca, β) of Chakraborty's δ = 10 DNS points, digitised 18 Dec (table below); compare c and h_m. Our own steady-wave DNS at our δ stays in reserve (back tail ≈ 3Re h_N long, so domains of ~1000 h_N or more for Re ≥ 120) | reference digitised; ROM solves need the C2 solver |
+| C5 Hump height and speed at Chakraborty's parameters | ROM solitary waves (C2 solver) at the (Re, Ca, β) of Chakraborty's δ = 10 DNS points, digitised 18 Dec (table below); compare c and h_m. Our own steady-wave DNS at our δ stays in reserve (back tail ≈ 3Re h_N long, so domains of \~1000 h_N or more for Re ≥ 120) | reference digitised; ROM solves need the C2 solver |
 
 **C5 reference points (digitised 18 Dec).** Read from the vector paths of the PDF, not from pixels
 (`scripts/paper/digitize_chakraborty2014.py`; data in `datasets/reference/chakraborty2014_digitized.csv`; check
@@ -205,7 +204,7 @@ checks: the same DNS appears in figures 3 and 12 and agrees to 0.001 in c and h_
 Table 2's c∞ for Fr⁻² ≤ 0.2 (0.016 at 0.3, where the plateau is not yet reached). All values are DNS at δ = 10;
 c is scaled by 3⟨u⟩ (c_ours = 3c).
 
-| Γ* | Fr⁻² | c | h_m | Re | Ca | β (°) | in training range? |
+| Γ\* | Fr⁻² | c | h_m | Re | Ca | β (°) | in training range? |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | 193 | 0 | 2.563 | 3.306 | 9.2 | 0.0158 | 90 | yes (Re slightly below 10) |
 | 193 | 0.02 | 2.501 | 3.238 | 9.3 | 0.0152 | 60.8 | yes |
@@ -216,9 +215,9 @@ c is scaled by 3⟨u⟩ (c_ours = 3c).
 | 3400 | 0 | 2.565 | 4.441 | 20.2 | 0.0015 | 90 | no: Ca below 0.002 (extrapolation) |
 | 10000 | 0 | 2.565 | 5.324 | 27.0 | 0.0006 | 90 | no: Ca far below range |
 
-The Γ* = 193 series is a clean test inside the training range: six DNS points across inclination at fixed δ, with
+The Γ\* = 193 series is a clean test inside the training range: six DNS points across inclination at fixed δ, with
 h_m falling from 3.3 to 1.8 as Fr⁻² rises. The Γ = 3400 and 10 000 points test extrapolation in Ca and are reported
-separately. Figure 11 also gives the four-equation model at Γ* = 193, which can go in the C5 table as a published
+separately. Figure 11 also gives the four-equation model at Γ\* = 193, which can go in the C5 table as a published
 low-dimensional reference.
 
 Checks before C2 is trusted: (i) the Newton solver recovers Lavalle's c∞, which Richard derives analytically:
@@ -334,24 +333,47 @@ Seeds 5–9 also exist (only the Re250 box has been run for them); not used unle
 
 ## 8. Decisions (Krishna, 18 Dec) and open points
 
-1. Stages A–D and the split between selection (B, C) and validation (broadband, test subsets): accepted, subject to
-   the revisions above.
-2. A Stage A failure excludes the seed, not the whole model.
-3. Solitary waves: use published data first (Chakraborty's c∞ for speed, OS for tails); new DNS only if needed. Hence
-   C2 and C3 are ROM-only and C5 is in reserve.
-4. Seed rule (a).
-5. Physical structure (A2) is a discussion point, not a criterion.
+ 1. Stages A–D and the split between selection (B, C) and validation (broadband, test subsets): accepted, subject to
+    the revisions above.
 
-6. Seed rule combines the B and C rows by mean rank.
-7. Chakraborty's δ = 10 points digitised now (C5 table, §4).
-8. (18 Dec) C2/C5 by time-marching the ROM for every model; the Newton solver is kept for Lavalle as a check.
-9. (19 Dec) A3 counts in-range cases only; extrapolation failures are reported with the validation results.
+ 2. A Stage A failure excludes the seed, not the whole model.
+
+ 3. Solitary waves: use published data first (Chakraborty's c∞ for speed, OS for tails); new DNS only if needed. Hence
+    C2 and C3 are ROM-only and C5 is in reserve.
+
+ 4. Seed rule (a).
+
+ 5. Physical structure (A2) is a discussion point, not a criterion.
+
+ 6. Seed rule combines the B and C rows by mean rank.
+
+ 7. Chakraborty's δ = 10 points digitised now (C5 table, §4).
+
+ 8. (18 Dec) C2/C5 by time-marching the ROM for every model; the Newton solver is kept for Lavalle as a check.
+
+ 9. (19 Dec) A3 counts in-range cases only; extrapolation failures are reported with the validation results.
+
 10. (20 Dec) Safeguard in the evaluation: rank on the safeguarded model only where the safeguard is mostly inactive,
     and report its activity per row; behaviour without the safeguard is A4, with A4(b) the unsafeguarded solitary
     blow-up rate per seed (reported, not excluding); safeguarded C2/C5 are reported as the Lavalle fallback and
     left out of the ranking and the seed rule. No lighter-safeguard solitary test.
+11. (20 Dec) linqxx is the provisional final model: it leads so far, but the choice is confirmed only after the
+    remaining tests below are complete for all three candidates. Until then ΔM_x + ΔT_w stays in every comparison.
 
 Open: whether linqxx (five seeds trained and evaluated, 19–20 Dec) replaces ΔM_x + ΔT_w as the reported model. If it
 does, B3 is no longer a limit of the model; if not, B3 is reported as a limit of the current inputs with the linqxx
 result as the evidence. Still to do for the ranking: safeguard activity on broadband and the periodic boxes (rule 10),
-C3 tail eigenvalues, A3 and A4(a) for linqxx.
+C3 tail eigenvalues, A3 and A4(a) for linqxx. Per decision 11, linqxx is provisional until these are done.
+
+Remaining before the final choice (status 20 Dec):
+
+| item | what | status |
+| --- | --- | --- |
+| A3 linqxx | flux band on the 22 periodic + 7 broadband in-range cases, seeds 0–4 (`a3_admissibility.py`) | data exist; to run |
+| A4(a) linqxx | oracle pass/fail, seeds 0–4 | oracle runs in job 56182371 |
+| A4(b) | unsafeguarded solitary blow-up rate, all models | runs in 55975096 (base) and 56155841 (linqxx) |
+| B2 linqxx | comb test vs OS | comb runs in job 56182371 |
+| C3 | tail and ripple eigenvalues, all candidates | not started |
+| C4 linqxx | oracle shape, crest ratio, horizon | after 56182371 |
+| Rule 10 | sg2 activity on broadband and periodic, all candidates | not started |
+| Stage D | rank table (B1–B3, C1, C3, C4) and seed choice | after the above |
