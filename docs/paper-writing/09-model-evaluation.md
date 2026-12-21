@@ -270,8 +270,12 @@ run blew up. Unsafeguarded blow-ups are entered in the C2 table as "no steady wa
 **C2/C5 status 20 Dec and how they are used.** Base models (lumped and ΔM_x + ΔT_w), 354 of 378 runs finished: every sg2 model and seed gives
 Lavalle's speed (C2 median error 0.093–0.104, C5 speed 0.102–0.106), as expected. Unsafeguarded: steady waves almost
 only at the C5 points near Re 10; every seed blows up at Re 120, 200 and 250 and most at Re 40–80. Linqxx (job
-56155841, 95 of 180 finished): the same, 31 of 64 finished unsafeguarded runs blew up, steady waves only near Re 10,
-and no better speed where steady (C5 c error 0.13–0.29 per seed against 0.07–0.34 for ΔM_x + ΔT_w). So the linear q_xx
+56155841, rescored 20 Dec with 99 of 180 finished, `solitary_table.py linqxx`): the same. All 35 finished sg2 runs are
+steady at Lavalle's speed (C2 0.104). Unsafeguarded: of 64 finished runs 31 blew up, 14 are unsteady and 19 steady
+(26 still running); seed 0 is worst (11 of 16 finished runs blew up). Steady waves are almost only near Re 10: one C2
+case each for seeds 1 and 2 (c error 0.12 and 0.16). C5 where steady, per seed 0–4: n = 4, 4, 5, 2, 2, median c error
+0.29, 0.19, 0.13, 0.19, 0.23, median h_m error 0.02, 0.09, 0.02, 0.30, 0.34; no better than ΔM_x + ΔT_w
+(c error 0.07–0.34). So the linear q_xx
 term fixes the neutral curve but not the crest runaway. Use (decided 20 Dec): the unsafeguarded marches give A4(b);
 the sg2 marches are reported once, as the Lavalle fallback, and do not enter the ranking. C2/C5 therefore no longer
 separate the ML models; the C rows that rank are C1, C3 and C4.
@@ -377,7 +381,7 @@ Remaining before the final choice (status 20 Dec):
 | --- | --- | --- |
 | A3 linqxx | flux band on the 22 periodic + 7 broadband in-range cases, seeds 0–4 (`a3_admissibility.py`) | done 20 Dec: seed 1 fails, excluded |
 | A4(a) linqxx | oracle pass/fail, seeds 0–4 | oracle runs in job 56182371 |
-| A4(b) | unsafeguarded solitary blow-up rate, all models | runs in 55975096 (base) and 56155841 (linqxx) |
+| A4(b) | unsafeguarded solitary blow-up rate, all models | partial: base 354 of 378, linqxx 99 of 180 (31 of 64 unsafeguarded blew up); runs in 55975096 and 56155841 |
 | B2 linqxx | comb test vs OS | comb runs in job 56182371 |
 | C3 | tail and ripple eigenvalues, all candidates | not started |
 | C4 linqxx | oracle shape, crest ratio, horizon | after 56182371 |
