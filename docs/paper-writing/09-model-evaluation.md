@@ -189,7 +189,7 @@ are complete and set up like the others.
 | model | Re 20 | Re 120 | Re 200 | modes per case |
 | --- | --- | --- | --- | --- |
 | Lavalle | 0.027–0.043 (0.097) | 0.27–0.31 (0.41) | 0.36–0.39 (0.53) | |
-| lumped seeds 0–3 (seed 4 pending) | 0.029–0.032 (0.045–0.051) | 0.106–0.111 (0.17–0.18) | 0.144–0.146 (0.22) | 11–23 |
+| lumped seeds 0–4 | 0.029–0.032 (0.045–0.051) | 0.106–0.116 (0.17–0.18) | 0.144–0.146 (0.22) | 11–23 |
 | ΔM_x + ΔT_w seeds 0–4 | 0.029–0.035 (0.044–0.075) | 0.084–0.113 (0.16–0.24) | 0.143–0.147 (0.22–0.28), seeds 1–4 | 10–23 |
 | linqxx seeds 0–4 | 0.011–0.019 (0.031–0.034) | 0.021–0.036 (0.068–0.092) | 0.043–0.050 (0.098–0.149) | 11–23 |
 
@@ -425,7 +425,7 @@ Remaining before the final choice (status 20 Dec):
 | A3 linqxx | flux band on the 22 periodic + 7 broadband in-range cases, seeds 0–4 (`a3_admissibility.py`) | done 20 Dec: seed 1 fails, excluded |
 | A4(a) linqxx | oracle pass/fail, seeds 0–4 | done 20 Dec: all five pass |
 | A4(b) | unsafeguarded solitary blow-up rate, all models | partial: base 354 of 378, linqxx 99 of 180 (31 of 64 unsafeguarded blew up); runs in 55975096 and 56155841 |
-| B2 linqxx | comb test vs OS | done 21 Dec (linear fit window): about 3× closer to OS than base models at Re 120/200; ΔM_x + ΔT_w seed 0 runs away (no Re 200 value); lumped seed 4 pending |
+| B2 linqxx | comb test vs OS | done 21 Dec (linear fit window): about 3× closer to OS than base models at Re 120/200; ΔM_x + ΔT_w seed 0 runs away (no Re 200 value) |
 | C3 | tail and ripple eigenvalues, all candidates | not started |
 | C4 linqxx | oracle shape, crest ratio, horizon | aligned error done 20 Dec (no better than base models); crest ratio and horizon to tabulate |
 | Rule 10 | sg2 activity on broadband and periodic, all candidates | not started |
