@@ -98,7 +98,29 @@ What the published data can and cannot supply at our parameters:
 ## 4. Proposed evaluation procedure
 
 Candidates: lumped (final until now) and ΔM_x + ΔT_w, both 22-case split, whole-band OS penalty, 2 × 64, `_sg2`,
-5 seeds each; Lavalle as reference; the other ablation rows reported as now.
+5 seeds each; Lavalle as reference; the other ablation rows reported as now. Added 19–20 Dec: ΔM_x + ΔT_w with a
+linear-only q_xx term (linqxx, `abl22_tgt_mxtw_osfull_linqxx_seed0–4`; explainer
+`docs/explainers/2026-12-20-linqxx-closure-explainer.md`), same settings otherwise.
+
+**Role of the safeguard in the evaluation (decided 20 Dec).** Every ML candidate is evaluated as it would be published,
+with the `_sg2` safeguard, wherever the safeguard leaves the closure on; where it switches the closure off, the result
+measures Lavalle and is not used to rank models or seeds. Concretely:
+
+1. Rows that rank models and seeds (Stages B and C) use the safeguarded model only where the safeguard is shown to be
+   mostly inactive. For each such row we report the safeguard activity: the fraction of cell-time with weight w < 1,
+   and the closure-weighted fraction ∑|S_raw|(1 − w)/∑|S_raw|. Stage B is a linearisation about the flat film, where
+   w = 1, so it is safeguard-independent by construction. For the periodic boxes, the 20 Dec growth diagnostic found the
+   raw and sg2 runs identical; the activity is still to be measured for broadband and the other periodic boxes
+   (post-processing of saved h, q with the run's safeguard config; w depends on h and q only).
+2. Behaviour without the safeguard becomes an admissibility row, A4 (below), reported as a blow-up rate per seed, not an
+   accuracy row.
+3. Safeguarded C2/C5 (solitary waves) are not used to rank. On a solitary hump the safeguard switches the closure off
+   (crest above the h fade at 2.73–2.98; rest of the hump outside the (h, q) envelope because q = c h + 1 − c with
+   c ≈ 7.5–8.3). `scripts/paper/crest_closure_check.py` on three sg2 runs: S_sg2 = 0 at the crest and < 5 % of the raw
+   closure on 94–99 % of the hump cells, so every sg2 model gives Lavalle's speed (C2 errors 0.093–0.104 for all models
+   and seeds). The paper states that outside the training envelope the model falls back to Lavalle, so its
+   solitary-wave speed is Lavalle's by construction.
+4. Not adopted (20 Dec): a lighter safeguard (clamps and thin-film taper only) for the solitary cases.
 
 ### Stage A: admissibility (pass / fail, per model and per seed)
 
@@ -107,11 +129,14 @@ Candidates: lumped (final until now) and ΔM_x + ΔT_w, both 22-case split, whol
 | A1 Flat film exact | uniform film, 100 time units, max \|h − 1\| = 0 | yes (both) |
 | (A2) Physical structure | *not a criterion* (decided 18 Dec): the closure-term MLPs are more explainable, which is argued in the discussion in support of ΔM_x + ΔT_w if it also performs better | n/a |
 | A3 No unphysical state | every periodic box and broadband case completes with finite h, h > 0, and mean flux of the right sign (q̄ within a stated band of the DNS) | partly: completion counted; the flux-sign check is new (seed 0 ΔM_x + ΔT_w reverses q̄ at Re250) |
-| A4 Closed-loop stability without safeguard | oracle runs to t − t₀ = 100 without the `_sg2` safeguard | yes (lumped seed 4 stops at 13) |
+| A4 Closed-loop stability without safeguard | (a) oracle runs to t − t₀ = 100 without the `_sg2` safeguard (pass/fail); (b) blow-up rate of the unsafeguarded solitary marches (C2 + C5 cases, 18 per seed), reported per seed, not pass/fail | (a) yes (lumped seed 4 stops at 13); (b) runs done or running (§4, Stage C) |
 
 Decided 18 Dec: a failed A1, A3 or A4 excludes that seed from the model (it cannot be the reported seed, and it is
 listed as a failure in the Stage D table); the model stays in the comparison with its remaining seeds. This is the
-seed-level analogue of Richard discarding inadmissible models.
+seed-level analogue of Richard discarding inadmissible models. Refined 20 Dec: only A4(a) excludes a seed. A4(b) is
+reported as a rate, because every ML seed of every model blows up on some solitary cases without the safeguard (at
+Re ≥ 120 all of them), so a pass/fail rule would exclude every seed; the rate is listed in the Stage D table and
+discussed.
 
 **A3 result (19 Dec, `scripts/paper/a3_admissibility.py`, band |q̄_ROM/q̄_DNS − 1| ≤ 0.2).** Decided 19 Dec: only
 in-range cases count for A3; failures on extrapolation cases (Re 250, β 20°, Ca 0.002) are reported with the
@@ -153,9 +178,15 @@ existing lumped + q_xx ablation (`abl22_in_qxx_osfull`, seeds 0–2) gets k_c 3.
 But that ablation is worse nonlinearly than the final lumped model (periodic validation, seeds 0–2: growth 0.083 vs
 0.067, trough 0.187 vs 0.130, speed 0.055 vs 0.043, e_h 0.099 vs 0.081; broadband 0.151 vs 0.096), as found in v4. Proposed (not yet decided):
 report B3 as a known limit of the current inputs, a criterion on which both ML models lose to Lavalle, with the q_xx
-evidence as the explanation. Open: a closure with q_xx entering only linearly,
-S = MLP(current inputs) + e(Re, Ca, β) q_xx, would fix the cut-off without a new nonlinear input (needs retraining;
-a one-seed test, not started).
+evidence as the explanation.
+
+**Linear-only q_xx (linqxx), trained 19–20 Dec.** S = MLP(current inputs) + e(Re, Ca, β) q_xx with e quadratic in the
+normalised parameters (10 coefficients, trained jointly). The learned e agrees between seeds to about 5 %
+(≈ −0.26 + 0.06 ln(Re/60)). B3 medians in range, seeds 0–4: k_c 2.4–3.6 %, ω_i,max 0.65–1.6 %, k_max 1.5–2.2 %
+(count of |k_c error| > 10 %: 6 / 0 / 1 / 16 / 24); at Re ≥ 50 every seed is 4–6 % low, like Lavalle. Fixed-Ca neutral
+curves: ω_c 1.4–2.4 % and c_c 1.1–1.6 % (Lavalle 5.6 % and 1.0 %, both base ML models 17 % and 6.2 %). Above Re 200 all
+seeds break down. So the cut-off overshoot is fixed without a nonlinear q_xx input; the nonlinear results are in the
+explainer (periodic crest and trough best of all models, growth metric worst, broadband 0.112 ± 0.037).
 
 ### Stage C: nonlinear properties (solitary-like waves; Richard's and Chakraborty's nonlinear criterion)
 
@@ -201,7 +232,8 @@ Re 20, Ca 0.01, β = 45° (Fr′⁻² = 0.0167) it gives c/3 = 2.7665 (+10.3 % a
 (ii) dx 0.2 → 0.1 changes c by 0.002 % and h_m by 0.4 % (a grid-scale wiggle on the flat crest at dx 0.2; take h_m
 from a lightly smoothed profile), and c is converged in L to 0.1 %. Caveat for the MLP models: the `_sg2` safeguard
 fades the closure out above h ≈ 2.73–2.98, so at these crests (h_m ≈ 3.4) the closure is off at the crest and the
-sg2 model's solitary speed will sit near Lavalle's; C2 is run with and without the safeguard.
+sg2 model's solitary speed will sit near Lavalle's; C2 is run with and without the safeguard. (Confirmed 20 Dec; sg2
+C2/C5 are not used to rank, see "Role of the safeguard" at the top of §4.)
 Fallback if Newton does not converge for an MLP model: march one hump in time in a long box, damping the flat film
 far from the hump so that the instability of the substrate does not grow new waves.
 
@@ -230,6 +262,15 @@ and 33 of 90 ΔM_x + ΔT_w runs blew up, mostly at Re ≥ 40, after the crest ra
 later (t = 62 against 37) with the same runaway, so this is the closure, not the time step. No sg2 run and no Lavalle
 run blew up. Unsafeguarded blow-ups are entered in the C2 table as "no steady wave".
 
+**C2/C5 status 20 Dec and how they are used.** Base models (lumped and ΔM_x + ΔT_w), 354 of 378 runs finished: every sg2 model and seed gives
+Lavalle's speed (C2 median error 0.093–0.104, C5 speed 0.102–0.106), as expected. Unsafeguarded: steady waves almost
+only at the C5 points near Re 10; every seed blows up at Re 120, 200 and 250 and most at Re 40–80. Linqxx (job
+56155841, 95 of 180 finished): the same, 31 of 64 finished unsafeguarded runs blew up, steady waves only near Re 10,
+and no better speed where steady (C5 c error 0.13–0.29 per seed against 0.07–0.34 for ΔM_x + ΔT_w). So the linear q_xx
+term fixes the neutral curve but not the crest runaway. Use (decided 20 Dec): the unsafeguarded marches give A4(b);
+the sg2 marches are reported once, as the Lavalle fallback, and do not enter the ranking. C2/C5 therefore no longer
+separate the ML models; the C rows that rank are C1, C3 and C4.
+
 ### Stage D: compromise and reporting
 
 - One table with every criterion of B and C for Lavalle, lumped and ΔM_x + ΔT_w (seed rule model and 5-seed
@@ -239,7 +280,8 @@ run blew up. Unsafeguarded blow-ups are entered in the C2 table as "no steady wa
   tails and ripples, crest height, oracle horizon), with linear errors that remain far below Lavalle's. The lumped
   model is reported as the alternative that is better on linear growth and profile shape. *With five seeds, C1 and
   C4 alone no longer clearly favour ΔM_x + ΔT_w (§1); the decision waits on C2–C3. If they do not favour it, the text
-  must say so plainly.*
+  must say so plainly.* (20 Dec: C2 is no longer a ranking row, see "Role of the safeguard"; the nonlinear rows that
+  rank are C1, C3 and C4, and the decision now rests on them, Stage B and A4(b).)
 - Physical structure (A2) enters only in the discussion: the closure-term MLPs are more explainable, which supports
   them if they also perform better; it is not used to break a tie.
 - Validation only (reported once, never used to choose): periodic test and extrapolation subsets, broadband held-out
@@ -250,7 +292,8 @@ run blew up. Unsafeguarded blow-ups are entered in the C2 table as "no steady wa
 
 Decided 18 Dec: rule (a), the best seed on the Stage B + C criteria among the seeds that pass Stage A, combined by mean
 rank (accepted 18 Dec): rank the seeds on each B and C row (validation cases only) and take the lowest mean rank;
-ties go to the C rows. The same rule is applied to both models.
+ties go to the C rows. The same rule is applied to both models. From 20 Dec the C rows in the mean rank are C1, C3 and
+C4; C2 and C5 are left out (safeguarded: Lavalle by construction; unsafeguarded: mostly no steady wave).
 
 ## 5. Status of the runs
 
@@ -303,6 +346,12 @@ Seeds 5–9 also exist (only the Re250 box has been run for them); not used unle
 7. Chakraborty's δ = 10 points digitised now (C5 table, §4).
 8. (18 Dec) C2/C5 by time-marching the ROM for every model; the Newton solver is kept for Lavalle as a check.
 9. (19 Dec) A3 counts in-range cases only; extrapolation failures are reported with the validation results.
+10. (20 Dec) Safeguard in the evaluation: rank on the safeguarded model only where the safeguard is mostly inactive,
+    and report its activity per row; behaviour without the safeguard is A4, with A4(b) the unsafeguarded solitary
+    blow-up rate per seed (reported, not excluding); safeguarded C2/C5 are reported as the Lavalle fallback and
+    left out of the ranking and the seed rule. No lighter-safeguard solitary test.
 
-Open (proposed 19 Dec, not yet decided): no retraining with q_xx; B3 reported as a limit of the current inputs (q_xx
-fixes the cut-off but costs nonlinear accuracy); the linear-only q_xx variant as an optional one-seed test.
+Open: whether linqxx (five seeds trained and evaluated, 19–20 Dec) replaces ΔM_x + ΔT_w as the reported model. If it
+does, B3 is no longer a limit of the model; if not, B3 is reported as a limit of the current inputs with the linqxx
+result as the evidence. Still to do for the ranking: safeguard activity on broadband and the periodic boxes (rule 10),
+C3 tail eigenvalues, A3 and A4(a) for linqxx.
