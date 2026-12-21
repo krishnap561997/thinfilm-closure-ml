@@ -8,7 +8,7 @@ not complete, is not finite, has h_min <= 0, or has a ratio <= 0 (reversed flux)
 Decided 18 Dec: only in-range cases count for A3; failures on extrapolation cases (Re250, beta 20, Ca 0.002, as in
 score_controlled.EXTRAP) are listed separately and reported with the validation results.
 
-    python scripts/paper/a3_admissibility.py [--band 0.2] [--models lavalle mxtw lumped] [--seeds 0 1 2 3 4] [--from_csv]
+    python scripts/paper/a3_admissibility.py [--band 0.2] [--models lavalle mxtw lumped linqxx] [--seeds 0 1 2 3 4] [--from_csv]
 (--from_csv: re-apply the criteria to the saved csv without reading the runs again)
 Writes $THINFILM_STORE/.../paper/scores/a3_admissibility.csv and prints a per-model summary and the failures.
 """
@@ -23,7 +23,8 @@ import periodic_compare as PC  # noqa: E402
 import broadband as BB  # noqa: E402
 
 OUT = SC / "paper/scores"
-NAMES = {"mxtw": "abl22_tgt_mxtw_osfull_seed{}_sg2", "lumped": "mlp_lumped_s0.5_L10_ext22_osfull_seed{}_sg2"}
+NAMES = {"mxtw": "abl22_tgt_mxtw_osfull_seed{}_sg2", "lumped": "mlp_lumped_s0.5_L10_ext22_osfull_seed{}_sg2",
+         "linqxx": "abl22_tgt_mxtw_osfull_linqxx_seed{}_sg2"}
 T0 = 1000.0
 EXTRAP = ("Re250_", "_theta20_", "_Ca0_002_")   # outside the training range, as in score_controlled.py
 
@@ -124,7 +125,13 @@ def main():
     R["out_of_band"] = (R.ratio - 1).abs() > a.band
     R["bad"] = ~R.completed | ~R.finite | ~(R.h_min > 0) | R.reversed | R.out_of_band
     R["fail"] = R.bad & ~R.extrap
-    OUT.mkdir(parents=True, exist_ok=True); R.to_csv(OUT / "a3_admissibility.csv", index=False)
+    OUT.mkdir(parents=True, exist_ok=True)
+    fn = OUT / "a3_admissibility.csv"
+    if fn.exists() and not a.from_csv:   # keep other models' rows; replace only the models run now
+        old = pd.read_csv(fn); old = old[~old.model.isin(names)]
+        pd.concat([old, R], ignore_index=True).to_csv(fn, index=False)
+    elif not a.from_csv:
+        R.to_csv(fn, index=False)
     R = R.copy()
     print(f"\nA3, in-range cases only (band |qbar ratio - 1| <= {a.band}); P = periodic, B = broadband; "
           f"counts below are in-range")

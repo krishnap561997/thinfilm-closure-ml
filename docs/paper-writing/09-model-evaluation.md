@@ -147,6 +147,12 @@ finished: seed 3 passes (7.1 %), seed 4 still fails on the two periodic boxes. S
 (−0.37), seeds 3 and 4 are out of band at Re 77 β 20° (0.33, 0.34). Every flux failure sits at h_min ≈ 0.02–0.04: the
 film nearly dries out between crests.
 
+**A3 for linqxx (20 Dec, same script and band).** Seeds 0, 2, 3, 4 pass (largest in-range flux error 6.8 %, 12.6 %,
+9.4 %, 7.0 %). Seed 1 fails: it reverses the flux on the periodic box Re 80 Ca 0.02 β 45° (ratio −0.34,
+h_min 0.019), and nearly so on the extrapolation box Re 45 β 20° (−0.002, h_min 0.029; not counted). So linqxx
+seed 1 is excluded (rule 2), leaving four admissible seeds, as for ΔM_x + ΔT_w. Seed 1 is also the broadband
+outlier (0.580 at Re 200 β 6.4°), with the same near-dry-out pattern as the other flux failures.
+
 ### Stage B: linear properties (against Orr–Sommerfeld; Richard's linear criterion)
 
 | Criterion | Test | Exists? |
@@ -363,13 +369,13 @@ Seeds 5–9 also exist (only the Re250 box has been run for them); not used unle
 Open: whether linqxx (five seeds trained and evaluated, 19–20 Dec) replaces ΔM_x + ΔT_w as the reported model. If it
 does, B3 is no longer a limit of the model; if not, B3 is reported as a limit of the current inputs with the linqxx
 result as the evidence. Still to do for the ranking: safeguard activity on broadband and the periodic boxes (rule 10),
-C3 tail eigenvalues, A3 and A4(a) for linqxx. Per decision 11, linqxx is provisional until these are done.
+C3 tail eigenvalues, A4(a) for linqxx (A3 done 20 Dec). Per decision 11, linqxx is provisional until these are done.
 
 Remaining before the final choice (status 20 Dec):
 
 | item | what | status |
 | --- | --- | --- |
-| A3 linqxx | flux band on the 22 periodic + 7 broadband in-range cases, seeds 0–4 (`a3_admissibility.py`) | data exist; to run |
+| A3 linqxx | flux band on the 22 periodic + 7 broadband in-range cases, seeds 0–4 (`a3_admissibility.py`) | done 20 Dec: seed 1 fails, excluded |
 | A4(a) linqxx | oracle pass/fail, seeds 0–4 | oracle runs in job 56182371 |
 | A4(b) | unsafeguarded solitary blow-up rate, all models | runs in 55975096 (base) and 56155841 (linqxx) |
 | B2 linqxx | comb test vs OS | comb runs in job 56182371 |
