@@ -112,6 +112,28 @@ measures Lavalle and is not used to rank models or seeds. Concretely:
    w = 1, so it is safeguard-independent by construction. For the periodic boxes, the 20 Dec growth diagnostic found the
    raw and sg2 runs identical; the activity is still to be measured for broadband and the other periodic boxes
    (post-processing of saved h, q with the run's safeguard config; w depends on h and q only).
+   **Measured 21 Dec (`scripts/paper/sg2_activity.py`).** On 20 saved states per run in the scoring window (periodic:
+   last quarter; broadband: t ≥ 1000, 20 < x < 760) the closure is evaluated with and without the safeguard
+   (`solitary.Closure`, now with the linqxx term). The measure used is act = ‖S_raw − S_sg2‖₂ / ‖S_raw‖₂, which
+   includes the clamps as well as w (instead of the w-only fraction proposed above), plus the fraction of cells with
+   w < 0.99; a run is active if act > 0.05. In-range runs active:
+
+   | model | periodic (of 110) | broadband (of 35) |
+   | --- | --- | --- |
+   | lumped | 4 | 21 |
+   | ΔM_x + ΔT_w | 3 | 11 |
+   | linqxx | 6 | 13 |
+
+   Periodic: median act 0 for every seed, so the periodic rows rank as they are. The three runs where the safeguard
+   nearly replaces the closure (act 0.93–0.94: ΔM_x + ΔT_w seed 4 on Re 80 Ca 0.04 and Re 120 β 90°, linqxx seed 1 on
+   Re 80 Ca 0.02 β 45°) are the A3 failures, where the film nearly dries out; those seeds are already excluded.
+   Broadband: active by case more than by model: Re 40 Ca 0.04 in 14 of 15 seeds, Re 120 β 45° in 11, Re 120 β 90° in
+   8; Re 80 Ca 0.005 β 6.4° never. On active runs the safeguard acts on 0.1–5 % of cells, near the crests, which carry
+   10–45 % of the closure. Lumped's broadband result depends on the safeguard most, ΔM_x + ΔT_w's least. Broadband is a
+   validation set, not a ranking row, so this does not change the ranking, but the broadband results must be reported
+   with this activity. Extrapolation runs: 8 of 60 active. Caveat: the measure is taken on the safeguarded runs' own
+   states; it says how much the safeguard changes the source along those trajectories, not how far an unsafeguarded run
+   would have diverged.
 2. Behaviour without the safeguard becomes an admissibility row, A4 (below), reported as a blow-up rate per seed, not an
    accuracy row.
 3. Safeguarded C2/C5 (solitary waves) are not used to rank. On a solitary hump the safeguard switches the closure off
@@ -138,23 +160,29 @@ reported as a rate, because every ML seed of every model blows up on some solita
 Re ≥ 120 all of them), so a pass/fail rule would exclude every seed; the rate is listed in the Stage D table and
 discussed.
 
-**Oracle results 20 Dec (A4(a) and C4; `oracle_errors.py`, Re 120 Ca 0.01 β 45°, 10 Hz, restarted from the DNS at
-t = 1800, no safeguard).** A4(a): all five linqxx seeds reach t − t₀ = 100, so all pass (lumped seed 4 still stops at
-13). C4, aligned h error / std h_DNS, time mean over 0–100 (value at 100):
+**Oracle results (A4(a) and C4; `oracle_errors.py` then `c4_oracle.py`, Re 120 Ca 0.01 β 45°, 10 Hz, restarted from
+the DNS at t = 1800, no safeguard; 20 Dec, completed 21 Dec with ΔM_x + ΔT_w seeds 3–4).** A4(a): all five linqxx
+seeds and all five ΔM_x + ΔT_w seeds reach t − t₀ = 100, so all pass; lumped seed 4 stops at 13 and is excluded.
+C4 (08 §2): aligned h error / std h_DNS (time mean over 0–100, value at 100), crest ratio max h_ROM / max h_DNS at
+t − t₀ = 50 and 100, and the predictability horizon (first time after which the aligned error stays above 0.24, the top
+of the DNS L14 vs L15 band, for 5 time units):
 
-| model | seeds | time mean | at t − t₀ = 100 |
-| --- | --- | --- | --- |
-| Lavalle | – | – | 0.54 |
-| lumped | 0–3 | 0.251–0.300 | 0.275–0.389 |
-| ΔM_x + ΔT_w | 0–2 | 0.253–0.328 | 0.297–0.404 |
-| linqxx | 0–4 | 0.292–0.359 | 0.302–0.472 |
+| model | seeds | e_al mean | e_al at 100 | crest 50 | crest 100 | horizon |
+| --- | --- | --- | --- | --- | --- | --- |
+| Lavalle | – | 0.498 | 0.545 | 0.69 | 0.69 | 2.5 |
+| exact ΔM_x + ΔT_w | – | 0.213 | 0.381 | 0.99 | 0.98 | 70 |
+| lumped | 0–3 | 0.251–0.300 | 0.275–0.389 | 0.93–1.01 | 1.00–1.15 | 15–40 |
+| ΔM_x + ΔT_w | 0–4 | 0.253–0.345 | 0.297–0.443 | 1.13–1.19 | 1.05–1.19 | 16–37 |
+| linqxx | 0–4 | 0.292–0.359 | 0.302–0.472 | 1.07–1.22 | 1.07–1.27 | 16–26 |
 
-Linqxx has the lowest early error of the ML models (0.13–0.18 at t − t₀ = 10, against 0.16–0.18) but drifts more
-afterwards, so over the whole window it is no better than the base models; seed 3 is the worst (0.359, 0.472). The best
-linqxx seed is 4 (time mean 0.292, tied with seed 0, but 0.302 at t − t₀ = 100 against 0.362), shown in figure 13
-(`fig07_fig13_oracle.py --linqxx`, `--linq_seed` to change). Its crests at t − t₀ = 100 are about 15 % too high
-(2.3 against 2.0) and its pointwise error at 100 is 0.92 (phase drift), higher than lumped seed 0 (0.82). The crest
-ratio and predictability horizon of C4 are not yet tabulated.
+Every ML seed keeps the phase 6–16 times longer than Lavalle, whose crests are 31 % low. Lumped gets the crest height
+right; both ΔM_x + ΔT_w variants overshoot it by 5–27 %. Linqxx has the lowest early error of the ML models (0.13–0.18
+at t − t₀ = 10, against 0.16–0.18) but drifts more afterwards: over the whole window it is no better than the base
+models, and its horizon (16–26) is no longer (ΔM_x + ΔT_w seeds 1 and 4 reach about 36, lumped seed 2 reaches 40).
+Linqxx seed 3 is its worst (0.359, horizon 17). The best linqxx seed on the oracle is 4 (time mean 0.292, tied with
+seed 0, but 0.302 at t − t₀ = 100 against 0.362), shown in figure 13 (`fig07_fig13_oracle.py --linqxx`, `--linq_seed`
+to change); its pointwise error at 100 is 0.92 (phase drift), higher than lumped seed 0 (0.82). So C4 does not favour
+linqxx.
 
 **A3 result (19 Dec,** `scripts/paper/a3_admissibility.py`**, band |q̄\_ROM/q̄\_DNS − 1| ≤ 0.2).** Decided 19 Dec: only
 in-range cases count for A3; failures on extrapolation cases (Re 250, β 20°, Ca 0.002) are reported with the
@@ -415,8 +443,8 @@ Seeds 5–9 also exist (only the Re250 box has been run for them); not used unle
 
 Open: whether linqxx (five seeds trained and evaluated, 19–20 Dec) replaces ΔM_x + ΔT_w as the reported model. If it
 does, B3 is no longer a limit of the model; if not, B3 is reported as a limit of the current inputs with the linqxx
-result as the evidence. Still to do for the ranking: safeguard activity on broadband and the periodic boxes (rule 10),
-C3 tail eigenvalues (A3 and A4(a) for linqxx done 20 Dec). Per decision 11, linqxx is provisional until these are done.
+result as the evidence. Still to do for the ranking: C3 tail eigenvalues and the Stage D table (A3, A4(a), B2, C4 and the
+safeguard activity done 20–21 Dec). Per decision 11, linqxx is provisional until these are done.
 
 Remaining before the final choice (status 20 Dec):
 
@@ -427,6 +455,6 @@ Remaining before the final choice (status 20 Dec):
 | A4(b) | unsafeguarded solitary blow-up rate, all models | partial: base 354 of 378, linqxx 99 of 180 (31 of 64 unsafeguarded blew up); runs in 55975096 and 56155841 |
 | B2 linqxx | comb test vs OS | done 21 Dec (linear fit window): about 3× closer to OS than base models at Re 120/200; ΔM_x + ΔT_w seed 0 runs away (no Re 200 value) |
 | C3 | tail and ripple eigenvalues, all candidates | not started |
-| C4 linqxx | oracle shape, crest ratio, horizon | aligned error done 20 Dec (no better than base models); crest ratio and horizon to tabulate |
-| Rule 10 | sg2 activity on broadband and periodic, all candidates | not started |
+| C4 | oracle shape, crest ratio, horizon, all candidates | done 21 Dec: linqxx no better than base models; lumped best crest ratio |
+| Rule 10 | sg2 activity on broadband and periodic, all candidates | done 21 Dec: periodic inactive (3–6 of 110 runs, the active ones are A3 failures); broadband active in 11–21 of 35 |
 | Stage D | rank table (B1–B3, C1, C3, C4) and seed choice | after the above |

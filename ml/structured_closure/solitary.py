@@ -125,7 +125,7 @@ class MLP:
                 r = int(t[i]); self.layers.append((W, np.array(t[i + 1:i + 1 + r], float))); i += 1 + r
             else:
                 raise ValueError(f"MLP {fn}: unexpected token {k}")
-        bad = [n for n in self.names if n not in ("h", "q", "h_x", "q_x", "h_xx", "Re", "Ca", "angle")]
+        bad = [n for n in self.names if n not in ("h", "q", "h_x", "q_x", "h_xx", "q_xx", "Re", "Ca", "angle")]
         if bad:
             raise ValueError(f"MLP {fn}: unsupported inputs {bad} (neighbourhood inputs are not implemented here)")
 
@@ -188,31 +188,45 @@ class Closure:
         if "sigma2" in kv:
             raise ValueError("neighbourhood inputs (sigma2) not implemented")
         f2 = lambda k: tuple(float(x) for x in kv[k].split()) if k in kv else None
-        self.clip = {n: f2("clip_" + n) for n in ("h", "dq", "h_x", "q_x", "h_xx")}
+        self.clip = {n: f2("clip_" + n) for n in ("h", "dq", "h_x", "q_x", "h_xx", "q_xx")}
+        self.lin_c = f2("lin_qxx_poly")   # LINQXX: S += e(Re, Ca, theta) q_xx (structured_closure.cpp)
         self.taper, self.fade = f2("taper_h"), f2("fade_h")
         self.env = None
         if "env_h" in kv:
             self.env = (np.array(f2("env_h")), np.array(f2("env_qlo")), np.array(f2("env_qhi")), float(kv["env_dq"]))
-        self.safeguarded = any(v is not None for v in self.clip.values()) or self.taper or self.fade or self.env is not None
+        self.safeguarded = any(self.clip[n] is not None for n in ("h", "dq", "h_x", "q_x", "h_xx")) or self.taper or self.fade or self.env is not None
         self.r = gauss_kernel(self.sigma, 0.2, 2)[2]   # updated per dx in radius()
 
     def radius(self, dx):
         return gauss_kernel(self.sigma, dx, 2)[2]
 
-    def _N(self, h, q, hx, qx, hxx, P):
+    def _N(self, h, q, hx, qx, hxx, P, qxx=None):
         n = h.size
-        return self.mlp(dict(h=h, q=q, h_x=hx, q_x=qx, h_xx=hxx, Re=np.full(n, P.Re), Ca=np.full(n, P.Ca),
-                             angle=np.full(n, P.theta)))
+        return self.mlp(dict(h=h, q=q, h_x=hx, q_x=qx, h_xx=hxx, q_xx=np.zeros(n) if qxx is None else qxx,
+                             Re=np.full(n, P.Re), Ca=np.full(n, P.Ca), angle=np.full(n, P.theta)))
+
+    def lin_e(self, P):
+        """LINQXX coefficient e = sum_j c_j phi_j(p), p = (ln(Re/60), ln(Ca/0.01)/1.5, (theta - 0.8)/0.6)."""
+        if self.lin_c is None:
+            return 0.0
+        p1, p2, p3 = math.log(P.Re / 60.0), math.log(P.Ca / 0.01) / 1.5, (P.theta - 0.8) / 0.6
+        ph = (1.0, p1, p2, p3, p1 * p1, p2 * p2, p3 * p3, p1 * p2, p1 * p3, p2 * p3)
+        return sum(c * f for c, f in zip(self.lin_c, ph))
 
     def add(self, h, q, dx, P, info=None):
         hx, qx, hxx = gderiv(h, self.sigma, dx, 1), gderiv(q, self.sigma, dx, 1), gderiv(h, self.sigma, dx, 2)
         z = np.zeros_like(h)
+        qxx = gderiv(q, self.sigma, dx, 2) if (self.lin_c is not None or "q_xx" in self.mlp.names) else z
+        e = self.lin_e(P)
         if not self.safeguarded:
             n0 = self._N(h, h ** 3, z, z, z, P) if self.flat else 0.0
-            return -self.scale * (self._N(h, q, hx, qx, hxx, P) - n0)
+            if info is not None:
+                info["w"] = np.ones_like(h)
+            return -self.scale * (self._N(h, q, hx, qx, hxx, P, qxx) - n0 + e * qxx)
         cl = lambda k, v: np.clip(v, *self.clip[k]) if self.clip[k] is not None else v
         hc = cl("h", h); qc = hc ** 3 + cl("dq", q - h ** 3)
-        S = self._N(hc, qc, cl("h_x", hx), cl("q_x", qx), cl("h_xx", hxx), P)
+        qxxc = cl("q_xx", qxx)
+        S = self._N(hc, qc, cl("h_x", hx), cl("q_x", qx), cl("h_xx", hxx), P, qxxc)
         n0 = self._N(hc, hc ** 3, z, z, z, P) if self.flat else 0.0
         ss = lambda s: (lambda t: t * t * (3 - 2 * t))(np.clip(s, 0.0, 1.0))
         w = np.ones_like(h)
@@ -225,8 +239,8 @@ class Closure:
             d = np.maximum.reduce([np.zeros_like(h), np.interp(h, eh, lo) - q, q - np.interp(h, eh, hi)])
             w *= ss(1.0 - d / dq)
         if info is not None:
-            info["w_min"] = float(w.min())
-        return -self.scale * w * (S - n0)
+            info["w_min"] = float(w.min()); info["w"] = w
+        return -self.scale * w * (S - n0 + e * qxxc)
 
 
 # ------------------------------------------------------------------------------------------------- residual

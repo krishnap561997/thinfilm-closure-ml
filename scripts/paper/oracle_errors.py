@@ -2,7 +2,7 @@
 DNS state at t = 1800 with the DNS inlet. Per run and saved time: pointwise h error (rms over 20 < x < 760, relative to
 std h_DNS), per-wavelength aligned error (oracle_phase.local_align), max h ratio; plus h profiles at chosen times.
 Runs: Lavalle, exact DNS corrections (dT_w alone, dM_x + dT_w, all four terms), final model seeds 0-4 and the
-dM_x + dT_w target (abl22_tgt_mxtw_osfull) seeds 0-2, all without the safeguard.
+dM_x + dT_w target (abl22_tgt_mxtw_osfull) seeds 0-4, linqxx seeds 0-4, all without the safeguard.
     python scripts/paper/oracle_errors.py        -> $THINFILM_STORE/codes/ml-models/structured_closure/paper/oracle_errors.npz
 """
 import os, sys
@@ -16,7 +16,7 @@ from oracle_phase import local_align  # noqa: E402
 O = DATA / "BasC/DNS/oracle/Re120_Ca0_010_theta45_f10Hz/rom"
 RUNS = {"lavalle": O / "runs/lavalle", "Tw": O / "runs/Tw", "TwMx": O / "runs/Tw_Mx", "all": O / "runs/all"}
 RUNS.update({f"seed{k}": SC / "rom" / FINAL.format(k) / "oracle" for k in range(5)})
-RUNS.update({f"mxtw{k}": SC / "rom" / f"abl22_tgt_mxtw_osfull_seed{k}" / "oracle" for k in range(3)})
+RUNS.update({f"mxtw{k}": SC / "rom" / f"abl22_tgt_mxtw_osfull_seed{k}" / "oracle" for k in range(5)})
 RUNS.update({f"linq{k}": SC / "rom" / f"abl22_tgt_mxtw_osfull_linqxx_seed{k}" / "oracle" for k in range(5)})   # linqxx
 SNAP = (5.0, 20.0, 50.0, 100.0)
 OUT = SC / "paper/oracle_errors.npz"
