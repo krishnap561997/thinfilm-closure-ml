@@ -138,6 +138,24 @@ reported as a rate, because every ML seed of every model blows up on some solita
 Re ≥ 120 all of them), so a pass/fail rule would exclude every seed; the rate is listed in the Stage D table and
 discussed.
 
+**Oracle results 20 Dec (A4(a) and C4; `oracle_errors.py`, Re 120 Ca 0.01 β 45°, 10 Hz, restarted from the DNS at
+t = 1800, no safeguard).** A4(a): all five linqxx seeds reach t − t₀ = 100, so all pass (lumped seed 4 still stops at
+13). C4, aligned h error / std h_DNS, time mean over 0–100 (value at 100):
+
+| model | seeds | time mean | at t − t₀ = 100 |
+| --- | --- | --- | --- |
+| Lavalle | – | – | 0.54 |
+| lumped | 0–3 | 0.251–0.300 | 0.275–0.389 |
+| ΔM_x + ΔT_w | 0–2 | 0.253–0.328 | 0.297–0.404 |
+| linqxx | 0–4 | 0.292–0.359 | 0.302–0.472 |
+
+Linqxx has the lowest early error of the ML models (0.13–0.18 at t − t₀ = 10, against 0.16–0.18) but drifts more
+afterwards, so over the whole window it is no better than the base models; seed 3 is the worst (0.359, 0.472). The best
+linqxx seed is 4 (time mean 0.292, tied with seed 0, but 0.302 at t − t₀ = 100 against 0.362), shown in figure 13
+(`fig07_fig13_oracle.py --linqxx`, `--linq_seed` to change). Its crests at t − t₀ = 100 are about 15 % too high
+(2.3 against 2.0) and its pointwise error at 100 is 0.92 (phase drift), higher than lumped seed 0 (0.82). The crest
+ratio and predictability horizon of C4 are not yet tabulated.
+
 **A3 result (19 Dec,** `scripts/paper/a3_admissibility.py`**, band |q̄\_ROM/q̄\_DNS − 1| ≤ 0.2).** Decided 19 Dec: only
 in-range cases count for A3; failures on extrapolation cases (Re 250, β 20°, Ca 0.002) are reported with the
 validation results. In range (22 periodic boxes + 7 broadband cases per seed): Lavalle and lumped seeds 0–4 pass
@@ -373,17 +391,17 @@ Seeds 5–9 also exist (only the Re250 box has been run for them); not used unle
 Open: whether linqxx (five seeds trained and evaluated, 19–20 Dec) replaces ΔM_x + ΔT_w as the reported model. If it
 does, B3 is no longer a limit of the model; if not, B3 is reported as a limit of the current inputs with the linqxx
 result as the evidence. Still to do for the ranking: safeguard activity on broadband and the periodic boxes (rule 10),
-C3 tail eigenvalues, A4(a) for linqxx (A3 done 20 Dec). Per decision 11, linqxx is provisional until these are done.
+C3 tail eigenvalues (A3 and A4(a) for linqxx done 20 Dec). Per decision 11, linqxx is provisional until these are done.
 
 Remaining before the final choice (status 20 Dec):
 
 | item | what | status |
 | --- | --- | --- |
 | A3 linqxx | flux band on the 22 periodic + 7 broadband in-range cases, seeds 0–4 (`a3_admissibility.py`) | done 20 Dec: seed 1 fails, excluded |
-| A4(a) linqxx | oracle pass/fail, seeds 0–4 | oracle runs in job 56182371 |
+| A4(a) linqxx | oracle pass/fail, seeds 0–4 | done 20 Dec: all five pass |
 | A4(b) | unsafeguarded solitary blow-up rate, all models | partial: base 354 of 378, linqxx 99 of 180 (31 of 64 unsafeguarded blew up); runs in 55975096 and 56155841 |
-| B2 linqxx | comb test vs OS | comb runs in job 56182371 |
+| B2 linqxx | comb test vs OS | runs done (job 56182371), in figure 11 (a–c); median/max error not yet scored |
 | C3 | tail and ripple eigenvalues, all candidates | not started |
-| C4 linqxx | oracle shape, crest ratio, horizon | after 56182371 |
+| C4 linqxx | oracle shape, crest ratio, horizon | aligned error done 20 Dec (no better than base models); crest ratio and horizon to tabulate |
 | Rule 10 | sg2 activity on broadband and periodic, all candidates | not started |
 | Stage D | rank table (B1–B3, C1, C3, C4) and seed choice | after the above |
