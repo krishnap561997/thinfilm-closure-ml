@@ -179,6 +179,22 @@ outlier (0.580 at Re 200 β 6.4°), with the same near-dry-out pattern as the ot
 | B2 Spatial growth over the band | comb test at Re 20, 120, 200, median and max error vs OS | yes |
 | B3 Neutral curve and phase speed along it | linearise each trained model about the Nusselt film (the OS penalty already does this) and compute k_c(Re) and c(k) on the neutral curve for the training β and Ca, against OS; Richard's figures 3–4 | new, analysis only (minutes) |
 
+**B2 result (20 Dec, `ml/structured_closure/rom_tests.py analyse`, comb at Ca 0.01 β 45°).** Spatial growth error
+against OS over the resolved comb modes, median (max) per Re, range over seeds:
+
+| model | Re 20 | Re 120 | Re 200 | modes per case |
+| --- | --- | --- | --- | --- |
+| Lavalle | 0.024–0.043 (0.097) | 0.27–0.33 (0.36–0.41) | 0.36–0.45 (0.53) | |
+| lumped seeds 0–4 | 0.027–0.031 (0.043–0.050) | 0.108–0.118 (0.23–0.25) | 0.147–0.161 (0.22–0.31) | 12–23 |
+| ΔM_x + ΔT_w seeds 2–4 | 0.029–0.030 (0.054–0.069) | 0.098–0.127 (0.17–0.21) | 0.143–0.167 (0.24–0.27) | 11–23 |
+| linqxx seeds 0–4 | 0.011–0.020 (0.027–0.034) | 0.022–0.044 (0.069–0.158) | 0.035–0.072 (0.100–0.223) | 12–23 |
+
+Linqxx is 2–4 times closer to OS than either base model at Re 120 and 200, on every seed (best: seed 4 at Re 120,
+0.022; seed 2 at Re 200, 0.035; worst: seed 1 at Re 200, already excluded by A3). This is the same improvement as B3:
+the q_xx term fixes growth across the band, not only at the cut-off. ΔM_x + ΔT_w seeds 0–1 have short or incomplete
+comb runs (4–9 resolved modes; no Re 200 result for seed 0; seed 0 Re 120 0.586 on 4 modes) and are left out until
+checked. Needs `LD_LIBRARY_PATH=<env>/lib` for scipy on HiPerGator.
+
 **B3 result (19 Dec,** `scripts/paper/b3_neutral.py`**).** Neutral curves for Ca 0.005, 0.01, 0.02 × β 6.4°, 45°, 90°,
 Re 10–300 (19 Re values in the training range 10–200 per curve, 171 points per model). The model side uses the OS
 penalty's augmented dispersion relation (quadratic in ω, so exact temporal roots; Lavalle checked against
@@ -400,7 +416,7 @@ Remaining before the final choice (status 20 Dec):
 | A3 linqxx | flux band on the 22 periodic + 7 broadband in-range cases, seeds 0–4 (`a3_admissibility.py`) | done 20 Dec: seed 1 fails, excluded |
 | A4(a) linqxx | oracle pass/fail, seeds 0–4 | done 20 Dec: all five pass |
 | A4(b) | unsafeguarded solitary blow-up rate, all models | partial: base 354 of 378, linqxx 99 of 180 (31 of 64 unsafeguarded blew up); runs in 55975096 and 56155841 |
-| B2 linqxx | comb test vs OS | runs done (job 56182371), in figure 11 (a–c); median/max error not yet scored |
+| B2 linqxx | comb test vs OS | done 20 Dec: 2–4× closer to OS than base models at Re 120/200; ΔM_x + ΔT_w seeds 0–1 comb runs to check |
 | C3 | tail and ripple eigenvalues, all candidates | not started |
 | C4 linqxx | oracle shape, crest ratio, horizon | aligned error done 20 Dec (no better than base models); crest ratio and horizon to tabulate |
 | Rule 10 | sg2 activity on broadband and periodic, all candidates | not started |
