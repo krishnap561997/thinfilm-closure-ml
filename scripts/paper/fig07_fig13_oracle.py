@@ -10,7 +10,7 @@ module load texlive/2023; python scripts/paper/fig07_fig13_oracle.py
 import os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
-from style import apply, save, W1, SC, panel, legend_east, MODEL, ORANGE, BLUE, GREEN, VIOLET, RED
+from style import apply, save, W1, SC, panel, legend_east, MODEL, ORANGE, BLUE, GREEN, VIOLET, RED, WITH_LINQ
 import matplotlib.pyplot as plt  # noqa: E402
 
 Z = np.load(SC / "paper/oracle_errors.npz")
@@ -53,7 +53,8 @@ def fig13():
     n = min(len(s) for s in S); t = S[0][:n, 0]; E = np.array([s[:n, 2] for s in S])
     a.fill_between(t, E.min(0), E.max(0), color=BLUE, alpha=0.2, lw=0, label="Seeds 0--3")
     for name, st in (("lavalle", MODEL["lavalle"]), ("TwMx", dict(color=GREEN, label=r"Exact $\Delta M_x{+}\Delta T_w$")),
-                     ("seed0", dict(color=BLUE, label="Seed 0"))):
+                     ("seed0", dict(color=BLUE, label="Seed 0"))) + ((("linq0", dict(color=MODEL["linqxx"]["color"], label=r"$+$ lin.\ $q_{xx}$, seed 0")),)
+                                                                     if WITH_LINQ and "linq0" in Z else ()):
         R = valid(Z[name])
         a.plot(R[:, 0], R[:, 2], color=st["color"], ls="-", label=st["label"])
         a.plot(R[:, 0], R[:, 1], color=st["color"], ls="--", lw=0.7)
@@ -66,6 +67,8 @@ def fig13():
     b.plot(x[m], Z["dns_h_100"][m], color="k", lw=1.2, label="DNS")
     b.plot(x[m], Z["seed0_h_100"][m], color=BLUE, ls="-", lw=0.9, label="Learned lumped")
     b.plot(x[m], Z["mxtw0_h_100"][m], color=RED, ls="-.", lw=0.9, label=r"Learned $\Delta M_x+\Delta T_w$")
+    if WITH_LINQ and "linq0_h_100" in Z:
+        b.plot(x[m], Z["linq0_h_100"][m], color=MODEL["linqxx"]["color"], ls=MODEL["linqxx"]["ls"], lw=0.9, label=r"$+$ linear $q_{xx}$")
     b.plot(x[m], Z["TwMx_h_100"][m], color=GREEN, ls="--", lw=0.9, label=r"Exact $\Delta M_x+\Delta T_w$")
     b.plot(x[m], Z["lavalle_h_100"][m], color=ORANGE, ls=":", lw=0.9, label="Lavalle")
     b.set_xlim(*XW); b.set_ylim(0, 3.1); b.set_xlabel(r"$x$"); b.set_ylabel(r"$h$")
@@ -75,4 +78,7 @@ def fig13():
 
 
 if __name__ == "__main__":
-    apply(); fig7(); fig13()
+    apply()
+    if not WITH_LINQ:   # Figure 7 has exact corrections only, nothing to add for linqxx
+        fig7()
+    fig13()

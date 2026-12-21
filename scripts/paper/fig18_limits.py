@@ -12,7 +12,7 @@ import sys
 import numpy as np
 import pandas as pd
 import matplotlib.pyplot as plt
-from style import apply, save, MODEL, W1, panel, legend_east, ROOT, GREY, MXTW
+from style import apply, save, MODEL, W1, panel, legend_east, ROOT, GREY, MXTW, LINQ, WITH_LINQ
 sys.path.insert(0, str(ROOT / "scripts/periodic"))
 import merging as MG  # noqa: E402
 from bb_common import stats, short
@@ -31,7 +31,10 @@ def main():
         for src, m, lw, al, lab in ([("DNS", "dns", 1.1, 1, "DNS"), ("lavalle", "lavalle", 1.1, 1, "Lavalle")]
                                     + [(MG.FINAL.format(s), "learned", 1.1 if s == 0 else 0.5, 1 if s == 0 else 0.45,
                                         "Learned (seed 0)" if s == 0 else ("seeds 1--4" if s == 1 else None)) for s in range(5)]
-                                    + [(MXTW.format(0) + "_sg2", "mxtw", 1.1, 1, MODEL["mxtw"]["label"])]):
+                                    + [(MXTW.format(0) + "_sg2", "mxtw", 1.1, 1, MODEL["mxtw"]["label"])]
+                                    + ([(LINQ.format(s) + "_sg2", "linqxx", 1.1 if s == 0 else 0.5, 1 if s == 0 else 0.45,
+                                         r"$+$ linear $q_{xx}$ (seed 0)" if s == 0 else (r"$+$ linear $q_{xx}$, seeds 1--4" if s == 1 else None))
+                                        for s in range(5)] if WITH_LINQ else [])):
             r = MG.modes(src, case)
             if r is None: continue
             t, A1, _ = r
@@ -53,6 +56,11 @@ def main():
     if (CASE_D, "mxtw0") in R:
         v = R[(CASE_D, "mxtw0")]
         d.plot(v["xi"], v["shape"], color=MODEL["mxtw"]["color"], ls=MODEL["mxtw"]["ls"], label=MODEL["mxtw"]["label"])
+    for s in (range(5) if WITH_LINQ else ()):
+        if (CASE_D, f"linq{s}") in R:
+            v = R[(CASE_D, f"linq{s}")]
+            d.plot(v["xi"], v["shape"], color=MODEL["linqxx"]["color"], ls=MODEL["linqxx"]["ls"], lw=1.1 if s == 0 else 0.5,
+                   alpha=1 if s == 0 else 0.5, label=r"$+$ linear $q_{xx}$ (seed 0)" if s == 0 else (r"$+$ lin. $q_{xx}$, seeds 1--4" if s == 1 else None))
     if (CASE_D, "ensemble") in R:
         v = R[(CASE_D, "ensemble")]
         d.plot(v["xi"], v["shape"], color=MODEL["ensemble"]["color"], ls="--", label=MODEL["ensemble"]["label"])
@@ -63,17 +71,18 @@ def main():
     v = nf[(nf.case == CASE_D) & nf.closure.str.startswith("mlp_lumped_s0.5_L10_ext22_seed0_sg2")].pdf_dist
     srcs = [("lavalle", "Lav.", MODEL["lavalle"]["color"])] + \
            [(f"seed{k}", str(k), MODEL["learned"]["color"]) for k in range(5)] + \
-           [("ensemble", "Ens.", MODEL["ensemble"]["color"]), ("mxtw0", "M+T", MODEL["mxtw"]["color"])]
+           [("ensemble", "Ens.", MODEL["ensemble"]["color"]), ("mxtw0", "M+T", MODEL["mxtw"]["color"])] + \
+           ([(f"linq{k}", f"Q{k}", MODEL["linqxx"]["color"]) for k in range(5)] if WITH_LINQ else [])
     srcs = [x for x in srcs if (CASE_D, x[0]) in R]
     e.axhspan(v.min(), v.max(), color=GREY, alpha=0.3, lw=0)
     for i, (k, lab, c) in enumerate(srcs):
         e.bar(i, R[(CASE_D, k)]["pdf_dist"], 0.7, color=c, alpha=1 if k != "lavalle" else 0.85)
     e.set_xticks(range(len(srcs)), [x[1] for x in srcs], fontsize=6, rotation=60)
-    e.set_xlabel(r"Lavalle, seeds 0--4, ens., $\Delta M_x{+}\Delta T_w$", fontsize=6)
+    e.set_xlabel(r"Lavalle, seeds 0--4, ens., $\Delta M_x{+}\Delta T_w$" + (r", Q: $+$ linear $q_{xx}$ 0--4" if WITH_LINQ else ""), fontsize=6)
     e.set_ylabel(r"$d_{\mathrm{PDF}}(h)$"); e.set_xlim(-0.6, len(srcs) - 0.4); e.set_ylim(0, None)
     panel(e, "e")
     save(fig, "fig18_limits")
-    for s in ["dns", "lavalle"] + [f"seed{k}" for k in range(5)] + ["ensemble"]:
+    for s in ["dns", "lavalle"] + [f"seed{k}" for k in range(5)] + ["ensemble"] + [f"linq{k}" for k in range(5)]:
         if (CASE_D, s) in R: print(s, round(R[(CASE_D, s)].get("pdf_dist", 0), 3), round(R[(CASE_D, s)]["crest_p90"], 2))
 
 

@@ -8,7 +8,7 @@ module load texlive/2023; python scripts/paper/fig11_linear.py
 import csv, os, re, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
-from style import apply, save, W1, SC, STORE, ROOT, FINAL, OLDBAND, panel, legend_east, MODEL, BLUE, ORANGE, VIOLET, GREY, RED
+from style import apply, save, W1, SC, STORE, ROOT, FINAL, OLDBAND, panel, legend_east, MODEL, BLUE, ORANGE, VIOLET, GREY, RED, WITH_LINQ, LINQ
 sys.path.insert(0, str(ROOT / "scripts/structured-closure"))
 sys.path.insert(0, str(ROOT / "analysis/orr_sommerfeld/b6_rom")); sys.path.insert(0, str(ROOT / "analysis/orr_sommerfeld"))
 from comb_growth_fig import modes  # noqa: E402
@@ -24,7 +24,8 @@ def comb_runs(case):
     return [("Lavalle", STORE / "analysis/orr_sommerfeld/b6_rom" / case / "lavalle", ORANGE, "s"),
             (r"Flat-exact, $\lambda_{\mathrm{lin}}=0$", SC / "rom" / L0 / f"comb_{case}", RED, "v"),
             ("Forced band", SC / "rom" / OLDBAND.format(0) / f"comb_{case}", VIOLET, "D"),
-            ("Final (full band)", SC / "rom" / FINAL.format(0) / f"comb_{case}", BLUE, "^")]
+            ("Final (full band)", SC / "rom" / FINAL.format(0) / f"comb_{case}", BLUE, "^")] + (
+           [(r"$+$ linear $q_{xx}$", SC / "rom" / LINQ.format(0) / f"comb_{case}", MODEL["linqxx"]["color"], "d")] if WITH_LINQ else [])
 
 
 def main():
@@ -51,9 +52,11 @@ def main():
     # (d) periodic
     a = fig.add_subplot(gs[1, :2])
     rows = list(csv.DictReader(open(SC / "rom/periodic/compare.csv")))
+    if WITH_LINQ:
+        rows += list(csv.DictReader(open(SC / "rom/periodic/compare_linqxx.csv")))
     kc = {k: float(v["os_k_c"]) for k, v in TAB.items()}
     for name, col, mk, lab in (("lavalle", ORANGE, "s", "Lavalle"), ("abl22_con_flat_seed0_sg2", RED, "v", r"Flat-exact, $\lambda_{\mathrm{lin}}=0$"),
-                               (OLDBAND.format(0) + "_sg2", VIOLET, "D", "Forced band"), (FINAL.format(0) + "_sg2", BLUE, "^", "Final (full band)")):
+                               (OLDBAND.format(0) + "_sg2", VIOLET, "D", "Forced band"), (FINAL.format(0) + "_sg2", BLUE, "^", "Final (full band)")) + (((LINQ.format(0) + "_sg2", MODEL["linqxx"]["color"], "d", r"$+$ linear $q_{xx}$"),) if WITH_LINQ else ()):
         xs, ys = [], []
         for r in rows:
             m = re.match(r"(\S+)_k0p(\d+)_n(\d)", r["case"])

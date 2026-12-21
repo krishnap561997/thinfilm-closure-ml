@@ -8,7 +8,7 @@ model throughout the paper (MODEL); DNS is always black.
 
     from style import apply, save, MODEL, FIGDIR, W1, W2
 """
-import os, shutil
+import os, shutil, sys
 from pathlib import Path
 import matplotlib
 matplotlib.use("Agg")
@@ -22,6 +22,9 @@ SC = STORE / "codes/ml-models/structured_closure"
 MXTW = "abl22_tgt_mxtw_osfull_seed{}"           # ΔM_x + ΔT_w target, same inputs/constraints/band
 FINAL = "mlp_lumped_s0.5_L10_ext22_osfull_seed{}"          # final model (seed 0 reported), `_sg2` at run time
 OLDBAND = "mlp_lumped_s0.5_L10_ext22_seed{}"                # forced (old) band, ablation row
+LINQ = "abl22_tgt_mxtw_osfull_linqxx_seed{}"    # ΔM_x + ΔT_w + linear-only q_xx term (linqxx, 19 Dec)
+# --linqxx on any figure script: add the linqxx model where its runs exist; files get the suffix _linqxx
+WITH_LINQ = "--linqxx" in sys.argv
 
 W1 = 5.31          # full text width (in)
 W2 = 2.55          # half width
@@ -40,6 +43,7 @@ MODEL = {
     "os":      dict(label="Orr--Sommerfeld", color=GREY, ls="-", marker="x"),
     "ensemble": dict(label="5-seed ensemble", color=MAGENTA, ls="-", marker="P"),
     "mxtw":    dict(label=r"Learned $\Delta M_x{+}\Delta T_w$", color=RED, ls="-.", marker="<"),
+    "linqxx":  dict(label=r"Learned $\Delta M_x{+}\Delta T_w{+}e\,q_{xx}$", color=AQUA, ls=(0, (3, 1, 1, 1, 1, 1)), marker="d"),
 }
 
 
@@ -68,7 +72,9 @@ def panel(ax, s, x=-0.02, y=1.02):
 
 
 def save(fig, name):
-    """docs/paper-writing/figures/<name>.pdf and .png."""
+    """docs/paper-writing/figures/<name>.pdf and .png (<name>_linqxx with --linqxx)."""
+    if WITH_LINQ:
+        name += "_linqxx"
     FIGDIR.mkdir(parents=True, exist_ok=True)
     for ext in ("pdf", "png"):
         fig.savefig(FIGDIR / f"{name}.{ext}")

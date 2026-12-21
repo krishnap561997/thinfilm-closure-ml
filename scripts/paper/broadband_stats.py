@@ -28,6 +28,7 @@ HALF = 40.0
 OUT = SC / "paper/broadband_stats.pkl"
 ENS = "mlp_lumped_s0.5_L10_ext22_osfull_ens5_sg2"
 MXTW = "abl22_tgt_mxtw_osfull_seed{}"   # ΔM_x + ΔT_w target, same inputs/constraints/band
+LINQ = "abl22_tgt_mxtw_osfull_linqxx_seed{}"   # ΔM_x + ΔT_w + linear-only q_xx term
 
 
 def sources():
@@ -35,6 +36,7 @@ def sources():
     s.update({f"seed{k}": BB.OUT + "/" + FINAL.format(k) + "_sg2" for k in range(5)})
     s["ensemble"] = BB.OUT + "/" + ENS
     s["mxtw0"] = BB.OUT + "/" + MXTW.format(0) + "_sg2"
+    s.update({f"linq{k}": BB.OUT + "/" + LINQ.format(k) + "_sg2" for k in range(5)})   # linear-only q_xx (linqxx)
     return s
 
 
