@@ -24,6 +24,7 @@ STORE = os.environ["THINFILM_STORE"]
 OUT = os.path.join(D.BASE, "rom")
 ORACLE = os.path.join(STORE, "datasets/BasC/DNS/oracle/Re120_Ca0_010_theta45_f10Hz/rom")
 B6 = os.path.join(STORE, "analysis/orr_sommerfeld/b6_rom")
+LIN_MAX = 5e-3   # comb fit only where max_t |h - 1| < LIN_MAX (linear part of the domain; 21 Dec)
 COMB = ["Re020_Ca0_010_theta45", "Re120_Ca0_010_theta45", "Re200_Ca0_010_theta45"]
 
 
@@ -87,7 +88,7 @@ def analyse(runs):
         for c in COMB:
             d = os.path.join(base, f"comb_{c}")
             try:
-                R, info = run_modes(d)
+                R, info = run_modes(d, lin_max=LIN_MAX)
             except Exception as e:      # run not finished (no comb.txt / output yet)
                 print(f"comb {c}: not available ({type(e).__name__})"); continue
             if R is None:
@@ -95,6 +96,8 @@ def analyse(runs):
             Re, Ca, b = float(c[2:5]), 0.01, math.radians(45); cotb = 1 / math.tan(b)
             L = float([l for l in open(os.path.join(d, "input.txt")) if l.startswith("L ")][0].split("=")[1])
             rel = (R[:, 3] > 0.95) & (2 * np.pi / np.abs(R[:, 2]) < 0.35 * L)
+            if not rel.any():
+                print(f"comb {c}: no coherent mode in the linear window (x < {info['x_end']:.2f} L)"); continue
             om = R[rel, 0]
             K, _ = osv.spatial_curve(om, Re, Ca, cotb)
             K = np.asarray(K)
@@ -119,7 +122,8 @@ def analyse(runs):
             lav = np.array([osv.lavalle_spatial(o, Re, Ca, cotb) for o in om]); e_lav = np.abs(-lav.imag - (-K.imag)) / gm
             print(f"comb {c}: {rel.sum()} modes (omega {om.min():.2f}-{om.max():.2f}); growth err vs OS median/max "
                   f"{np.median(e_os):.3f}/{e_os.max():.3f} (Lavalle {np.median(e_lav):.3f}/{e_lav.max():.3f}); "
-                  f"ROM vs model analytic {np.median(e_an):.3f}/{e_an.max():.3f}; mean h {info['mean_h']:.4f}, max|h-1| {info['max_dev']:.2e}")
+                  f"ROM vs model analytic {np.median(e_an):.3f}/{e_an.max():.3f}; mean h {info['mean_h']:.4f}, max|h-1| {info['max_dev']:.2e}; "
+                  f"fit x < {info['x_end']:.2f} L (max|h-1| whole window {info['max_dev_all']:.2e})")
         d = os.path.join(base, "oracle")
         if os.path.exists(os.path.join(d, "thinfilm_training_data.h5")):
             cmd = [sys.executable, "-I", os.path.join(ROOT, "scripts/oracle_summary.py"), "--forcing", os.path.join(ORACLE, "rom_forcing.h5"),

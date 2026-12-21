@@ -33,7 +33,10 @@ def k_aug_spatial(omega, Re, Ca, cotb, co, k_ref):
     return r[np.argmin(np.abs(r - k_ref))]
 
 
-def run_modes(d):
+def run_modes(d, lin_max=None):
+    """Per comb mode: (omega, spatial growth -k_i, k_r, r2 of the ln|A| fit, max |A|) over X_A L < x < X_B L.
+    lin_max: if given, the fit window also ends where max_t |h - 1| first exceeds lin_max, so that only the linear part
+    of the domain is used (a model whose waves go nonlinear downstream would otherwise spoil the fit)."""
     cm = dict(l.split() for l in open(os.path.join(d, "comb.txt")))
     TC, M, dw = float(cm["TC"]), int(cm["M"]), float(cm["domega"])
     log = open(os.path.join(d, "run.log")).read()
@@ -48,6 +51,13 @@ def run_modes(d):
         return None, "non-finite h"
     L = x[-1] + 0.5 * (x[1] - x[0])
     m = (x > X_A * L) & (x < X_B * L)
+    x_end = X_B * L
+    if lin_max is not None:
+        big = np.where(m & (np.abs(H - 1).max(0) > lin_max))[0]
+        if len(big):
+            x_end = float(x[big[0]]); m = m & (x < x_end)
+        if m.sum() < 0.15 * len(x):
+            return None, f"linear window too short (x < {x_end:.0f}, {m.sum()} cells)"
     Hm = H - H.mean(0)
     res = []
     for k in range(1, M + 1):
@@ -56,7 +66,8 @@ def run_modes(d):
         g = np.polyfit(x[m], la, 1); kr = np.polyfit(x[m], ph, 1)[0]
         r2 = 1 - np.var(la - np.polyval(g, x[m])) / max(np.var(la), 1e-300)
         res.append((k * dw, g[0], kr, r2, np.abs(A[m]).max()))
-    info = dict(max_dev=float(np.abs(H[:, m] - 1).max()), mean_h=float(H[:, m].mean()),
+    info = dict(max_dev=float(np.abs(H[:, m] - 1).max()), mean_h=float(H[:, m].mean()), x_end=x_end / L,
+                max_dev_all=float(np.abs(H[:, x < X_B * L] - 1).max()),
                 mean_h_end=float(H[:, x > X_B * L].mean()))
     return np.array(res), info
 
