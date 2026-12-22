@@ -1,8 +1,9 @@
 """Figure 11: linear growth in the ROM. (a-c) comb-inlet ROM at Re 20, 120, 200 (Ca 0.01, beta 45 deg): spatial growth
 -k_i against omega/omega_c for Lavalle, the flat-exact MLP without OS penalty (lambda_lin = 0), the forced-band model
 and the final (full-band) model, seed 0, against OS (line) and the comb DNS (circles); shaded: forced band
-(0.05 omega_c to min(2 omega_max, 0.95 omega_c)) and full band (to 0.95 omega_c). (d) periodic single-wave boxes:
-ROM linear growth divided by the DNS growth against k/k_c, Lavalle, flat-exact only, forced band and final (seed 0).
+(0.05 omega_c to min(2 omega_max, 0.95 omega_c)) and full band (to 0.95 omega_c). The former panel (d), periodic-box
+growth / DNS, was removed 22 Dec: that fit runs from 2|h_n| ~ 0.06 to 0.25, so it measures early nonlinear growth, not
+linear growth (scripts/paper/periodic_growth_check.py).
 module load texlive/2023; python scripts/paper/fig11_linear.py
 """
 import csv, os, re, sys
@@ -30,8 +31,8 @@ def comb_runs(case):
 
 def main():
     apply()
-    fig = plt.figure(figsize=(W1, 4.1))
-    gs = fig.add_gridspec(2, 3, height_ratios=[1, 1.05], hspace=0.5, wspace=0.42)
+    fig = plt.figure(figsize=(W1, 2.1))
+    gs = fig.add_gridspec(1, 3, wspace=0.42)
     for j, (case, Re) in enumerate(CASES):
         a = fig.add_subplot(gs[0, j]); r = TAB[case]
         wc, wm = float(r["os_omega_c"]), float(r["os_omega_max"])
@@ -49,26 +50,6 @@ def main():
         if j == 0: a.set_ylabel(r"$-k_i$")
         panel(a, "abc"[j])
         if j == 2: legend_east(a, fontsize=6.5)
-    # (d) periodic
-    a = fig.add_subplot(gs[1, :2])
-    rows = list(csv.DictReader(open(SC / "rom/periodic/compare.csv")))
-    if WITH_LINQ:
-        rows += list(csv.DictReader(open(SC / "rom/periodic/compare_linqxx.csv")))
-    kc = {k: float(v["os_k_c"]) for k, v in TAB.items()}
-    for name, col, mk, lab in (("lavalle", ORANGE, "s", "Lavalle"), ("abl22_con_flat_seed0_sg2", RED, "v", r"Flat-exact, $\lambda_{\mathrm{lin}}=0$"),
-                               (OLDBAND.format(0) + "_sg2", VIOLET, "D", "Forced band"), (FINAL.format(0) + "_sg2", BLUE, "^", "Final (full band)")) + (((LINQ.format(0) + "_sg2", MODEL["linqxx"]["color"], "d", r"$+$ linear $q_{xx}$"),) if WITH_LINQ else ()):
-        xs, ys = [], []
-        for r in rows:
-            m = re.match(r"(\S+)_k0p(\d+)_n(\d)", r["case"])
-            if r["closure"] != name or m.group(3) != "1": continue
-            base = m.group(1)
-            if base not in kc: kc[base] = os_kc(base)
-            xs.append(float("0." + m.group(2)) / kc[base]); ys.append(float(r["growth"]) / float(r["growth_dns"]))
-        a.plot(xs, ys, mk, color=col, ms=3.2, label=lab, mfc=col if name != "lavalle" else "none")
-        print(f"{lab:30s} growth/DNS mean |err| {np.mean(np.abs(np.array(ys) - 1)):.3f} (n {len(ys)})")
-    a.axhline(1, color="k", lw=0.7, label="DNS")
-    a.set_xlim(0, 1); a.set_xlabel(r"$k/k_c$"); a.set_ylabel(r"$\omega_i^{\mathrm{ROM}}/\omega_i^{\mathrm{DNS}}$")
-    legend_east(a, fontsize=6.5); panel(a, "d")
     save(fig, "fig11_linear")
 
 

@@ -351,6 +351,38 @@ term fixes the neutral curve but not the crest runaway. Use (decided 20 Dec): th
 the sg2 marches are reported once, as the Lavalle fallback, and do not enter the ranking. C2/C5 therefore no longer
 separate the ML models; the C rows that rank are C1, C3 and C4.
 
+**C3 result (22 Dec, `scripts/paper/c3_tails.py`, job 56354150).** At each of the ten §3 cases and the DNS solitary
+speed c = 3 c∞(Fr⁻²), the roots of D(k, k c) = 0 (k = −iλ): the back-tail eigenvalue λ₁ (real, > 0) and the front-ripple
+pair λ₂ (Re < 0). OS by Newton on the shooting determinant from the Lavalle root (tail) and by continuation in Ca from
+Ca/10⁴ (ripples); each model by the homotopy F_lav + s (F_model − F_lav), s: 0 → 1, with the B3 linearisation.
+Tail length 1/λ₁, error against OS over the 8 in-range cases, median (max) per seed:
+
+| model | median | max |
+| --- | --- | --- |
+| Lavalle | 0.120 | 0.120 |
+| lumped seeds 0–4 | 0.045–0.068 | 0.089–0.099 |
+| ΔM_x + ΔT_w seeds 0–4 | 0.049–0.053 | 0.088–0.096 |
+| linqxx seeds 0–4 | 0.036–0.053 | 0.085–0.096 |
+
+Every model's tail is too short; the closures halve Lavalle's 12 % error. The ML models are close; linqxx leads by
+about a point, most clearly at Re 120 β 45° (1–2 % against 4–5 %), Re 200 β 6.4° and Re 80 Ca 0.005. At Re 250
+(extrapolation) the seeds scatter widely (up to +200 % for linqxx), reported only. Ripples: at our δ the OS ripple root
+is short (at Re 120 λ₂ ≈ −9.6 ± 45i, wavelength 0.14 h_N, decay within 0.1 h_N), outside long-wave validity for every
+model and below the ROM grid; decided 22 Dec to score λ₂ only where |Im λ₂^OS| ≤ 4, which is Re 10 alone
+(OS −0.69 ± 3.48i). There all models, Lavalle included, miss it alike (decay 80–87 % too slow, wavenumber 43 % low), so
+the ripples do not separate the models. C3 ranks on the tail length.
+
+**Periodic growth metric (22 Dec, `scripts/paper/periodic_growth_check.py`).** The C1 "growth" of the periodic boxes is
+not linear: the boxes start at 2|h_n| = 0.02 and the fit runs from t = 15 until 2|h_n| = 0.25, so it measures early
+nonlinear growth at amplitudes ≈ 0.06–0.25 (the DNS itself agrees with OS within 5 % on every box). There both
+ΔM_x + ΔT_w variants grow too fast (linqxx 15–30 % above OS at Re 80–120; mean |growth/DNS − 1| 0.12–0.37 per seed,
+ΔM_x + ΔT_w seed 0 0.19) while lumped tracks the DNS (0.04–0.10); at strictly linear amplitude (comb, B2) linqxx is
+the best. This is the same finite-amplitude over-amplification as the crest overshoot in C4 and the crest runaway in
+the solitary and comb runs. Figure 11 panel (d), which plotted this metric as linear growth, was removed (22 Dec);
+the metric stays in C1 as early nonlinear growth. So the choice between lumped and linqxx is a trade-off: linqxx has
+the right linear growth, cut-off and tails (B2, B3, C3); lumped has the right finite-amplitude growth and crest height
+(C1 growth, C4 crest ratio); broadband is level.
+
 ### Stage D: compromise and reporting
 
 - One table with every criterion of B and C for Lavalle, lumped and ΔM_x + ΔT_w (seed rule model and 5-seed
@@ -443,8 +475,9 @@ Seeds 5–9 also exist (only the Re250 box has been run for them); not used unle
 
 Open: whether linqxx (five seeds trained and evaluated, 19–20 Dec) replaces ΔM_x + ΔT_w as the reported model. If it
 does, B3 is no longer a limit of the model; if not, B3 is reported as a limit of the current inputs with the linqxx
-result as the evidence. Still to do for the ranking: C3 tail eigenvalues and the Stage D table (A3, A4(a), B2, C4 and the
-safeguard activity done 20–21 Dec). Per decision 11, linqxx is provisional until these are done.
+result as the evidence. Still to do for the ranking: the A4(b) rescore when the solitary runs finish, then the Stage D table
+(A3, A4(a), B2, C3, C4 and the safeguard activity done 20–22 Dec). The periodic growth finding (22 Dec) makes this a
+trade-off between linqxx (linear) and lumped (finite amplitude), not a clear win for linqxx. Per decision 11, linqxx is provisional until these are done.
 
 Remaining before the final choice (status 20 Dec):
 
@@ -454,7 +487,7 @@ Remaining before the final choice (status 20 Dec):
 | A4(a) linqxx | oracle pass/fail, seeds 0–4 | done 20 Dec: all five pass |
 | A4(b) | unsafeguarded solitary blow-up rate, all models | partial: base 354 of 378, linqxx 99 of 180 (31 of 64 unsafeguarded blew up); runs in 55975096 and 56155841 |
 | B2 linqxx | comb test vs OS | done 21 Dec (linear fit window): about 3× closer to OS than base models at Re 120/200; ΔM_x + ΔT_w seed 0 runs away (no Re 200 value) |
-| C3 | tail and ripple eigenvalues, all candidates | not started |
+| C3 | tail and ripple eigenvalues, all candidates | done 22 Dec: tail length ranks (linqxx by about 1 point); ripples only at Re 10, where all models miss alike |
 | C4 | oracle shape, crest ratio, horizon, all candidates | done 21 Dec: linqxx no better than base models; lumped best crest ratio |
 | Rule 10 | sg2 activity on broadband and periodic, all candidates | done 21 Dec: periodic inactive (3–6 of 110 runs, the active ones are A3 failures); broadband active in 11–21 of 35 |
 | Stage D | rank table (B1–B3, C1, C3, C4) and seed choice | after the above |
