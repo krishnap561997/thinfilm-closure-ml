@@ -5,11 +5,11 @@
     S ~ f(h, q, h_x, q_x, h_xx; Re, Ca, beta) (out-of-fold, closure_xt.py fit (a)), i.e. the part no local closure
     of these inputs captures.
 (b) A posteriori, broadband held-out: crest-aligned mean profile of the top-tercile main crests, DNS, Lavalle,
-    seed 0, for three cases (different noise realisations, so shapes are compared on average).
+    final model seed 0, dM_x + dT_w and lumped seed 1, for three cases (different noise realisations, so shapes are compared on average).
 """
 import numpy as np
 import matplotlib.pyplot as plt
-from style import apply, save, MODEL, W1, panel, legend_east, SC, WITH_LINQ, CAND
+from style import apply, save, MODEL, W1, panel, legend_east, SC, FKEY, MSEED, CAND
 from bb_common import stats, short
 
 XT = SC / "closure_xt/stats/dense__Re120_Ca0_010_theta45.npz"
@@ -38,7 +38,7 @@ def main():
     R = stats()
     for j, case in enumerate(CASES):
         b = fig.add_subplot(gs[1, j])
-        for src, m in (("dns", "dns"), ("lavalle", "lavalle"), ("seed0", "learned"), ("mxtw0", "mxtw")) + (((f"{CAND['key']}{CAND['shown']}", "linqxx"),) if WITH_LINQ else ()):
+        for src, m in (("dns", "dns"), ("lavalle", "lavalle"), (f"{FKEY}0", "learned"), (f"mxtw{MSEED}", "mxtw"), (f"{CAND['key']}{CAND['shown']}", "cand")):
             v = R[(case, src)]
             b.plot(v["xi"], v["shape"], color=MODEL[m]["color"], ls=MODEL[m]["ls"], label=MODEL[m]["label"])
         b.set_xlim(-25, 25); b.set_xlabel(r"$x - x_{\mathrm{crest}}$")

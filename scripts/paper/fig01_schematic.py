@@ -1,14 +1,14 @@
 """Figure 1: (a) falling film on an incline (h(x, t), q(x, t), beta, g, x along the wall); (b) workflow: DNS ->
-filtered depth-integrated fields -> lumped closure target S -> constrained MLP -> ROM with safeguard -> tests."""
+filtered depth-integrated fields -> paired closure target S = -(dM_x + dT_w) -> constrained MLP -> ROM with safeguard -> tests."""
 import numpy as np
 import matplotlib.pyplot as plt
 from matplotlib.patches import FancyBboxPatch, FancyArrowPatch, Polygon
 from style import apply, save, W1, panel, BLUE, ORANGE, GREY
 
-def box(ax, x, y, w, h, text, fc):
+def box(ax, x, y, w, h, text, fc, fs=7):
     ax.add_patch(FancyBboxPatch((x - w / 2, y - h / 2), w, h, boxstyle="round,pad=0.01,rounding_size=0.02",
                                 fc=fc, ec="0.25", lw=0.6))
-    ax.text(x, y, text, ha="center", va="center", fontsize=7)
+    ax.text(x, y, text, ha="center", va="center", fontsize=fs)
 
 def arrow(ax, a, b):
     ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>", mutation_scale=7, lw=0.7, color="0.2"))
@@ -52,10 +52,10 @@ def main():
     # (b) workflow
     b.set_xlim(0, 1); b.set_ylim(-0.03, 0.97); b.axis("off")
     W, H = 0.42, 0.17
-    box(b, 0.25, 0.86, W, H, "two-phase DNS\nbursts and dense runs", "#eeeeee")
-    box(b, 0.25, 0.60, W, H, r"filter, depth-integrate" + "\n" + r"$\to h,\ q$ on the ROM grid", "#eeeeee")
-    box(b, 0.25, 0.34, W, H, r"lumped target" + "\n" + r"$S=\partial_t q-\mathrm{RHS}_{\mathrm{Lav}}$", "#fde3d6")
-    box(b, 0.25, 0.08, W, H, r"MLP $S(h,q,h_x,q_x,h_{xx};$" + "\n" + r"$\mathit{Re},\mathit{Ca},\beta)$", "#d6e6fa")
+    box(b, 0.25, 0.86, W, H, "two-phase DNS\n22 training cases", "#eeeeee")
+    box(b, 0.25, 0.60, W, H, r"depth-integrate" + "\n" + r"$\to h,\ q,\ \int u^2\,\mathrm{d}y,\ \tau_w$", "#eeeeee")
+    box(b, 0.25, 0.34, W, H, r"closure target" + "\n" + r"$S=-(\Delta M_x+\Delta T_w)$", "#fde3d6")
+    box(b, 0.25, 0.08, W, H, r"$S=\mathrm{MLP}(h,q,h_x,q_x,h_{xx};\mathbf{p})$" + "\n" + r"$+\,e(\mathbf{p})\,q_{xx}$, $\mathbf{p}=(\mathit{Re},\mathit{Ca},\beta)$", "#d6e6fa", fs=6.2)
     box(b, 0.76, 0.08, W, H, r"flat-film exact," + "\n" + r"OS penalty, full band", "#d6e6fa")
     box(b, 0.76, 0.34, W, H, r"ROM: Lavalle $+\,S$" + "\n" + r"safeguard", "#d6e6fa")
     box(b, 0.76, 0.66, W, 0.3, r"tests" + "\n" + r"OS dispersion" + "\n" + r"periodic waves" + "\n" + "broadband (held out)", "#e3f1e3")

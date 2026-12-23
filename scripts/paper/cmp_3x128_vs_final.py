@@ -17,14 +17,14 @@ import os, sys
 import numpy as np
 import pandas as pd
 sys.path.insert(0, os.path.dirname(__file__))
-from style import apply, save, W1, SC, ROOT, FINAL, panel, legend_east, BLUE, RED  # noqa: E402
+from style import apply, save, W1, SC, ROOT, LUMPED, panel, legend_east, BLUE, RED  # noqa: E402
 sys.path.insert(0, str(ROOT / "scripts/periodic"))
 import periodic_compare as PC  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
 from fig12_periodic import BOXES  # noqa: E402
 
 BIG = "abl22_arch_3x128_osfull_lr2e-3_seed{}"
-FAM = {"final": dict(runs=[FINAL.format(k) + "_sg2" for k in range(5)], label="Final, $2\\times64$", color=BLUE,
+FAM = {"final": dict(runs=[LUMPED.format(k) + "_sg2" for k in range(5)], label="Final, $2\\times64$", color=BLUE,
                      ls="-", marker="^"),
        "big": dict(runs=[BIG.format(k) + "_sg2" for k in range(3)], label="$3\\times128$", color=RED,
                    ls=(0, (5, 1.5)), marker="o")}

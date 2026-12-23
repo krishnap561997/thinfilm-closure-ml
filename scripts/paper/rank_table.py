@@ -17,10 +17,9 @@ import re, sys
 from pathlib import Path
 import numpy as np, pandas as pd
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from style import SC, FINAL, MXTW  # noqa: E402
-LQ = "abl22_tgt_mxtw_osfull_linqxx_seed{}"
+from style import SC, FINAL, LUMPED, MXTW  # noqa: E402
 P = SC / "paper/scores"
-MODELS = {"lumped": FINAL, "mxtw": MXTW, "linqxx": LQ}
+MODELS = {"lumped": LUMPED, "mxtw": MXTW, "linqxx": FINAL}
 SHORT = {"lumped": "seed", "mxtw": "mxtw", "linqxx": "linq"}
 
 comb, flat, run = {}, {}, None

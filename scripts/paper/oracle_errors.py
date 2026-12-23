@@ -9,13 +9,13 @@ import os, sys
 import numpy as np
 import h5py
 sys.path.insert(0, os.path.dirname(__file__))
-from style import SC, DATA, ROOT, FINAL
+from style import SC, DATA, ROOT, LUMPED
 sys.path.insert(0, str(ROOT / "scripts/structured-closure"))
 from oracle_phase import local_align  # noqa: E402
 
 O = DATA / "BasC/DNS/oracle/Re120_Ca0_010_theta45_f10Hz/rom"
 RUNS = {"lavalle": O / "runs/lavalle", "Tw": O / "runs/Tw", "TwMx": O / "runs/Tw_Mx", "all": O / "runs/all"}
-RUNS.update({f"seed{k}": SC / "rom" / FINAL.format(k) / "oracle" for k in range(5)})
+RUNS.update({f"seed{k}": SC / "rom" / LUMPED.format(k) / "oracle" for k in range(5)})
 RUNS.update({f"mxtw{k}": SC / "rom" / f"abl22_tgt_mxtw_osfull_seed{k}" / "oracle" for k in range(5)})
 RUNS.update({f"linq{k}": SC / "rom" / f"abl22_tgt_mxtw_osfull_linqxx_seed{k}" / "oracle" for k in range(5)})   # linqxx
 RUNS.update({f"sb{k}": SC / "rom" / f"stepb_e2e_lumped_osfull_seed{k}" / "oracle" for k in range(3)})   # 11-step d_t q

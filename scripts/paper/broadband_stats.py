@@ -18,7 +18,7 @@ import argparse, os, pickle, sys
 import numpy as np
 from scipy.signal import find_peaks
 sys.path.insert(0, os.path.dirname(__file__))
-from style import SC, ROOT, FINAL, STEPB
+from style import SC, ROOT, LUMPED, STEPB
 sys.path.insert(0, str(ROOT / "ml/structured_closure"))
 import broadband as BB  # noqa: E402
 
@@ -33,9 +33,9 @@ LINQ = "abl22_tgt_mxtw_osfull_linqxx_seed{}"   # ΔM_x + ΔT_w + linear-only q_x
 
 def sources():
     s = {"lavalle": BB.OUT + "/lavalle"}
-    s.update({f"seed{k}": BB.OUT + "/" + FINAL.format(k) + "_sg2" for k in range(5)})
+    s.update({f"seed{k}": BB.OUT + "/" + LUMPED.format(k) + "_sg2" for k in range(5)})
     s["ensemble"] = BB.OUT + "/" + ENS
-    s["mxtw0"] = BB.OUT + "/" + MXTW.format(0) + "_sg2"
+    s.update({f"mxtw{k}": BB.OUT + "/" + MXTW.format(k) + "_sg2" for k in range(5)})
     s.update({f"linq{k}": BB.OUT + "/" + LINQ.format(k) + "_sg2" for k in range(5)})   # linear-only q_xx (linqxx)
     s.update({f"sb{k}": BB.OUT + "/" + STEPB.format(k) + "_sg2" for k in range(3)})   # lumped, 11-step d_t q
     return s

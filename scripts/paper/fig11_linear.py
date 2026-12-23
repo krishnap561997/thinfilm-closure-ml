@@ -1,6 +1,6 @@
 """Figure 11: linear growth in the ROM. (a-c) comb-inlet ROM at Re 20, 120, 200 (Ca 0.01, beta 45 deg): spatial growth
 -k_i against omega/omega_c for Lavalle, the flat-exact MLP without OS penalty (lambda_lin = 0), the forced-band model
-and the final (full-band) model, seed 0, against OS (line) and the comb DNS (circles); shaded: forced band
+(both lumped target), the lumped and dM_x + dT_w models (seed 1) and the final model (seed 0), against OS (line) and the comb DNS (circles); shaded: forced band
 (0.05 omega_c to min(2 omega_max, 0.95 omega_c)) and full band (to 0.95 omega_c). The former panel (d), periodic-box
 growth / DNS, was removed 22 Dec: that fit runs from 2|h_n| ~ 0.06 to 0.25, so it measures early nonlinear growth, not
 linear growth (scripts/paper/periodic_growth_check.py).
@@ -9,7 +9,7 @@ module load texlive/2023; python scripts/paper/fig11_linear.py
 import csv, os, re, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
-from style import apply, save, W1, SC, STORE, ROOT, FINAL, OLDBAND, panel, legend_east, MODEL, BLUE, ORANGE, VIOLET, GREY, RED, WITH_LINQ, LINQ, CAND
+from style import apply, save, W1, SC, STORE, ROOT, FINAL, OLDBAND, panel, legend_east, MODEL, BLUE, ORANGE, VIOLET, GREY, RED, MXTW, MSEED, CAND
 sys.path.insert(0, str(ROOT / "scripts/structured-closure"))
 sys.path.insert(0, str(ROOT / "analysis/orr_sommerfeld/b6_rom")); sys.path.insert(0, str(ROOT / "analysis/orr_sommerfeld"))
 from comb_growth_fig import modes  # noqa: E402
@@ -23,10 +23,11 @@ L0 = "mlp_lumped_s0.5_L0_seed0"
 
 def comb_runs(case):
     return [("Lavalle", STORE / "analysis/orr_sommerfeld/b6_rom" / case / "lavalle", ORANGE, "s"),
-            (r"Flat-exact, $\lambda_{\mathrm{lin}}=0$", SC / "rom" / L0 / f"comb_{case}", RED, "v"),
-            ("Forced band", SC / "rom" / OLDBAND.format(0) / f"comb_{case}", VIOLET, "D"),
-            ("Final (full band)", SC / "rom" / FINAL.format(0) / f"comb_{case}", BLUE, "^")] + (
-           [(CAND["label"], SC / "rom" / LINQ.format(CAND["shown"]) / f"comb_{case}", MODEL["linqxx"]["color"], "d")] if WITH_LINQ else [])
+            (r"Lumped, $\lambda_{\mathrm{lin}}=0$", SC / "rom" / L0 / f"comb_{case}", GREY, "v"),
+            ("Lumped, forced band", SC / "rom" / OLDBAND.format(0) / f"comb_{case}", VIOLET, "D"),
+            (CAND["label"], SC / "rom" / CAND["run"].format(CAND["shown"]) / f"comb_{case}", MODEL["cand"]["color"], "d"),
+            (MODEL["mxtw"]["label"], SC / "rom" / MXTW.format(MSEED) / f"comb_{case}", MODEL["mxtw"]["color"], MODEL["mxtw"]["marker"]),
+            ("Learned", SC / "rom" / FINAL.format(0) / f"comb_{case}", BLUE, "^")]
 
 
 def main():

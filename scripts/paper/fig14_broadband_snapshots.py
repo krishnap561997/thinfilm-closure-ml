@@ -1,12 +1,12 @@
 """Figure 14: broadband held-out snapshots h(x, t = 2000) for three cases, DNS, Lavalle and the final model (seed 0).
 
-Each case: four stacked strips (DNS, Lavalle, learned, learned dM_x + dT_w target seed 0) on the ROM grid; the noise realisations differ, so the waves
+Each case: five stacked strips (DNS, Lavalle, final model seed 0, dM_x + dT_w and lumped seed 1) on the ROM grid; the noise realisations differ, so the waves
 are not expected to line up, only their size, spacing and shape.
 """
 import os
 import numpy as np
 import matplotlib.pyplot as plt
-from style import apply, save, MODEL, W1, panel, WITH_LINQ
+from style import apply, save, MODEL, W1, panel
 from bb_common import BB, rundir, short
 
 CASES = ["Re020_Ca0_010_theta45", "Re080_Ca0_010_theta90", "Re120_Ca0_010_theta45"]
@@ -22,7 +22,7 @@ def last(name, case):
 
 def main():
     apply()
-    NAMES = ["dns", "lavalle", "learned", "mxtw"] + (["linqxx"] if WITH_LINQ else [])
+    NAMES = ["dns", "lavalle", "learned", "mxtw", "cand"]
     fig = plt.figure(figsize=(W1, 7.6 if len(NAMES) == 4 else 8.6))
     outer = fig.add_gridspec(3, 1, hspace=0.42)
     for i, case in enumerate(CASES):

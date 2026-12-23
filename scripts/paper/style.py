@@ -19,24 +19,22 @@ FIGDIR = ROOT / "docs" / "paper-writing" / "figures"
 STORE = Path(os.environ.get("THINFILM_STORE", "/blue/bala1s/krishnap.kalivel/TLFHydrodynamics/thinfilm-closure-ml"))
 DATA = Path(os.environ.get("THINFILM_DATA", STORE / "datasets"))
 SC = STORE / "codes/ml-models/structured_closure"
-MXTW = "abl22_tgt_mxtw_osfull_seed{}"           # ΔM_x + ΔT_w target, same inputs/constraints/band
-FINAL = "mlp_lumped_s0.5_L10_ext22_osfull_seed{}"          # final model (seed 0 reported), `_sg2` at run time
-OLDBAND = "mlp_lumped_s0.5_L10_ext22_seed{}"                # forced (old) band, ablation row
-LINQ = "abl22_tgt_mxtw_osfull_linqxx_seed{}"    # ΔM_x + ΔT_w + linear-only q_xx term (linqxx, 19 Dec)
-# --linqxx on any figure script: add the linqxx model where its runs exist; files get the suffix _linqxx
-WITH_LINQ = "--linqxx" in sys.argv
-# --stepb: the same slot shows the lumped model trained on the 11-step d_t q (step bursts, docs/plans/step-burst-plan.md)
-# instead of linqxx; files get the suffix _stepb. Seed 2 is shown: seed 0 fails A4(a) (oracle blow-up).
-# CAND: the model in the slot: run pattern, key prefix in the caches, seeds, shown seed, short label, bar letter, suffix.
+FINAL = "abl22_tgt_mxtw_osfull_linqxx_seed{}"   # final model (23 Dec): ΔM_x + ΔT_w + linear-only q_xx, seed 0 reported, `_sg2` at run time
+FKEY = "linq"                                   # its key prefix in broadband_stats.pkl and oracle_errors.npz
+MXTW = "abl22_tgt_mxtw_osfull_seed{}"           # comparison: ΔM_x + ΔT_w target, same inputs/constraints/band
+MSEED = 1                                       # its seed (seed rule, rank_table.py)
+LUMPED = "mlp_lumped_s0.5_L10_ext22_osfull_seed{}"          # comparison: lumped target (final model until 18 Dec)
+OLDBAND = "mlp_lumped_s0.5_L10_ext22_seed{}"                # lumped target, forced (old) band, ablation row
+# CAND: the comparison model of the third slot (MODEL["cand"]): run pattern, key prefix in the caches, seeds, shown seed, label,
+# bar letter, file suffix. Default: lumped target, seed 1 (seed rule). --stepb: the lumped model trained on the 11-step d_t q
+# (step bursts, docs/plans/step-burst-plan.md), seed 2; files get the suffix _stepb. The figures with the lumped model as
+# the final one, and the former --linqxx option, are in git at 9a74406.
 STEPB = "stepb_e2e_lumped_osfull_seed{}"
 WITH_STEPB = "--stepb" in sys.argv
-CAND = dict(run=LINQ, key="linq", seeds=range(5), shown=0, label=r"$+$ linear $q_{xx}$", letter="Q", suffix="_linqxx")
+assert "--linqxx" not in sys.argv, "linqxx is the final model now (FINAL); no --linqxx option"
+CAND = dict(run=LUMPED, key="seed", seeds=range(5), shown=1, label="Learned, lumped", letter="L", suffix="")
 if WITH_STEPB:
-    assert not WITH_LINQ, "--linqxx and --stepb share one slot"
-    WITH_LINQ = True
-    CAND = dict(run=STEPB, key="sb", seeds=range(3), shown=2, label=r"11-step $\partial_t q$", letter="S", suffix="_stepb")
-    LINQ = STEPB
-CAND["rest"] = "other seeds" if CAND["shown"] else f"seeds 1--{len(CAND['seeds']) - 1}"
+    CAND = dict(run=STEPB, key="sb", seeds=range(3), shown=2, label=r"Learned, 11-step $\partial_t q$", letter="S", suffix="_stepb")
 
 W1 = 5.31          # full text width (in)
 W2 = 2.55          # half width
@@ -55,12 +53,8 @@ MODEL = {
     "os":      dict(label="Orr--Sommerfeld", color=GREY, ls="-", marker="x"),
     "ensemble": dict(label="5-seed ensemble", color=MAGENTA, ls="-", marker="P"),
     "mxtw":    dict(label=r"Learned $\Delta M_x{+}\Delta T_w$", color=RED, ls="-.", marker="<"),
-    "linqxx":  dict(label=r"Learned $\Delta M_x{+}\Delta T_w{+}e\,q_{xx}$", color=AQUA, ls=(0, (3, 1, 1, 1, 1, 1)), marker="d"),
+    "cand":    dict(label=CAND["label"], color=AQUA, ls=(0, (3, 1, 1, 1, 1, 1)), marker="d"),
 }
-
-if WITH_STEPB:
-    MODEL["linqxx"]["label"] = r"Learned, 11-step $\partial_t q$"
-
 
 def apply(fontsize=9):
     plt.rcParams.update({
@@ -87,9 +81,8 @@ def panel(ax, s, x=-0.02, y=1.02):
 
 
 def save(fig, name):
-    """docs/paper-writing/figures/<name>.pdf and .png (<name>_linqxx with --linqxx, _stepb with --stepb)."""
-    if WITH_LINQ:
-        name += CAND["suffix"]
+    """docs/paper-writing/figures/<name>.pdf and .png (<name>_stepb with --stepb)."""
+    name += CAND["suffix"]
     FIGDIR.mkdir(parents=True, exist_ok=True)
     for ext in ("pdf", "png"):
         fig.savefig(FIGDIR / f"{name}.{ext}")

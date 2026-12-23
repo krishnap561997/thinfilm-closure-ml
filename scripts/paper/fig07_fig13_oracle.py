@@ -3,14 +3,14 @@
 Figure 7 (exact-correction oracle): (a) h at t = 20 after the restart, DNS, Lavalle, exact dM_x + dT_w, exact all four
 terms; (b) pointwise h error against time for Lavalle, exact dT_w alone, dM_x + dT_w and all four (x: run stopped).
 Figure 13 (learned closure on the oracle case): (a) pointwise (dashed) and per-wavelength aligned (solid) h error
-against time, Lavalle, exact dM_x + dT_w, final model seed 0 and the seeds 0-3 range (aligned), with the Level 14 vs
-Level 15 DNS aligned difference (0.19-0.24, explainer 14 Dec §6b) as a band; (b) h at t = 100, DNS, final model seed 0, learned dM_x + dT_w target seed 0, exact, Lavalle.
+against time, Lavalle, exact dM_x + dT_w, learned dM_x + dT_w (seed 1), learned lumped (seed 1), final model seed 0 and its seeds 0-4 range (aligned), with the Level 14 vs
+Level 15 DNS aligned difference (0.19-0.24, explainer 14 Dec §6b) as a band; (b) h at t = 100, DNS, final model seed 0, the two comparison models, exact, Lavalle.
 module load texlive/2023; python scripts/paper/fig07_fig13_oracle.py
 """
 import os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
-from style import apply, save, W1, SC, panel, legend_east, MODEL, ORANGE, BLUE, GREEN, VIOLET, RED, WITH_LINQ, WITH_STEPB, CAND
+from style import apply, save, W1, SC, panel, legend_east, MODEL, ORANGE, BLUE, GREEN, VIOLET, RED, WITH_STEPB, CAND, FKEY, MSEED
 import matplotlib.pyplot as plt  # noqa: E402
 
 Z = np.load(SC / "paper/oracle_errors.npz")
@@ -45,22 +45,19 @@ def fig7():
     save(fig, "fig07_oracle_exact")
 
 
-# seed shown in fig13: the reported seed (CAND["shown"]; linqxx seed 0 by the seed rule, scripts/paper/rank_table.py, 23 Dec)
-LQS = int(sys.argv[sys.argv.index("--linq_seed") + 1]) if "--linq_seed" in sys.argv else CAND["shown"]
-LQ = f"{CAND['key']}{LQS}"
-LQL = CAND["label"] if WITH_STEPB else r"$+$ lin.\ $q_{xx}$"
+F0, CK, MK = f"{FKEY}0", f"{CAND['key']}{CAND['shown']}", f"mxtw{MSEED}"   # reported seeds (rank_table.py)
 
 
 def fig13():
     fig, ax = plt.subplots(1, 2, figsize=(W1, 2.3), gridspec_kw=dict(width_ratios=[1, 1.25]), constrained_layout=True)
     a = ax[0]
     a.axhspan(*L1415, color="0.88", lw=0, label="DNS L14 vs L15")
-    S = [valid(Z[f"seed{k}"]) for k in range(4)]
+    S = [valid(Z[f"{FKEY}{k}"]) for k in range(5)]
     n = min(len(s) for s in S); t = S[0][:n, 0]; E = np.array([s[:n, 2] for s in S])
-    a.fill_between(t, E.min(0), E.max(0), color=BLUE, alpha=0.2, lw=0, label="Seeds 0--3")
+    a.fill_between(t, E.min(0), E.max(0), color=BLUE, alpha=0.2, lw=0, label="Learned, seeds 0--4")
     for name, st in (("lavalle", MODEL["lavalle"]), ("TwMx", dict(color=GREEN, label=r"Exact $\Delta M_x{+}\Delta T_w$")),
-                     ("seed0", dict(color=BLUE, label="Seed 0"))) + (((LQ, dict(color=MODEL["linqxx"]["color"], label=f"{LQL}, seed {LQS}")),)
-                                                                     if WITH_LINQ and LQ in Z else ()):
+                     (MK, dict(color=RED, label=r"Learned $\Delta M_x{+}\Delta T_w$")), (CK, dict(color=MODEL["cand"]["color"], label=CAND["label"])),
+                     (F0, dict(color=BLUE, label="Learned"))):
         R = valid(Z[name])
         a.plot(R[:, 0], R[:, 2], color=st["color"], ls="-", label=st["label"])
         a.plot(R[:, 0], R[:, 1], color=st["color"], ls="--", lw=0.7)
@@ -71,10 +68,9 @@ def fig13():
     a.legend(hs, ls_, loc="upper left", fontsize=6, handlelength=1.5, ncol=2, columnspacing=0.6); panel(a, "a")
     b = ax[1]; x = Z["x"]; m = (x > XW[0]) & (x < XW[1])
     b.plot(x[m], Z["dns_h_100"][m], color="k", lw=1.2, label="DNS")
-    b.plot(x[m], Z["seed0_h_100"][m], color=BLUE, ls="-", lw=0.9, label="Learned lumped")
-    b.plot(x[m], Z["mxtw0_h_100"][m], color=RED, ls="-.", lw=0.9, label=r"Learned $\Delta M_x+\Delta T_w$")
-    if WITH_LINQ and f"{LQ}_h_100" in Z:
-        b.plot(x[m], Z[f"{LQ}_h_100"][m], color=MODEL["linqxx"]["color"], ls=MODEL["linqxx"]["ls"], lw=0.9, label=f"{CAND['label']}, seed {LQS}")
+    b.plot(x[m], Z[f"{F0}_h_100"][m], color=BLUE, ls="-", lw=0.9, label="Learned")
+    b.plot(x[m], Z[f"{MK}_h_100"][m], color=RED, ls="-.", lw=0.9, label=r"Learned $\Delta M_x+\Delta T_w$")
+    b.plot(x[m], Z[f"{CK}_h_100"][m], color=MODEL["cand"]["color"], ls=MODEL["cand"]["ls"], lw=0.9, label=CAND["label"])
     b.plot(x[m], Z["TwMx_h_100"][m], color=GREEN, ls="--", lw=0.9, label=r"Exact $\Delta M_x+\Delta T_w$")
     b.plot(x[m], Z["lavalle_h_100"][m], color=ORANGE, ls=":", lw=0.9, label="Lavalle")
     b.set_xlim(*XW); b.set_ylim(0, 3.1); b.set_xlabel(r"$x$"); b.set_ylabel(r"$h$")
@@ -85,6 +81,6 @@ def fig13():
 
 if __name__ == "__main__":
     apply()
-    if not WITH_LINQ:   # Figure 7 has exact corrections only, nothing to add for linqxx
+    if not WITH_STEPB:   # Figure 7 has exact corrections only
         fig7()
     fig13()
