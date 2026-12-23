@@ -45,9 +45,8 @@ def fig7():
     save(fig, "fig07_oracle_exact")
 
 
-# linqxx seed shown in fig13: best on the oracle (seeds 0 and 4 tie on time-mean aligned error 0.292; seed 4 has the
-# lower aligned error at t - t0 = 100, 0.302 against 0.362, which is the time panel (b) shows). Override: --linq_seed k
-LQS = int(sys.argv[sys.argv.index("--linq_seed") + 1]) if "--linq_seed" in sys.argv else (CAND["shown"] if WITH_STEPB else 4)
+# seed shown in fig13: the reported seed (CAND["shown"]; linqxx seed 0 by the seed rule, scripts/paper/rank_table.py, 23 Dec)
+LQS = int(sys.argv[sys.argv.index("--linq_seed") + 1]) if "--linq_seed" in sys.argv else CAND["shown"]
 LQ = f"{CAND['key']}{LQS}"
 LQL = CAND["label"] if WITH_STEPB else r"$+$ lin.\ $q_{xx}$"
 

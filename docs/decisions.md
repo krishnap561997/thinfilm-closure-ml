@@ -14,8 +14,9 @@ Record each decision as a short entry: what was decided and why. Newest entries 
 - **Evidence against, to be stated in the paper:** worst growth error in the periodic boxes (validation 0.064 / 0.103 / 0.239,
   test 0.040 / 0.102 / 0.149; that metric is early nonlinear), a higher periodic profile error than lumped (test 0.036 / 0.053 / 0.054),
   and one of five seeds (seed 1) fails the mean-flux test A3.
-- **Still open:** the reported seed (Stage D rank table, `docs/paper-writing/09-model-evaluation.md`); seed 1 is excluded by A3.
-  The figures show seed 0 for now.
+- **Reported seed: 0**, by the seed rule (mean rank over B2, B3, C1, C3, C4 among the seeds passing Stage A; seed 1 excluded by A3).
+  Mean rank 1.70 against 2.48 for the next (seed 4), and first under 11 other weightings. Table: `docs/paper-writing/09-model-evaluation.md`,
+  Stage D; script `scripts/paper/rank_table.py`. Comparison rows: lumped seed 1, ΔM_x + ΔT_w seed 1.
 
 ## 2026-12-07 — Re080 Ca0.01 β45: source record unforced after t = 350; dropped from the bursts
 

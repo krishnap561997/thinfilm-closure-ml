@@ -400,6 +400,27 @@ the right linear growth, cut-off and tails (B2, B3, C3); lumped has the right fi
   statistics (including the crest height–speed distribution of tracked humps, DNS vs ROM, shared with Table 3b),
   dense restarts, two-wave merging.
 
+**Stage D result (23 Dec, `scripts/paper/rank_table.py`; `paper/scores/stage_d.csv`, `seed_rank.csv`).** Each model shows its
+seed by the rule below. Relative errors, lower is better except the horizon; C1 is the median over the 11 validation boxes.
+
+| row | Lavalle | lumped s1 | ΔM_x + ΔT_w s1 | linqxx s0 | five-seed mean ± sd: lumped / ΔM_x + ΔT_w / linqxx |
+| --- | --- | --- | --- | --- | --- |
+| B2 comb growth, Re 120 / 200 | 0.273 / 0.362 | 0.111 / 0.146 | 0.090 / 0.147 | **0.027 / 0.043** | Re 120: 0.110 ± 0.004 / 0.098 ± 0.011 / 0.031 ± 0.007 |
+| B3 cut-off k_c | 0.045 | 0.098 | 0.095 | **0.027** | 0.107 ± 0.008 / 0.099 ± 0.014 / 0.028 ± 0.005 |
+| B3 peak growth | 0.101 | 0.0066 | 0.0079 | **0.0065** | 0.007 ± 0.001 / 0.008 ± 0.001 / 0.009 ± 0.004 |
+| C1 growth (early nonlinear) | 0.360 | **0.055** | 0.158 | 0.173 | 0.064 ± 0.025 / 0.103 ± 0.068 / 0.239 ± 0.170 |
+| C1 crest | 0.186 | 0.062 | 0.040 | **0.010** | 0.046 ± 0.015 / 0.038 ± 0.011 / 0.028 ± 0.011 |
+| C1 trough | 0.223 | 0.142 | 0.084 | **0.066** | 0.124 ± 0.034 / 0.114 ± 0.037 / 0.080 ± 0.020 |
+| C1 profile e_h | 0.174 | **0.070** | 0.085 | 0.079 | 0.068 ± 0.008 / 0.093 ± 0.014 / 0.079 ± 0.011 |
+| C3 tail length | 0.120 | 0.045 | 0.052 | **0.036** | 0.053 ± 0.009 / 0.052 ± 0.001 / 0.046 ± 0.007 |
+| C4 oracle aligned error | 0.498 | **0.262** | 0.288 | 0.292 | 0.271 ± 0.021 / 0.295 ± 0.041 / 0.313 ± 0.027 |
+| C4 oracle crest ratio error | 0.313 | **0.050** | 0.103 | 0.122 | 0.050 ± 0.018 / 0.134 ± 0.036 / 0.145 ± 0.051 |
+| C4 horizon | 2.5 | 20.3 | **36.7** | 25.6 | 23 ± 11 / 27 ± 9 / 20 ± 4 |
+| mean rank of the three models | | 2.00 | 2.47 | **1.53** | admissible-seed means: 1.93 / 2.37 / 1.70 |
+
+Linqxx has the lowest mean rank through B2, B3 and C3, which are all linear properties. On the two finite-amplitude criteria
+lumped ranks first or level (C1: 1.67 / 2.33 / 2.00; C4: 1.67 / 1.67 / 2.67). The paper must state it as this trade-off.
+
 ### Seed rule
 
 Decided 18 Dec: rule (a), the best seed on the Stage B + C criteria among the seeds that pass Stage A, combined by mean
@@ -474,7 +495,12 @@ Seeds 5–9 also exist (only the Re250 box has been run for them); not used unle
     remaining tests below are complete for all three candidates. Until then ΔM_x + ΔT_w stays in every comparison.
 
 12. (23 Dec) **linqxx is the final model** (user), after the step-burst models were compared at five seeds. This closes the
-    open point below, kept for the record. Remaining: the Stage D table and the reported seed (`docs/decisions.md`).
+    open point below, kept for the record. The Stage D table and the seed followed the same day (decision 13).
+
+13. (23 Dec) **Reported seed: linqxx seed 0**, by rule (a). Admissible seeds 0, 2, 3, 4 (seed 1 fails A3); mean rank 1.70, 2.80,
+    3.02, 2.48. Each criterion counts once, its sub-metrics averaged; growth is inside C1 only. Seed 0 also wins under all 11
+    other weightings tried. The comparison models use seed 1 each (lumped 2.23 against 2.27 for seed 3; ΔM_x + ΔT_w 2.27
+    against 2.45 for seed 0): these two are close calls, kept in 6 of 11 weightings.
 
 Open until 23 Dec: whether linqxx (five seeds trained and evaluated, 19–20 Dec) replaces ΔM_x + ΔT_w as the reported model. If it
 does, B3 is no longer a limit of the model; if not, B3 is reported as a limit of the current inputs with the linqxx
@@ -493,4 +519,4 @@ Remaining before the final choice (status 20 Dec):
 | C3 | tail and ripple eigenvalues, all candidates | done 22 Dec: tail length ranks (linqxx by about 1 point); ripples only at Re 10, where all models miss alike |
 | C4 | oracle shape, crest ratio, horizon, all candidates | done 21 Dec: linqxx no better than base models; lumped best crest ratio |
 | Rule 10 | sg2 activity on broadband and periodic, all candidates | done 21 Dec: periodic inactive (3–6 of 110 runs, the active ones are A3 failures); broadband active in 11–21 of 35 |
-| Stage D | rank table (B1–B3, C1, C3, C4) and seed choice | after the above |
+| Stage D | rank table (B2, B3, C1, C3, C4) and seed choice | done 23 Dec: linqxx seed 0 |
