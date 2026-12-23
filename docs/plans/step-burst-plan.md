@@ -269,3 +269,13 @@ with the one-step target shows how much of any gain comes from ∂ₜq and how m
 - 23 Dec. Figures 10–18 with the 11-step lumped model added: `python scripts/paper/figNN_*.py --stepb` (files `*_stepb`; uses the
   `--linqxx` slot, `style.CAND`). Seed 2 shown (seed 0 fails A4(a)), ranges over seeds 0–2. Caches extended with `sb0`–`sb2`
   (`broadband_stats.pkl`, `oracle_errors.npz`) and `rom/periodic/compare_stepb.csv`.
+- 23 Dec, follow-up after closing (user: relax the A4(a) rejection, equal seeds). The seed means above already include the seeds that
+  blew up without sg2; only the unsafeguarded oracle row drops them. Broadband over seeds 0–4: lumped 0.128 ± 0.045 (seeds 0–2:
+  0.097), ΔM_x+ΔT_w 0.130 ± 0.022 (0.126), linqxx 0.112 ± 0.037 (0.122), so three seeds are too few. Seeds 3–4 of the three
+  step-burst models: training 56605253 / 56605254, chain 56605255 (`run_stepb_seeds_chain.sh`), which also runs the oracle
+  with `_sg2` for seeds 0–4 of all six models. Scores: `paper/scores/stepb5`, `stepb_table.py stepb5 5`.
+- 23 Dec, seeds 0–4 result (all runs completed; `paper/scores/stepb5`, `stepb_table_stepb5.csv`). Broadband PDF distance: linqxx
+  0.112 ± 0.037, lumped 0.128 ± 0.045, ΔM_x+ΔT_w 0.130 ± 0.022, 11-step lumped 0.138 ± 0.048 (seeds 3, 4: 0.158, 0.215),
+  one-step 0.191 ± 0.110, 11-step linqxx 0.245 ± 0.073. The 3-seed lead of the 11-step lumped model (0.106) does not hold.
+  Unsafeguarded oracle blow-ups (of 5): ΔM_x+ΔT_w 0, linqxx 0, lumped 1, 11-step lumped 1, one-step 3, 11-step linqxx 3;
+  with `_sg2` all 30 runs reach t = 99.9. Conclusion of the plan unchanged.

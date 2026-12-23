@@ -99,7 +99,7 @@ elif [ "${SWEEP:-base}" = linqxx ]; then     # SWEEP=linqxx (19 Dec, B3 cut-off)
 elif [ "${SWEEP:-base}" = stepburst ]; then  # SWEEP=stepburst (21 Dec, step-burst-plan.md task 5): lumped, full-band OS, lam 10, 2x64,
   # 22-case split, trained on step-burst states only (one centre profile per block); task i = target VAR[i/3], seed i%3
   # (0-2 one-step, 3-5 least-squares, 6-8 end-to-end; submitted 22 Dec: --array=0-2,6-8%2)
-  sigma=0.5; lam_F=0; lam_P=0; lam_lin=10; SEED=$(( i % 3 )); VARS=(one ls e2e); v=${VARS[$(( i / 3 ))]}
+  sigma=0.5; lam_F=0; lam_P=0; lam_lin=10; SEED=$(( ${SEED0:-0} + i % 3 )); VARS=(one ls e2e); v=${VARS[$(( i / 3 ))]}
   EXTRA="--model mlp --lr 1e-2 --target burst --burst_tag step_${v}_w0p5_x50_st8 --lam_win 0 --lam_one 1 --one_every 1 --max_minutes 105 --os_file os_dispersion_full.json --extended --drop Re020_Ca0_002_theta90 Re040_Ca0_002_theta45 Re040_Ca0_002_theta6_4"
   name="stepb_${v}_lumped_osfull_seed${SEED}"
   # LINQ=1 (22 Dec): plus the linear-only q_xx term (--nbr linqxx), as SWEEP=linqxx but on the lumped step-burst target

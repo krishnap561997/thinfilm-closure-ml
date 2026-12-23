@@ -45,9 +45,9 @@ FAMILIES = {
     "linqxx_full": ("$\\Delta M_x+\\Delta T_w$ + linear $q_{xx}$, whole band", seeds("abl22_tgt_mxtw_osfull_linqxx_seed{}", range(5)), None),
     "qxx_full": ("$+q_{xx}$, whole band", seeds("abl22_in_qxx_osfull_seed{}", range(3)), None),
     "both_full": ("``both'', whole band", seeds("abl22_in_both_osfull_seed{}", range(3)), None),
-    "stepb_one": ("Lumped, step bursts, one-step $\\partial_t q$", seeds("stepb_one_lumped_osfull_seed{}", range(3)), None),
-    "stepb_e2e": ("Lumped, step bursts, 11-step $\\partial_t q$", seeds("stepb_e2e_lumped_osfull_seed{}", range(3)), None),
-    "stepb_linqxx": ("Lumped + linear $q_{xx}$, step bursts, 11-step $\\partial_t q$", seeds("stepb_e2e_linqxx_osfull_seed{}", range(3)), None),
+    "stepb_one": ("Lumped, step bursts, one-step $\\partial_t q$", seeds("stepb_one_lumped_osfull_seed{}", range(5)), None),
+    "stepb_e2e": ("Lumped, step bursts, 11-step $\\partial_t q$", seeds("stepb_e2e_lumped_osfull_seed{}", range(5)), None),
+    "stepb_linqxx": ("Lumped + linear $q_{xx}$, step bursts, 11-step $\\partial_t q$", seeds("stepb_e2e_linqxx_osfull_seed{}", range(5)), None),
     "arch3x128_full": ("3 $\\times$ 128, whole band", seeds("abl22_arch_3x128_osfull_lr2e-3_seed{}", range(3)), None),
 }
 
