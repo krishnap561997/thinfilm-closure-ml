@@ -18,7 +18,7 @@ import argparse, os, pickle, sys
 import numpy as np
 from scipy.signal import find_peaks
 sys.path.insert(0, os.path.dirname(__file__))
-from style import SC, ROOT, FINAL
+from style import SC, ROOT, FINAL, STEPB
 sys.path.insert(0, str(ROOT / "ml/structured_closure"))
 import broadband as BB  # noqa: E402
 
@@ -37,6 +37,7 @@ def sources():
     s["ensemble"] = BB.OUT + "/" + ENS
     s["mxtw0"] = BB.OUT + "/" + MXTW.format(0) + "_sg2"
     s.update({f"linq{k}": BB.OUT + "/" + LINQ.format(k) + "_sg2" for k in range(5)})   # linear-only q_xx (linqxx)
+    s.update({f"sb{k}": BB.OUT + "/" + STEPB.format(k) + "_sg2" for k in range(3)})   # lumped, 11-step d_t q
     return s
 
 

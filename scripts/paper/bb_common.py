@@ -1,6 +1,6 @@
 """Shared bits for the broadband figures (14-16, 18): case labels, stats pickle, run directories."""
 import os, pickle, sys
-from style import SC, ROOT, FINAL, MXTW, LINQ
+from style import SC, ROOT, FINAL, MXTW, LINQ, CAND
 sys.path.insert(0, str(ROOT / "ml/structured_closure"))
 import broadband as BB  # noqa: E402
 
@@ -29,5 +29,5 @@ def stats():
 
 def rundir(name, case):
     d = {"lavalle": "lavalle", "learned": FINAL.format(0) + "_sg2", "ensemble": ENS, "mxtw": MXTW.format(0) + "_sg2",
-         "linqxx": LINQ.format(0) + "_sg2"}.get(name, name)
+         "linqxx": LINQ.format(CAND["shown"]) + "_sg2"}.get(name, name)
     return os.path.join(BB.OUT, d, case)

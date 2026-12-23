@@ -7,7 +7,7 @@ module load texlive/2023; python scripts/paper/fig10_ablation.py
 import json, os, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
-from style import apply, save, W1, SC, BLUE, VIOLET, GREY, WITH_LINQ, MXTW, LINQ
+from style import apply, save, W1, SC, BLUE, VIOLET, GREY, WITH_LINQ, MXTW, LINQ, WITH_STEPB
 import matplotlib.pyplot as plt  # noqa: E402
 
 ROWS = [  # label, full-band run prefix, old-band run prefix, group
@@ -22,7 +22,9 @@ ROWS = [  # label, full-band run prefix, old-band run prefix, group
     (r"Flat-exact only ($\lambda_{\mathrm{lin}}=0$)", None, "abl22_con_flat", "Constraints"),
     ("No constraints", None, "abl22_con_none", "Constraints"),
 ]
-if WITH_LINQ:   # --linqxx: dMx + dTw target rows; their NRMSE is of the dMx + dTw target, not of the lumped S
+if WITH_STEPB:   # scored on the same held-out S (2D-record, one-step d_t q) as the other rows
+    ROWS += [(r"11-step $\partial_t q$ target", LINQ.replace("_seed{}", ""), None, "Target")]
+elif WITH_LINQ:   # --linqxx: dMx + dTw target rows; their NRMSE is of the dMx + dTw target, not of the lumped S
     ROWS += [(r"$\Delta M_x{+}\Delta T_w$ target$^{\dagger}$", MXTW.replace("_seed{}", ""), None, "Target"),
              (r"$\Delta M_x{+}\Delta T_w$ + linear $q_{xx}$$^{\dagger}$", LINQ.replace("_seed{}", ""), None, "Target")]
 
@@ -67,7 +69,7 @@ def main():
                Line2D([], [], color=GREY, marker="|", ls="", ms=5)],
               ["Full band", "Forced band\nor no penalty", "Per case"], loc="center left", bbox_to_anchor=(1.02, 0.5), fontsize=7)
     ax.tick_params(axis="y", which="both", right=False)
-    if WITH_LINQ:
+    if WITH_LINQ and not WITH_STEPB:
         ax.text(1.0, -0.16, r"$^{\dagger}$NRMSE of the $\Delta M_x{+}\Delta T_w$ target", transform=ax.transAxes, ha="right", va="top", fontsize=6.5)
     save(fig, "fig10_ablation")
 

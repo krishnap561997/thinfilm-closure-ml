@@ -25,6 +25,18 @@ OLDBAND = "mlp_lumped_s0.5_L10_ext22_seed{}"                # forced (old) band,
 LINQ = "abl22_tgt_mxtw_osfull_linqxx_seed{}"    # ΔM_x + ΔT_w + linear-only q_xx term (linqxx, 19 Dec)
 # --linqxx on any figure script: add the linqxx model where its runs exist; files get the suffix _linqxx
 WITH_LINQ = "--linqxx" in sys.argv
+# --stepb: the same slot shows the lumped model trained on the 11-step d_t q (step bursts, docs/plans/step-burst-plan.md)
+# instead of linqxx; files get the suffix _stepb. Seed 2 is shown: seed 0 fails A4(a) (oracle blow-up).
+# CAND: the model in the slot: run pattern, key prefix in the caches, seeds, shown seed, short label, bar letter, suffix.
+STEPB = "stepb_e2e_lumped_osfull_seed{}"
+WITH_STEPB = "--stepb" in sys.argv
+CAND = dict(run=LINQ, key="linq", seeds=range(5), shown=0, label=r"$+$ linear $q_{xx}$", letter="Q", suffix="_linqxx")
+if WITH_STEPB:
+    assert not WITH_LINQ, "--linqxx and --stepb share one slot"
+    WITH_LINQ = True
+    CAND = dict(run=STEPB, key="sb", seeds=range(3), shown=2, label=r"11-step $\partial_t q$", letter="S", suffix="_stepb")
+    LINQ = STEPB
+CAND["rest"] = "other seeds" if CAND["shown"] else f"seeds 1--{len(CAND['seeds']) - 1}"
 
 W1 = 5.31          # full text width (in)
 W2 = 2.55          # half width
@@ -45,6 +57,9 @@ MODEL = {
     "mxtw":    dict(label=r"Learned $\Delta M_x{+}\Delta T_w$", color=RED, ls="-.", marker="<"),
     "linqxx":  dict(label=r"Learned $\Delta M_x{+}\Delta T_w{+}e\,q_{xx}$", color=AQUA, ls=(0, (3, 1, 1, 1, 1, 1)), marker="d"),
 }
+
+if WITH_STEPB:
+    MODEL["linqxx"]["label"] = r"Learned, 11-step $\partial_t q$"
 
 
 def apply(fontsize=9):
@@ -72,9 +87,9 @@ def panel(ax, s, x=-0.02, y=1.02):
 
 
 def save(fig, name):
-    """docs/paper-writing/figures/<name>.pdf and .png (<name>_linqxx with --linqxx)."""
+    """docs/paper-writing/figures/<name>.pdf and .png (<name>_linqxx with --linqxx, _stepb with --stepb)."""
     if WITH_LINQ:
-        name += "_linqxx"
+        name += CAND["suffix"]
     FIGDIR.mkdir(parents=True, exist_ok=True)
     for ext in ("pdf", "png"):
         fig.savefig(FIGDIR / f"{name}.{ext}")

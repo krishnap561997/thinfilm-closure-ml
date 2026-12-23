@@ -18,6 +18,7 @@ RUNS = {"lavalle": O / "runs/lavalle", "Tw": O / "runs/Tw", "TwMx": O / "runs/Tw
 RUNS.update({f"seed{k}": SC / "rom" / FINAL.format(k) / "oracle" for k in range(5)})
 RUNS.update({f"mxtw{k}": SC / "rom" / f"abl22_tgt_mxtw_osfull_seed{k}" / "oracle" for k in range(5)})
 RUNS.update({f"linq{k}": SC / "rom" / f"abl22_tgt_mxtw_osfull_linqxx_seed{k}" / "oracle" for k in range(5)})   # linqxx
+RUNS.update({f"sb{k}": SC / "rom" / f"stepb_e2e_lumped_osfull_seed{k}" / "oracle" for k in range(3)})   # 11-step d_t q
 SNAP = (5.0, 20.0, 50.0, 100.0)
 OUT = SC / "paper/oracle_errors.npz"
 

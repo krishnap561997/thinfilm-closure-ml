@@ -9,7 +9,7 @@
 """
 import numpy as np
 import matplotlib.pyplot as plt
-from style import apply, save, MODEL, W1, panel, legend_east, SC, WITH_LINQ
+from style import apply, save, MODEL, W1, panel, legend_east, SC, WITH_LINQ, CAND
 from bb_common import stats, short
 
 XT = SC / "closure_xt/stats/dense__Re120_Ca0_010_theta45.npz"
@@ -38,7 +38,7 @@ def main():
     R = stats()
     for j, case in enumerate(CASES):
         b = fig.add_subplot(gs[1, j])
-        for src, m in (("dns", "dns"), ("lavalle", "lavalle"), ("seed0", "learned"), ("mxtw0", "mxtw")) + ((("linq0", "linqxx"),) if WITH_LINQ else ()):
+        for src, m in (("dns", "dns"), ("lavalle", "lavalle"), ("seed0", "learned"), ("mxtw0", "mxtw")) + (((f"{CAND['key']}{CAND['shown']}", "linqxx"),) if WITH_LINQ else ()):
             v = R[(case, src)]
             b.plot(v["xi"], v["shape"], color=MODEL[m]["color"], ls=MODEL[m]["ls"], label=MODEL[m]["label"])
         b.set_xlim(-25, 25); b.set_xlabel(r"$x - x_{\mathrm{crest}}$")

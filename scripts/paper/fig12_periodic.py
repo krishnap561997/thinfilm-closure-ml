@@ -9,7 +9,7 @@ module load texlive/2023; python scripts/paper/fig12_periodic.py
 import csv, os, re, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
-from style import apply, save, W1, SC, ROOT, FINAL, MXTW, MODEL, panel, legend_east, ORANGE, BLUE, WITH_LINQ, LINQ
+from style import apply, save, W1, SC, ROOT, FINAL, MXTW, MODEL, panel, legend_east, ORANGE, BLUE, WITH_LINQ, LINQ, CAND
 sys.path.insert(0, str(ROOT / "scripts/periodic"))
 import periodic_compare as PC  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
@@ -23,7 +23,7 @@ MXT = MXTW.format(0) + "_sg2"   # ΔM_x + ΔT_w target, rows in rom/periodic/com
 # Panel (d), Re 250: seed 0 of the ΔM_x + ΔT_w target drifts to a reversed mean flux there (flux_budget.py), so the
 # profile panel shows its seed 1 instead (stated in the caption); the scatter keeps seed 0 everywhere.
 MXT_BOX = {"Re250_Ca0_010_theta45_k0p328_n1": MXTW.format(1) + "_sg2"}
-LQ = LINQ.format(0) + "_sg2"   # --linqxx: linear-only q_xx model, seed 0 (rows in rom/periodic/compare_linqxx.csv)
+LQ = LINQ.format(CAND["shown"]) + "_sg2"   # --linqxx: linear-only q_xx model, seed 0 (rows in rom/periodic/compare_linqxx.csv)
 
 
 def profiles(xs):
@@ -56,11 +56,11 @@ def scatter():
     gb = fig.add_gridspec(1, 2, wspace=0.38, left=0.1, right=0.97, top=0.9, bottom=0.18)
     rows = list(csv.DictReader(open(SC / "rom/periodic/compare.csv"))) + list(csv.DictReader(open(SC / "rom/periodic/compare_mxtw.csv")))
     if WITH_LINQ:
-        rows += list(csv.DictReader(open(SC / "rom/periodic/compare_linqxx.csv")))
+        rows += list(csv.DictReader(open(SC / f"rom/periodic/compare{CAND['suffix']}.csv")))
     for k, (col, dcol, lab, s) in enumerate((("growth", "growth_dns", r"$\omega_i$", "a"), ("hmax", "hmax_dns", r"$\overline{h}_{\max}$", "b"))):
         a = fig.add_subplot(gb[0, k])
         allv = []
-        for cl, c, mk, lb in (("lavalle", ORANGE, "s", "Lavalle"), (FIN, BLUE, "^", "Learned"), (MXT, MODEL["mxtw"]["color"], MODEL["mxtw"]["marker"], r"$\Delta M_x{+}\Delta T_w$")) + (((LQ, MODEL["linqxx"]["color"], MODEL["linqxx"]["marker"], r"$+$ linear $q_{xx}$"),) if WITH_LINQ else ()):
+        for cl, c, mk, lb in (("lavalle", ORANGE, "s", "Lavalle"), (FIN, BLUE, "^", "Learned"), (MXT, MODEL["mxtw"]["color"], MODEL["mxtw"]["marker"], r"$\Delta M_x{+}\Delta T_w$")) + (((LQ, MODEL["linqxx"]["color"], MODEL["linqxx"]["marker"], CAND["label"]),) if WITH_LINQ else ()):
             for st, mf in (("validation", c), ("test", "none")):
                 rr = [r for r in rows if r["closure"] == cl and r["set"] == st and r["case"].endswith("_n1")]
                 xv = [float(r[dcol]) for r in rr]; yv = [float(r[col]) for r in rr]; allv += xv + yv

@@ -266,3 +266,6 @@ with the one-step target shows how much of any gain comes from ∂ₜq and how m
     one-step, 0.058 lumped, 0.094 ΔM_x + ΔT_w. One case only.
   - Adding q_xx fixes the comb growth (as for linqxx) but gives the worst broadband (Re200 Ca0.01 β6.4: 0.615) and oracle.
   - Not run: A4(b) unsafeguarded solitary marches, C3.
+- 23 Dec. Figures 10–18 with the 11-step lumped model added: `python scripts/paper/figNN_*.py --stepb` (files `*_stepb`; uses the
+  `--linqxx` slot, `style.CAND`). Seed 2 shown (seed 0 fails A4(a)), ranges over seeds 0–2. Caches extended with `sb0`–`sb2`
+  (`broadband_stats.pkl`, `oracle_errors.npz`) and `rom/periodic/compare_stepb.csv`.

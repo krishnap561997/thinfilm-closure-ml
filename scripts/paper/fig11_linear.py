@@ -9,7 +9,7 @@ module load texlive/2023; python scripts/paper/fig11_linear.py
 import csv, os, re, sys
 import numpy as np
 sys.path.insert(0, os.path.dirname(__file__))
-from style import apply, save, W1, SC, STORE, ROOT, FINAL, OLDBAND, panel, legend_east, MODEL, BLUE, ORANGE, VIOLET, GREY, RED, WITH_LINQ, LINQ
+from style import apply, save, W1, SC, STORE, ROOT, FINAL, OLDBAND, panel, legend_east, MODEL, BLUE, ORANGE, VIOLET, GREY, RED, WITH_LINQ, LINQ, CAND
 sys.path.insert(0, str(ROOT / "scripts/structured-closure"))
 sys.path.insert(0, str(ROOT / "analysis/orr_sommerfeld/b6_rom")); sys.path.insert(0, str(ROOT / "analysis/orr_sommerfeld"))
 from comb_growth_fig import modes  # noqa: E402
@@ -26,7 +26,7 @@ def comb_runs(case):
             (r"Flat-exact, $\lambda_{\mathrm{lin}}=0$", SC / "rom" / L0 / f"comb_{case}", RED, "v"),
             ("Forced band", SC / "rom" / OLDBAND.format(0) / f"comb_{case}", VIOLET, "D"),
             ("Final (full band)", SC / "rom" / FINAL.format(0) / f"comb_{case}", BLUE, "^")] + (
-           [(r"$+$ linear $q_{xx}$", SC / "rom" / LINQ.format(0) / f"comb_{case}", MODEL["linqxx"]["color"], "d")] if WITH_LINQ else [])
+           [(CAND["label"], SC / "rom" / LINQ.format(CAND["shown"]) / f"comb_{case}", MODEL["linqxx"]["color"], "d")] if WITH_LINQ else [])
 
 
 def main():
