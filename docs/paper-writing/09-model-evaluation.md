@@ -473,7 +473,10 @@ Seeds 5–9 also exist (only the Re250 box has been run for them); not used unle
 11. (20 Dec) linqxx is the provisional final model: it leads so far, but the choice is confirmed only after the
     remaining tests below are complete for all three candidates. Until then ΔM_x + ΔT_w stays in every comparison.
 
-Open: whether linqxx (five seeds trained and evaluated, 19–20 Dec) replaces ΔM_x + ΔT_w as the reported model. If it
+12. (23 Dec) **linqxx is the final model** (user), after the step-burst models were compared at five seeds. This closes the
+    open point below, kept for the record. Remaining: the Stage D table and the reported seed (`docs/decisions.md`).
+
+Open until 23 Dec: whether linqxx (five seeds trained and evaluated, 19–20 Dec) replaces ΔM_x + ΔT_w as the reported model. If it
 does, B3 is no longer a limit of the model; if not, B3 is reported as a limit of the current inputs with the linqxx
 result as the evidence. Still to do for the ranking: the A4(b) rescore when the solitary runs finish, then the Stage D table
 (A3, A4(a), B2, C3, C4 and the safeguard activity done 20–22 Dec). The periodic growth finding (22 Dec) makes this a

@@ -2,6 +2,21 @@
 
 Record each decision as a short entry: what was decided and why. Newest entries go at the top.
 
+## 2026-12-23 — Paper 1 final model: ΔM_x + ΔT_w + linear q_xx (linqxx)
+
+- **Decided (user):** the final Paper 1 model is S = MLP(h, q, h_x, q_x, h_xx; Re, Ca, β) + e(Re, Ca, β) q_xx, trained on
+  ΔM_x + ΔT_w with the full-band OS penalty (`abl22_tgt_mxtw_osfull_linqxx_seed{0..4}`), `_sg2` at run time. It replaces the
+  lumped model of 14 Dec and the plain ΔM_x + ΔT_w model of 18 Dec, which become comparison rows. The paper draft and
+  the replies to the 20–22 Dec comments are written for this model.
+- **Evidence for** (5 seeds each; lumped / ΔM_x + ΔT_w / linqxx): lowest mean broadband PDF distance (0.128 / 0.130 / 0.112,
+  within the seed scatter of 0.02–0.05); comb growth error at Re 120 (0.110 / 0.098 / 0.031); no oracle blow-up without the
+  safeguard (1 / 0 / 0 of 5). The step-burst models do not beat it (`docs/plans/step-burst-plan.md`).
+- **Evidence against, to be stated in the paper:** worst growth error in the periodic boxes (validation 0.064 / 0.103 / 0.239,
+  test 0.040 / 0.102 / 0.149; that metric is early nonlinear), a higher periodic profile error than lumped (test 0.036 / 0.053 / 0.054),
+  and one of five seeds (seed 1) fails the mean-flux test A3.
+- **Still open:** the reported seed (Stage D rank table, `docs/paper-writing/09-model-evaluation.md`); seed 1 is excluded by A3.
+  The figures show seed 0 for now.
+
 ## 2026-12-07 — Re080 Ca0.01 β45: source record unforced after t = 350; dropped from the bursts
 
 - **Found** by the burst smoke test (`check_profile_restart.py`, inlet rel. RMS difference 40.9 against ~1e-6 in the
