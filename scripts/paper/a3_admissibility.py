@@ -24,7 +24,9 @@ import broadband as BB  # noqa: E402
 
 OUT = SC / "paper/scores"
 NAMES = {"mxtw": "abl22_tgt_mxtw_osfull_seed{}_sg2", "lumped": "mlp_lumped_s0.5_L10_ext22_osfull_seed{}_sg2",
-         "linqxx": "abl22_tgt_mxtw_osfull_linqxx_seed{}_sg2"}
+         "linqxx": "abl22_tgt_mxtw_osfull_linqxx_seed{}_sg2",
+         "stepb_one": "stepb_one_lumped_osfull_seed{}_sg2", "stepb_e2e": "stepb_e2e_lumped_osfull_seed{}_sg2",
+         "stepb_linqxx": "stepb_e2e_linqxx_osfull_seed{}_sg2"}
 T0 = 1000.0
 EXTRAP = ("Re250_", "_theta20_", "_Ca0_002_")   # outside the training range, as in score_controlled.py
 

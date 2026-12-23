@@ -90,7 +90,7 @@ def build_burst(cases, a, dev, part=None):
     cols = {k: [] for k in D.FIELDS + ("qp",)}; idx = []; meta = []
     P = {k: [] for k in keys}; wst, wnx, wY, wid, wb, wts = [], [], [], [], [], []; poff = 0; boff = 0
     for i, c in enumerate(cases):
-        d = D.load_burst(c, a.sigma)
+        d = D.load_burst(c, a.sigma, a.burst_tag, qxx=a.nbr != "none")
         if part is not None:
             b_all = np.arange(d["h"].shape[0]); sel = (b_all % a.val_bursts == a.val_bursts - 1) == (part == "val")
             d.update({k: d[k][sel] for k in BURST_KEYS})
@@ -99,7 +99,10 @@ def build_burst(cases, a, dev, part=None):
         for k in keys:
             P[k].append(d[k][:, ks].reshape(-1))
         tau = d["tau"][:, ks]; wk = np.zeros_like(tau); dt_ = np.diff(tau, axis=1)
-        wk[:, :-1] += dt_ / 2; wk[:, 1:] += dt_ / 2; wts.append(wk / wk.sum(1, keepdims=True))
+        wk[:, :-1] += dt_ / 2; wk[:, 1:] += dt_ / 2
+        if wk.shape[1] == 1:   # one profile per burst (step bursts, build_step_targets.py): weight 1
+            wk[:] = 1.0
+        wts.append(wk / wk.sum(1, keepdims=True))
         b_, x_ = np.meshgrid(np.arange(nb), np.arange(nx), indexing="ij")
         wst.append((poff + b_ * len(ks) * nx + x_).ravel()); wnx.append(np.full(nb * nx, nx))
         wY.append(d["Y"].ravel()); wid.append(np.full(nb * nx, i)); wb.append((boff + b_).ravel())
@@ -109,11 +112,13 @@ def build_burst(cases, a, dev, part=None):
         f["S"] = d["S1"][:, o].reshape(-1)
         f["qp"] = (d["q"][:, o] - d["q"][:, o].mean(-1, keepdims=True)).reshape(-1)
         f["dF_x"] = np.zeros_like(f["S"])
+        if a.nbr != "none":   # qxx / linqxx: one extra column
+            f["ex"] = d["q_xx"][:, o].reshape(-1, 1)
         ok = np.ones(len(f["S"]), bool)
         for v in f.values():
-            ok &= np.isfinite(v)
-        for k in cols:
-            cols[k].append(f[k][ok])
+            ok &= np.isfinite(v) if v.ndim == 1 else np.isfinite(v).all(1)
+        for k in f:
+            cols.setdefault(k, []).append(f[k][ok])
         idx.append(np.full(int(ok.sum()), i, np.int64))
         Re, Ca, beta = float(d["Re"]), float(d["Ca"]), float(d["beta"])
         meta.append(dict(case=c, Re=Re, Ca=Ca, beta=beta, cotb=1 / math.tan(beta), We=Re * Ca, n=int(ok.sum()),
@@ -287,6 +292,8 @@ def main():
                     help="--model mlp ablation (12 Dec): local inputs kept (all | no_hxx | h_hx)")
     ap.add_argument("--no_flat", action="store_true",
                     help="--model mlp ablation (12 Dec): no flat-film subtraction (plain MLP); requires --lam_lin 0")
+    ap.add_argument("--burst_tag", default=D.BURST_TAG, help="burst: target directory under data/burst "
+                    "(step_<var>_w0p5_x50_st8: step bursts, pipeline/burst/build_step_targets.py)")
     ap.add_argument("--lam_win", type=float, default=1.0, help="burst: weight of the window term")
     ap.add_argument("--lam_one", type=float, default=0.1, help="burst: weight of the one-step term")
     ap.add_argument("--one_every", type=int, default=10, help="burst: one-step term on every n-th profile")
@@ -322,8 +329,10 @@ def main():
         ap.error("--inputs / --no_flat: only with --model mlp")
     if a.no_flat and a.lam_lin != 0:
         ap.error("--no_flat: the OS penalty linearises about the flat film, which is then not an equilibrium; use --lam_lin 0")
-    if a.nbr != "none" and (a.model != "mlp" or a.target == "burst"):
-        ap.error("--nbr: only with --model mlp and a 2D-record target (not burst)")
+    if a.nbr != "none" and a.model != "mlp":
+        ap.error("--nbr: only with --model mlp")
+    if a.nbr != "none" and a.target == "burst" and (a.nbr not in ("qxx", "linqxx") or a.lam_win or a.val_bursts):
+        ap.error("--nbr with --target burst: only qxx / linqxx on step bursts, with --lam_win 0 and no --val_bursts")
     torch.manual_seed(a.seed); np.random.seed(a.seed)
     if a.device == "cpu":
         torch.set_num_threads(int(os.environ.get("SLURM_CPUS_PER_TASK", torch.get_num_threads())))
@@ -338,7 +347,7 @@ def main():
     burst = a.target == "burst"
     if burst:
         # dev cases without burst targets (Re080 Ca0.01 b45: excluded from the bursts, decisions.md 7 Dec) are left out
-        bdir = os.path.join(D.BASE, "data", "burst", D.BURST_TAG)
+        bdir = os.path.join(D.BASE, "data", "burst", a.burst_tag)
         miss = [c for c in dcases if not os.path.exists(os.path.join(bdir, f"{c}.npz"))]
         dcases = [c for c in dcases if c not in miss]
         if miss:
@@ -456,7 +465,7 @@ def main():
         M.update(best_epoch=best["ep"], best_val=best["loss"], val=evaluate(model, TV, CV, metaV),
                  val_window_nrmse=evaluate_window(model, WV, CV, metaV))
         log("window NRMSE (val):   " + "  ".join(f"{c} {v:.3f}" for c, v in M["val_window_nrmse"].items()))
-    if burst:
+    if burst and a.nbr == "none":
         M["train_window_nrmse"] = evaluate_window(model, W, C, meta)
         log("window NRMSE (train): " + "  ".join(f"{c} {v:.3f}" for c, v in M["train_window_nrmse"].items()))
     for part, mt, cc, tt in (("train", meta, C, tg), ("eval", metaH, CH, tgH)):

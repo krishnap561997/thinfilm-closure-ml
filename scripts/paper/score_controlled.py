@@ -45,6 +45,9 @@ FAMILIES = {
     "linqxx_full": ("$\\Delta M_x+\\Delta T_w$ + linear $q_{xx}$, whole band", seeds("abl22_tgt_mxtw_osfull_linqxx_seed{}", range(5)), None),
     "qxx_full": ("$+q_{xx}$, whole band", seeds("abl22_in_qxx_osfull_seed{}", range(3)), None),
     "both_full": ("``both'', whole band", seeds("abl22_in_both_osfull_seed{}", range(3)), None),
+    "stepb_one": ("Lumped, step bursts, one-step $\\partial_t q$", seeds("stepb_one_lumped_osfull_seed{}", range(3)), None),
+    "stepb_e2e": ("Lumped, step bursts, 11-step $\\partial_t q$", seeds("stepb_e2e_lumped_osfull_seed{}", range(3)), None),
+    "stepb_linqxx": ("Lumped + linear $q_{xx}$, step bursts, 11-step $\\partial_t q$", seeds("stepb_e2e_linqxx_osfull_seed{}", range(3)), None),
     "arch3x128_full": ("3 $\\times$ 128, whole band", seeds("abl22_arch_3x128_osfull_lr2e-3_seed{}", range(3)), None),
 }
 
@@ -191,7 +194,8 @@ def ms(v, fmt=".3f"):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--families", nargs="+", default=list(FAMILIES))
+    ap = argparse.ArgumentParser(); ap.add_argument("--families", nargs="+", default=[k for k in FAMILIES if not k.startswith("stepb_")])
+    ap.add_argument("--summary", default="summary.md", help="summary file name (use another one with --families)")
     ap.add_argument("--redo", action="store_true"); a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     fams = {k: FAMILIES[k] for k in a.families}
@@ -249,7 +253,7 @@ def main():
         if not b or all(np.isnan(n) for n, _ in b): continue
         L.append(f"| {lab} | {', '.join('–' if np.isnan(n) else str(int(n)) for n, _ in b)} | {ms([v for _, v in b])} |")
     txt = "\n".join(L) + "\n"
-    open(OUT / "summary.md", "w").write(txt); print(txt); print("wrote", OUT / "summary.md")
+    open(OUT / a.summary, "w").write(txt); print(txt); print("wrote", OUT / a.summary)
 
 
 if __name__ == "__main__":

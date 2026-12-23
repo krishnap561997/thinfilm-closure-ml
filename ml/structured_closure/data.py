@@ -277,7 +277,7 @@ def flat(d):
 BURST_TAG = "w0p5_x50_st8"     # pipeline/burst/build_window_targets.py output (w = LUMPED_W, x0 = 50, stride 8)
 
 
-def load_burst(case, sigma=0.5, tag_=BURST_TAG):
+def load_burst(case, sigma=0.5, tag_=BURST_TAG, qxx=False):
     """Burst targets of one case (docs/plans/lumped-burst-plan.md, tasks 3-4): a dict of
         h, q, h_x, q_x, h_xx   (nb, nk, nx) network inputs at every profile; h_xx with the zero-sum c0 correction
         S1                     (nb, nk, nx) one-step lumped target per profile
@@ -290,4 +290,8 @@ def load_burst(case, sigma=0.5, tag_=BURST_TAG):
     out.update(h_x=z["h_x" + s], q_x=z["q_x" + s], h_xx=z["h_xx" + s])
     dx = float(np.median(np.diff(out["x"]))) / 8
     out["h_xx"] = (out["h_xx"] - c0_second(sigma, dx) * out["h"]).astype(np.float32)
+    if qxx:   # step bursts only: build_step_targets.py --qxx, same rows; zero-sum operator as load_qxx
+        zq = np.load(os.path.join(BASE, "data", "burst", "step_qxx_x50_st8", f"{case}.npz"))
+        assert np.array_equal(zq["tau"], z["tau"]), f"{case}: q_xx rows do not match the targets"
+        out["q_xx"] = (zq["q_xx" + s] - c0_second(sigma, dx) * out["q"]).astype(np.float32)
     return out

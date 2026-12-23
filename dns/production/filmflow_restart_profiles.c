@@ -4,6 +4,10 @@
  *   T_PROF        profile interval (default 0.01)
  *   RESTART_FILE  dump to restore (default "dump"); link the source dump as restart.dump so
  *                 this run's own dump-XXXXXX files never write through the link.
+ *   N_STEP        step bursts (docs/plans/step-burst-plan.md): write N_STEP consecutive solver-step
+ *                 profiles per block (default 0 = off). Files: profiles/step_<t>.h5
+ *   T_BLOCK       interval between block starts (default 0.5)
+ *   SKIP_STEPS    solver steps after the restart before the first block (default 5)
  * 2D snapshots and dumps still follow T_OUT / T_DUMP; set them large for profile-only runs.
  */
 #include "grid/multigrid.h"
@@ -29,6 +33,9 @@ double t_out = 10;
 double t_dump = 10;
 double t_end = 100;
 double t_prof = 0.01;          // 1D column-profile output interval
+int n_step = 0;                // step bursts: consecutive solver-step profiles per block (0 = off)
+double t_block = 0.5;          // step bursts: interval between block starts
+int skip_steps = 5;            // step bursts: steps after the restart before the first block
 char restart_file[256] = "dump";
 double RE = 20.0,
   CA = 0.01;
@@ -189,6 +196,7 @@ int main (int argc, char * argv[])
   fprintf(stderr, "f_cut [Hz]: %.8f\n", fcut_dim);
   fprintf(stderr, "f : %.8f\n", fcut_noise);
   fprintf(stderr, "T_PROF: %g\n", t_prof);
+  fprintf(stderr, "N_STEP: %d, T_BLOCK: %g, SKIP_STEPS: %d\n", n_step, t_block, skip_steps);
   fprintf(stderr, "restart file: %s\n", restart_file);
 
   run();
@@ -220,6 +228,9 @@ void read_params(const char * fname)
       else if (strcmp(key, "T_OUT") == 0)     { t_out      = atof(val);         }
       else if (strcmp(key, "T_DUMP") == 0)    { t_dump     = atof(val);         }      
       else if (strcmp(key, "T_PROF") == 0)    { t_prof     = atof(val);         }
+      else if (strcmp(key, "N_STEP") == 0)    { n_step     = atoi(val);         }
+      else if (strcmp(key, "T_BLOCK") == 0)   { t_block    = atof(val);         }
+      else if (strcmp(key, "SKIP_STEPS") == 0){ skip_steps = atoi(val);         }
       else if (strcmp(key, "RESTART_FILE") == 0) { strncpy(restart_file, val, 255); restart_file[255] = '\0'; }
       else if (strcmp(key, "T_END") == 0)     { t_end      = atof(val);         }
       else if (strcmp(key, "F0_NOISE") == 0)  { F0_noise   = atof(val);         }
@@ -473,6 +484,37 @@ event output_profiles (t += t_prof; t <= t_end)
   if (output_column_profiles (fname, f, u, p, f_minus, u_minus, p_minus,
                               names, values, sizeof(values)/sizeof(values[0])) < 0)
     fprintf (stderr, "Could not write %s\n", fname);
+}
+
+/* Step bursts: N_STEP consecutive solver-step profiles per block, a block every T_BLOCK, the first
+   one SKIP_STEPS steps after the restart. Same writer and fields as output_profiles (incl. the
+   previous step as *_m). Must come before save_previous for the same reason as output_profiles. */
+static int sb_nsince = 0, sb_left = 0;
+static double sb_next = -1.;
+event output_steps (i++)
+{
+  if (n_step > 0 && t <= t_end) {
+    sb_nsince++;
+    if (sb_nsince > skip_steps) {
+      if (sb_next < 0.)
+        sb_next = t;
+      if (sb_left == 0 && t >= sb_next)
+        sb_left = n_step;
+      if (sb_left > 0) {
+        char fname[256];
+        sprintf (fname, "profiles/step_%012.6f.h5", t);
+        const char * names[] = {"Re", "Ca", "h0", "u0", "t0", "rho_ratio", "mu_ratio", "angle",
+                                "fcut", "F0_noise", "inlet_F", "time", "time_minus", "dt"};
+        double values[] = {RE, CA, H0, U0, T0, RHO_G/RHO_L, MU_G/MU_L, angle,
+                           fcut_noise, F0_noise, inlet_F, t, t_minus, dt};
+        if (output_column_profiles (fname, f, u, p, f_minus, u_minus, p_minus,
+                                    names, values, sizeof(values)/sizeof(values[0])) < 0)
+          fprintf (stderr, "Could not write %s\n", fname);
+        if (--sb_left == 0)
+          sb_next += t_block;
+      }
+    }
+  }
 }
 
 /* Must come after output_profiles: Basilisk runs same-step events in file order, and the

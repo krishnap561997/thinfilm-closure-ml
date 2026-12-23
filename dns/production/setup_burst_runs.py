@@ -8,6 +8,8 @@ Dumps are disabled. A 2D snapshot at the burst end is written only for T0 in SNA
 
     setup_burst_runs.py --times 1000 --snapshot --list smoke          # smoke test
     setup_burst_runs.py --list full                                    # all remaining bursts
+    setup_burst_runs.py --root stepburst --cases train22 --duration 5 --n-step 11 --t-block 0.5 \
+        --include-excluded --no-snap-times --list full                 # step bursts (step-burst-plan.md)
     sbatch --array=0-$((N-1)) dns/production/run_burst_array.sh $BURST/lists/<list>.txt
 
 Layout: $THINFILM_DATA/BasC/DNS/burst/<case>/run_t<T0>/. Existing run directories are
@@ -33,6 +35,8 @@ DATA = Path(os.environ["THINFILM_DATA"])
 STORE = Path(os.environ["THINFILM_STORE"])
 PARAM = DATA / "BasC/DNS/param_space"
 BURST = DATA / "BasC/DNS/burst"
+# 22-case training set of the final models: extended development split minus the three low-We extra cases (11 Dec)
+TRAIN22_DROP = ("Re020_Ca0_002_theta90", "Re040_Ca0_002_theta45", "Re040_Ca0_002_theta6_4")
 SNAP_TIMES = {300, 800, 1300, 1800}
 # Cases left out of the bursts (docs/decisions.md, 7 Dec 2026): the source record after t = 350 is an unforced
 # restart (inlet RMS ~0.002 against 0.025), so every dump from t >= 350 holds a state of the unforced run.
@@ -46,7 +50,15 @@ def dropped_times(case):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("--cases", default="dev", help="'dev' (development cases) or comma-separated names")
+    ap.add_argument("--cases", default="dev", help="'dev', 'train22' or comma-separated names")
+    ap.add_argument("--root", default="burst", help="run root under BasC/DNS (default burst)")
+    ap.add_argument("--build", default=None, help="build dir with filmflow_restart_profiles (default <root>/build "
+                    "if it exists, else setup_profile_run.sh's default)")
+    ap.add_argument("--n-step", type=int, default=0, help="step bursts: N_STEP (0 = off)")
+    ap.add_argument("--t-block", type=float, default=0.5)
+    ap.add_argument("--skip-steps", type=int, default=5)
+    ap.add_argument("--include-excluded", action="store_true", help="ignore BURST_EXCLUDE")
+    ap.add_argument("--no-snap-times", action="store_true", help="no 2D snapshots at SNAP_TIMES")
     ap.add_argument("--times", default="300:2000:50", help="start:stop:step or comma-separated T0")
     ap.add_argument("--duration", type=float, default=1.0)
     ap.add_argument("--t-prof", type=float, default=0.01)
@@ -55,7 +67,17 @@ def main():
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
 
-    cases = split()[0] if a.cases == "dev" else a.cases.split(",")
+    global BURST
+    BURST = DATA / "BasC/DNS" / a.root
+    build = a.build or (str(BURST / "build") if (BURST / "build").is_dir() else None)
+    if a.cases == "dev":
+        cases = split()[0]
+    elif a.cases == "train22":
+        cases = split(extended=True, drop=TRAIN22_DROP)[0]
+    else:
+        cases = a.cases.split(",")
+    # step bursts: one profile at T_END keeps a timed event alive until T_END (Basilisk stops when none is left)
+    t_prof = a.duration if a.n_step > 0 else a.t_prof
     if ":" in a.times:
         t0, t1, dt = (int(v) for v in a.times.split(":"))
         times = list(range(t0, t1 + 1, dt))
@@ -64,7 +86,7 @@ def main():
 
     runs, skipped = [], []
     for case in cases:
-        if case in BURST_EXCLUDE:
+        if case in BURST_EXCLUDE and not a.include_excluded:
             skipped.append((case, "all", BURST_EXCLUDE[case]))
             continue
         bad = dropped_times(case)
@@ -80,12 +102,15 @@ def main():
             if run.exists():
                 skipped.append((case, T0, "run dir exists"))
                 continue
-            tout = a.duration if (a.snapshot or T0 in SNAP_TIMES) else 100000
+            tout = a.duration if (a.snapshot or (T0 in SNAP_TIMES and not a.no_snap_times)) else 100000
             if not a.dry_run:
                 run.parent.mkdir(parents=True, exist_ok=True)
                 subprocess.run(["bash", str(ROOT / "dns/production/setup_profile_run.sh"), case, str(T0),
-                                str(a.duration), str(run), str(a.t_prof), str(tout)],
+                                str(a.duration), str(run), str(t_prof), str(tout)] + ([build] if build else []),
                                check=True, stdout=subprocess.DEVNULL)
+                if a.n_step > 0:
+                    with open(run / "params.in", "a") as fp:
+                        fp.write(f"N_STEP = {a.n_step}\nT_BLOCK = {a.t_block}\nSKIP_STEPS = {a.skip_steps}\n")
             runs.append(str(run))
 
     lst = BURST / "lists" / f"{a.list}.txt"

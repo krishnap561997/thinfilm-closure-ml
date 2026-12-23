@@ -25,7 +25,9 @@ import solitary as S  # noqa: E402
 
 OUT = SC / "paper/scores"
 BASE = {"mxtw": "abl22_tgt_mxtw_osfull_seed{}", "lumped": "mlp_lumped_s0.5_L10_ext22_osfull_seed{}",
-        "linqxx": "abl22_tgt_mxtw_osfull_linqxx_seed{}"}
+        "linqxx": "abl22_tgt_mxtw_osfull_linqxx_seed{}",
+        "stepb_one": "stepb_one_lumped_osfull_seed{}", "stepb_e2e": "stepb_e2e_lumped_osfull_seed{}",
+        "stepb_linqxx": "stepb_e2e_linqxx_osfull_seed{}"}
 EXTRAP = ("Re250_", "_theta20_", "_Ca0_002_")
 T0 = 1000.0
 
@@ -66,6 +68,7 @@ def main():
     ap.add_argument("--seeds", type=int, nargs="+", default=[0, 1, 2, 3, 4])
     ap.add_argument("--n_snap", type=int, default=20)
     ap.add_argument("--tol", type=float, default=0.05)
+    ap.add_argument("--csv", default="sg2_activity.csv", help="output name under paper/scores")
     a = ap.parse_args()
     lists = {s: [l.strip() for l in open(os.path.join(PC.DNS, "lists", f"{s}.txt")) if l.strip()] for s in ("validation", "test")}
     rows = []
@@ -88,7 +91,7 @@ def main():
     R = pd.DataFrame(rows)
     R["extrap"] = R.case.apply(lambda c: any(x in c for x in EXTRAP))
     R["active"] = R.act > a.tol
-    OUT.mkdir(parents=True, exist_ok=True); R.to_csv(OUT / "sg2_activity.csv", index=False)
+    OUT.mkdir(parents=True, exist_ok=True); R.to_csv(OUT / a.csv, index=False)
     I = R[~R.extrap]
     print(f"\nsg2 activity, in-range runs (act = ||S_raw - S_sg2|| / ||S_raw||; active if > {a.tol})")
     print(f"{'model':8s} {'seed':>4s} {'kind':10s} {'n':>3s} {'act med':>8s} {'act max':>8s} {'f_w med':>8s} {'w_min':>6s} {'active':>6s}")
