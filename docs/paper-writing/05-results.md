@@ -163,6 +163,24 @@ All closed-loop runs use `_sg2` except the oracle (raw closure, as in the exact-
 
 Ablation periodic rows recomputed 17 Dec from `SC/paper/scores/periodic_boxes.csv` (mean over 11 validation / 12 test boxes = 8 test + 4 extrapolation); the earlier ablation test values were 0.014–0.030 lower (older runs). Final and Lavalle rows come from `periodic_compare` and agree with the cache within 0.002.
 
+**Ablation about the final model (24 Dec; replaces Tables 2 and 3 above when §5 is redrafted).** One factor changed at a time from ΔM_x + ΔT_w + linear q_xx (2 × 64, whole-band OS). Seeds 0–2 in every row, so the final-model numbers differ from its 5-seed values. NRMSE is on the ΔM_x + ΔT_w target. Growth (OS): maximum error over the band divided by the peak growth, median over the 7 held-out cases. Broadband: case-mean PDF distance. Periodic: box mean, 11 validation / 12 test + extrapolation boxes.
+
+| Row | NRMSE | Growth (OS) | Broadband | Periodic growth (val / test) | Periodic e_h (val / test) |
+| --- | --- | --- | --- | --- | --- |
+| **Final** | 0.160 | 0.062 | 0.122 ± 0.047 | 0.208 ± 0.060 / 0.289 ± 0.047 | 0.103 / 0.105 |
+| No q_xx | 0.162 | 0.141 | 0.126 ± 0.029 | 0.111 ± 0.066 / 0.191 ± 0.064 | 0.097 / 0.095 |
+| q_xx in the network | 0.156 | 0.050 | 0.115 ± 0.014 | 0.120 ± 0.105 / 0.191 ± 0.143 | 0.119 / 0.093 |
+| Neighbourhood, no q_xx | 0.130 | 0.047 | 0.158 ± 0.022 | 0.247 ± 0.142 / 0.404 ± 0.053 | 0.137 / 0.109 |
+| OS penalty on the forced band | 0.164 | 0.029 (own band) | 0.184 ± 0.022 | 0.157 ± 0.082 / 0.276 ± 0.100 | 0.127 / 0.122 |
+| No OS penalty | 0.158 | 7.6 (0.55–19) | 0.109 ± 0.022 | 0.261 ± 0.151 / 0.241 ± 0.134 | 0.126 / 0.101 |
+| No h_xx | 0.473 (0.196–1.027) | 0.189 | – | – | – |
+| Inputs (h, h_x) + linear q_xx | 0.308 | 0.153 | – | – | – |
+| 1 × 16 / 2 × 32 / 3 × 128 | 0.233 / 0.172 / 0.153 | 0.074 / 0.067 / 0.068 | – | – | – |
+| No constraints | 0.289 | 0.484 | – | – | – |
+| Lavalle | – | – | 0.230 | 0.366 / 0.380 | 0.187 / 0.160 |
+
+Reading: (i) the neighbourhood row is again best a priori and worse in the closed loop; (ii) q_xx in the network is as good as the linear-only term, within the seed spread; (iii) the OS penalty is what makes the linear growth right (comb test median error 0.01–0.05 with it, 0.12–0.37 without) but, unlike for the lumped target, does not improve the broadband statistics; (iv) with 3 seeds, the broadband differences between final, no q_xx, q_xx in the network and no OS are not resolved. All broadband and oracle runs of the new rows finish. Data: `SC/paper/scores/finalabl/`, `periodic_boxes.csv`.
+
 - **Table 3** (decided: separate from Table 2). No separate figure (Figure 15 can carry the ablation rows as markers if useful).
 - **Changes to the draft:** new.
 

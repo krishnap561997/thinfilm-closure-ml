@@ -102,7 +102,7 @@ elif [ "${SWEEP:-base}" = finalabl ]; then   # SWEEP=finalabl (23 Dec): one-fact
   #  0 inputs h,h_x  1 no h_xx  (both keep the linear q_xx)  2 q_xx as a network input (--nbr qxx)
   #  3 neighbourhood inputs without any q_xx (--nbr both; compare with abl22_tgt_mxtw_osfull)
   #  4 1x16  5 2x32  6 3x128 (lr 2e-3)  7 OS penalty on the forced band only  8 flat-exact only (lam 0)  9 no constraint
-  sigma=0.5; lam_F=0; lam_P=0; SEED=$(( i % 3 )); r=$(( i / 3 ))
+  sigma=0.5; lam_F=0; lam_P=0; SEED=$(( i % 3 + ${SEEDOFF:-0} )); r=$(( i / 3 ))   # seeds 3-4: SEEDOFF=3, tasks 3r and 3r+1
   RN=(in_h_hx in_no_hxx in_qxxnet in_both arch_1x16 arch_2x32 arch_3x128 con_forced con_flat con_none)
   RL=(10 10 10 10 10 10 10 10 0 0); RB=(linqxx linqxx qxx both linqxx linqxx linqxx linqxx linqxx linqxx)
   RX=("--inputs h_hx" "--inputs no_hxx" "" "" "--mlp_width 16 --mlp_depth 1" "--mlp_width 32 --mlp_depth 2" "--mlp_width 128 --mlp_depth 3" "" "" "--no_flat")

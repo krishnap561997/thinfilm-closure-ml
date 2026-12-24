@@ -49,10 +49,10 @@ FAMILIES = {
     "stepb_e2e": ("Lumped, step bursts, 11-step $\\partial_t q$", seeds("stepb_e2e_lumped_osfull_seed{}", range(5)), None),
     "stepb_linqxx": ("Lumped + linear $q_{xx}$, step bursts, 11-step $\\partial_t q$", seeds("stepb_e2e_linqxx_osfull_seed{}", range(5)), None),
     # ablation about the final model (run_sweep.sh SWEEP=finalabl, 23 Dec), seeds 0-2
-    "ablF_qxxnet": ("Final, $q_{xx}$ as network input", seeds("ablF_in_qxxnet_seed{}", range(3)), None),
+    "ablF_qxxnet": ("Final, $q_{xx}$ as network input", seeds("ablF_in_qxxnet_seed{}", range(5)), None),
     "ablF_both": ("Final, neighbourhood inputs, no $q_{xx}$", seeds("ablF_in_both_seed{}", range(3)), None),
     "ablF_forced": ("Final, OS on the forced band", seeds("ablF_con_forced_seed{}", range(3)), None),
-    "ablF_flat": ("Final, no OS penalty", seeds("ablF_con_flat_seed{}", range(3)), None),
+    "ablF_flat": ("Final, no OS penalty", seeds("ablF_con_flat_seed{}", range(5)), None),
     "arch3x128_full": ("3 $\\times$ 128, whole band", seeds("abl22_arch_3x128_osfull_lr2e-3_seed{}", range(3)), None),
 }
 
