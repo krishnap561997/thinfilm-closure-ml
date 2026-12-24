@@ -48,6 +48,11 @@ FAMILIES = {
     "stepb_one": ("Lumped, step bursts, one-step $\\partial_t q$", seeds("stepb_one_lumped_osfull_seed{}", range(5)), None),
     "stepb_e2e": ("Lumped, step bursts, 11-step $\\partial_t q$", seeds("stepb_e2e_lumped_osfull_seed{}", range(5)), None),
     "stepb_linqxx": ("Lumped + linear $q_{xx}$, step bursts, 11-step $\\partial_t q$", seeds("stepb_e2e_linqxx_osfull_seed{}", range(5)), None),
+    # ablation about the final model (run_sweep.sh SWEEP=finalabl, 23 Dec), seeds 0-2
+    "ablF_qxxnet": ("Final, $q_{xx}$ as network input", seeds("ablF_in_qxxnet_seed{}", range(3)), None),
+    "ablF_both": ("Final, neighbourhood inputs, no $q_{xx}$", seeds("ablF_in_both_seed{}", range(3)), None),
+    "ablF_forced": ("Final, OS on the forced band", seeds("ablF_con_forced_seed{}", range(3)), None),
+    "ablF_flat": ("Final, no OS penalty", seeds("ablF_con_flat_seed{}", range(3)), None),
     "arch3x128_full": ("3 $\\times$ 128, whole band", seeds("abl22_arch_3x128_osfull_lr2e-3_seed{}", range(3)), None),
 }
 
@@ -194,7 +199,7 @@ def ms(v, fmt=".3f"):
 
 
 def main():
-    ap = argparse.ArgumentParser(); ap.add_argument("--families", nargs="+", default=[k for k in FAMILIES if not k.startswith("stepb_")])
+    ap = argparse.ArgumentParser(); ap.add_argument("--families", nargs="+", default=[k for k in FAMILIES if not k.startswith(("stepb_", "ablF_"))])
     ap.add_argument("--summary", default="summary.md", help="summary file name (use another one with --families)")
     ap.add_argument("--redo", action="store_true"); a = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)

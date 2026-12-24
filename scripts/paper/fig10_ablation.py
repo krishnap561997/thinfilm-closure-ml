@@ -18,7 +18,7 @@ ROWS = [  # label, full-band run prefix, old-band run prefix, group
     (r"Inputs $(h,h_x)$", "abl22_in_h_hx_osfull", "abl22_in_h_hx", "Inputs"),
     (r"No $h_{xx}$", "abl22_in_no_hxx_osfull", "abl22_in_no_hxx", "Inputs"),
     (r"$+\,q_{xx}$", "abl22_in_qxx_osfull", "abl22_in_qxx", "Inputs"),
-    (r"$+\,q_{xx}$ + neighbourhood", "abl22_in_both_osfull", "abl22_in_both", "Inputs"),
+    (r"$+$ neighbourhood", "abl22_in_both_osfull", "abl22_in_both", "Inputs"),
     (r"$1\times16$", "abl22_arch_1x16_osfull", "abl22_arch_1x16", "Network"),
     (r"$2\times32$", "abl22_arch_2x32_osfull", "abl22_arch_2x32", "Network"),
     (r"$3\times128$", "abl22_arch_3x128_osfull_lr2e-3", "abl22_arch_3x128_lr2e-3", "Network"),

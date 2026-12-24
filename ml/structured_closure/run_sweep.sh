@@ -23,6 +23,7 @@
 #   SWEEP=mxtwseeds sbatch --export=ALL --time=02:00:00 --array=0-6%2 ml/structured_closure/run_sweep.sh  # dMx+dTw full band, seeds 3-9
 #   SWEEP=stepburst sbatch --export=ALL --time=02:00:00 --array=0-5%2 ml/structured_closure/run_sweep.sh  # step-burst lumped: one-step / least-squares, seeds 0-2 (21 Dec)
 #   SWEEP=linqxx sbatch --export=ALL --time=02:00:00 --array=0 ml/structured_closure/run_sweep.sh  # dMx+dTw + linear-only q_xx, seed 0 (19 Dec)
+#   SWEEP=finalabl sbatch --export=ALL --time=02:00:00 --array=0-29%2 ml/structured_closure/run_sweep.sh  # ablation about the final model (linqxx), 10 rows x 3 seeds (23 Dec)
 #SBATCH --job-name=sc_sweep
 #SBATCH --account=bala1s
 #SBATCH --qos=bala1s
@@ -96,6 +97,18 @@ elif [ "${SWEEP:-base}" = linqxx ]; then     # SWEEP=linqxx (19 Dec, B3 cut-off)
   sigma=0.5; lam_F=0; lam_P=0; lam_lin=10; SEED=$(( ${SEED0:-0} + i ))
   EXTRA="--model mlp --lr 1e-2 --target mxtw --nbr linqxx --os_file os_dispersion_full.json --extended --drop Re020_Ca0_002_theta90 Re040_Ca0_002_theta45 Re040_Ca0_002_theta6_4"
   name="abl22_tgt_mxtw_osfull_linqxx_seed${SEED}"
+elif [ "${SWEEP:-base}" = finalabl ]; then   # SWEEP=finalabl (23 Dec): one-factor ablation about the final model (SWEEP=linqxx: dMx + dTw,
+  # linear-only q_xx, 2x64, full-band OS, lam 10, 22-case split; its seeds 0-2 are not rerun). Task i = row i/3, seed i%3. Rows:
+  #  0 inputs h,h_x  1 no h_xx  (both keep the linear q_xx)  2 q_xx as a network input (--nbr qxx)
+  #  3 neighbourhood inputs without any q_xx (--nbr both; compare with abl22_tgt_mxtw_osfull)
+  #  4 1x16  5 2x32  6 3x128 (lr 2e-3)  7 OS penalty on the forced band only  8 flat-exact only (lam 0)  9 no constraint
+  sigma=0.5; lam_F=0; lam_P=0; SEED=$(( i % 3 )); r=$(( i / 3 ))
+  RN=(in_h_hx in_no_hxx in_qxxnet in_both arch_1x16 arch_2x32 arch_3x128 con_forced con_flat con_none)
+  RL=(10 10 10 10 10 10 10 10 0 0); RB=(linqxx linqxx qxx both linqxx linqxx linqxx linqxx linqxx linqxx)
+  RX=("--inputs h_hx" "--inputs no_hxx" "" "" "--mlp_width 16 --mlp_depth 1" "--mlp_width 32 --mlp_depth 2" "--mlp_width 128 --mlp_depth 3" "" "" "--no_flat")
+  OSJ=os_dispersion_full.json; [ $r = 7 ] && OSJ=os_dispersion.json; RLR=1e-2; [ $r = 6 ] && RLR=2e-3; lam_lin=${RL[$r]}
+  EXTRA="--model mlp --lr $RLR --target mxtw --nbr ${RB[$r]} ${RX[$r]} --os_file $OSJ --extended --drop Re020_Ca0_002_theta90 Re040_Ca0_002_theta45 Re040_Ca0_002_theta6_4"
+  name="ablF_${RN[$r]}_seed${SEED}"
 elif [ "${SWEEP:-base}" = stepburst ]; then  # SWEEP=stepburst (21 Dec, step-burst-plan.md task 5): lumped, full-band OS, lam 10, 2x64,
   # 22-case split, trained on step-burst states only (one centre profile per block); task i = target VAR[i/3], seed i%3
   # (0-2 one-step, 3-5 least-squares, 6-8 end-to-end; submitted 22 Dec: --array=0-2,6-8%2)
