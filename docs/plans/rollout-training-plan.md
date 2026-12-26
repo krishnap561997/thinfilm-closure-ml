@@ -160,10 +160,18 @@ Only if Phase 0 or Phase 2 shows that longer T matters.
   production cost (336–1225 CPU h per 2000 time units), that is roughly 25–90 CPU h, plus the extra profile output.
 - **Saturated waves:** a few new periodic boxes at development parameters. The existing boxes stay as validation and test.
 
-**Wave merging needs its own loss term.** In the DNS at Re120 the two-wave mode grows at about 0.013 on the saturated
-wave; in the earlier lumped model it grows at 0.034–0.043. Over 10 time units that changes a mode of amplitude 0.02 by only
-about 0.005, which an ordinary h error barely sees. The loss should instead penalise the growth rate of that mode directly.
-First check that the final model has the same problem: these numbers are for the lumped model.
+**Wave merging needs its own loss term.** Checked 26 Dec: the final model (linqxx) still merges waves too early at Re 120
+and Re 200. Two-wave boxes, seeds 0–4, seed 0 in brackets; merged means box-mode amplitude A₁ ≥ 0.3:
+
+| Box | Merge time, DNS | Merge time, final | Saturated growth rate, DNS | Saturated growth rate, final |
+|---|---|---|---|---|
+| Re 20, β 45° | 406 | 401–522 (474) | 0.020 | 0.014–0.019 (0.015) |
+| Re 120, β 45° | none by 600 | 246–316 (316) | 0.013 | 0.022–0.032 (0.023) |
+| Re 200, β 6.4° | none by 700 (A₁ 0.26, rising) | 376–605 (514) | 0.013 | 0.015–0.026 (0.016) |
+
+Re 120 is the clearest target: 1.7–2.4 times too fast in every seed. Over 10 time units that changes a mode of amplitude
+0.02 by only about 0.002–0.005, which an ordinary h error barely sees. The loss should instead penalise the growth rate of
+that mode directly. These three boxes stay out of training, so this needs new two-wave boxes at development parameters.
 
 ## 8. Evaluation and decision
 
