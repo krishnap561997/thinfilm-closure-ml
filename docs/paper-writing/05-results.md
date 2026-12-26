@@ -181,6 +181,29 @@ Ablation periodic rows recomputed 17 Dec from `SC/paper/scores/periodic_boxes.cs
 
 Reading: (i) the neighbourhood row is again best a priori and worse in the closed loop; (ii) q_xx in the network is as good as the linear-only term, within the seed spread; (iii) the OS penalty is what makes the linear growth right (comb test median error 0.01–0.05 with it, 0.12–0.37 without) but, unlike for the lumped target, does not improve the broadband statistics; (iv) with 3 seeds, the broadband differences between final, no q_xx, q_xx in the network and no OS are not resolved. All broadband and oracle runs of the new rows finish. Data: `SC/paper/scores/finalabl/`, `periodic_boxes.csv`.
 
+**Five-seed comparison (24 Dec, seeds 0–4; use these numbers for the four rows).** Same definitions as above; oracle: aligned error at t − t₀ = 100.
+
+| Row | NRMSE | Growth (OS), seed range | Broadband | Periodic growth (val / test) | Periodic e_h (val / test) | Oracle |
+| --- | --- | --- | --- | --- | --- | --- |
+| **Final** | 0.161 | 0.060–0.078 | 0.112 ± 0.037 | 0.247 ± 0.187 / 0.251 ± 0.063 | 0.099 / 0.099 | 0.378 ± 0.063 |
+| No q_xx | 0.159 | 0.135–0.154 | 0.130 ± 0.022 | 0.117 ± 0.051 / 0.168 ± 0.058 | 0.109 / 0.104 | 0.365 ± 0.059 |
+| q_xx in the network | 0.156 | 0.043–0.058 | 0.119 ± 0.014 | 0.153 ± 0.099 / 0.206 ± 0.103 | 0.120 / 0.094 | 0.290 ± 0.033 |
+| No OS penalty | 0.156 | 0.50–19 | 0.117 ± 0.020 | 0.286 ± 0.131 / 0.243 ± 0.100 | 0.128 / 0.098 | 0.393 ± 0.133 |
+
+Broadband difference from the final model (mean ± standard error): no q_xx +0.018 ± 0.019, q_xx in the network +0.007 ± 0.018, no OS +0.006 ± 0.019; none is resolved. The OS penalty is needed for the linear stage only: comb median error 0.01–0.05 with it (final), 0.06–0.96 without (from the 11 of 15 no-OS combs with a usable linear window). All 35 broadband runs and all 5 oracle runs of each row finish. Data: `SC/paper/scores/finalabl_5seed/`.
+
+**Target × q_xx, 5 seeds each (25 Dec; `paper/scores/lumped_linqxx`).** S_res with the linear q_xx term = `abl22_tgt_lumped_osfull_linqxx_seed0-4` (`SWEEP=linqxx TGT=lumped`).
+
+| Score | S_res | S_pair | S_res + q_xx | S_pair + q_xx (final) |
+| --- | --- | --- | --- | --- |
+| Comb median growth error, Re 20 / 120 / 200 | 0.030 / 0.110 / 0.145 | 0.033 / 0.098 / 0.145 (4 seeds at Re 200) | 0.013 / 0.038 / 0.058 | 0.015 / 0.031 / 0.047 |
+| k_c error | 0.107 | 0.099 | 0.032 | 0.028 |
+| Periodic validation: growth / crest / trough / e_h | 0.064 / 0.046 / 0.124 / 0.068 | 0.103 / 0.038 / 0.114 / 0.093 | 0.056 / 0.038 / 0.134 / 0.084 | 0.239 / 0.028 / 0.080 / 0.079 |
+| Broadband PDF distance | 0.128 ± 0.045 | 0.130 ± 0.022 | 0.123 ± 0.016 | 0.112 ± 0.037 |
+| Broadband runs with safeguard activity > 5 % (of 35) | 21 | 11 | 19 | 13 |
+
+The linear-stage gain comes from q_xx with either target. Broadband, S_res + q_xx minus final: +0.011 ± 0.018, not resolved. One oracle run (seed 1) stops at t = 28; the other 189 runs finish.
+
 - **Table 3** (decided: separate from Table 2). No separate figure (Figure 15 can carry the ablation rows as markers if useful).
 - **Changes to the draft:** new.
 
